@@ -47,7 +47,7 @@ def _child_env() -> dict[str, str]:
 def render(request: dict[str, Any], angles: list[int]) -> tuple[dict[int, Image.Image], dict[str, Any]]:
     """({angle: RGB picture}, body info {wanted, measured, max_abs_error_cm, clamped}). Raises BlenderRenderError if the process fails, times out, or leaves a picture out."""
     with tempfile.TemporaryDirectory(prefix="mh_render_") as tmp:
-        job = {"sex": request["sex"], "measurements": request.get("measurements"), "garments": [g["kind"] for g in request["garments"]], "pose": request.get("pose") or "standing",
+        job = {"sex": request["sex"], "measurements": request.get("measurements"), "garments": [g["kind"] for g in request["garments"]], "pose": request.get("pose") or "standing", "look": request.get("look"),
                "angles": angles, "size": list(STILL_SIZE), "samples": config.BLENDER_SAMPLES, "out_dir": tmp}
         try:
             with _ONE_AT_A_TIME:

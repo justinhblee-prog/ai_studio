@@ -245,6 +245,21 @@ try {
     assert.equal(list.total, 3); assert.ok(list.items.every(i => i.attrs.local_id && i.attrs.type === 'bag'));
   });
 
+  await run('AIS_LIVE.check(): the connection test tells a wrong address, a wrong token, a workspace the user cannot use and a working server apart (never throws)', async () => {
+    const check = (base, token, ws) => page.evaluate(([b, t, w]) => { AIS_LIVE.configure({ base: b, token: () => t, workspaceId: w }); return AIS_LIVE.check(); }, [base, token, ws]);
+    const good = await check(stack.apiUrl, USERS.owner.token, WS);   // flag and blender depend on the stack's env (off in CI), so only the connection facts are fixed
+    assert.deepEqual([good.reachable, good.signedIn, good.workspace], [true, true, true]);
+    assert.equal(good.flagOpen, !good.why, JSON.stringify(good));
+    if (good.why) assert.equal(good.why, 'CLOSED');
+    assert.equal((await check(stack.apiUrl, 'tok-wrong', WS)).why, 'NOSESSION');
+    const outsider = await check(stack.apiUrl, USERS.outsider.token, WS);
+    assert.deepEqual([outsider.reachable, outsider.signedIn, outsider.workspace], [true, true, false]);
+    assert.ok(outsider.why && outsider.why !== 'NOSESSION', outsider.why);                    // the server's own refusal code
+    assert.deepEqual(await check('http://127.0.0.1:9', USERS.owner.token, WS), { reachable: false, signedIn: false, workspace: false, flagOpen: false, blender: false, why: 'NETWORK' });
+    assert.equal((await page.evaluate(() => { AIS_LIVE.configure(null); return AIS_LIVE.check(); })).why, 'NOCONFIG');
+    await as(USERS.owner);
+  });
+
   assert.deepEqual(errors, [], 'no script error on the page');
 } finally {
   await browser.close();

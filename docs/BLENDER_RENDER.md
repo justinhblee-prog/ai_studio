@@ -13,5 +13,13 @@ E-0b 3+5. The 3D studio's "5 angles" can be drawn by the new engine: a MakeHuman
 - Time (a 2022 laptop CPU, 432x768, 24 samples): about 2 s a picture, 17-41 s for the five angles including solving the body. The jobs queue behind each other (`BLENDER_PARALLEL`).
 - The render process gets no server secrets (a small environment), never touches the network, and the failure cause stays in the server log.
 
+## Colours: `look`
+`studio3d.render({..., look:{skin, hair, top, bottom}})` (the studio's own values from `FIG.state()`: `skin` = tone index 0-3, `hair` = `hc` as 0xRRGGBB or -1 for the default hair, `top`/`bottom` = `top`/`bot` as 0xRRGGBB). Every field is optional and a missing `look` renders exactly as before. Out-of-range values are refused with 422. Only the Blender engine uses it.
+
+## Connecting a browser (local first)
+- Allowed origins: set `APP_CORS_ORIGINS` to the origin(s) the site is opened from (comma separated, e.g. `http://localhost:8000`). Default empty = no browser from another origin can call the API. The token stays on the server side of your setup; the page only holds what the user typed (`AIS_LIVE.configure({base, workspaceId, token})`).
+- Fields the connect form needs: `base` (API address), `workspaceId`, `token`.
+- Test button: `await AIS_LIVE.check()` never throws and answers `{reachable, signedIn, workspace, flagOpen, blender, why}`. `why` is `NOCONFIG`, `NETWORK` (wrong address, server off, or this site's origin is not in `APP_CORS_ORIGINS`), `NOSESSION` (wrong token), `CLOSED` (`RENDER3D_ENABLED` is off), or the server's refusal code (the user cannot use that workspace). `blender:true` means the new engine is installed.
+
 ## Limits
 Tight tee and jeans (a body-surface wrap, no pattern pieces or cloth simulation), hair is the short cap, no skirt/dress/jacket, no chair under a seated body. The real render is checked by `scripts/blender_selftest.py` (three bodies and poses: garment cut counts, pictures not blank, views differ; about 20 s) in the CI job `blender` on Linux; the container image for the server has not been built yet.

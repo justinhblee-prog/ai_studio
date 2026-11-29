@@ -7,7 +7,7 @@
          (이 파일은 키·URL·비밀을 갖지 않는다. 부트스트랩이 넣는다. window.AIS_LIVE_CONFIG 가 있으면 첫 호출 때 읽는다.)
    제공 함수(전부 Promise):
      AIS_API.studio3d.poses()                       → [{id,label_ko,label_en}] | null           (M5, GET …/render3d-jobs/poses)
-     AIS_API.studio3d.render({modelId|sex, garments:[kind|{kind}], pose, angles:[0,45,90,180,270], measurements?, bg?, renderer?='photo'})
+     AIS_API.studio3d.render({modelId|sex, garments:[kind|{kind}], pose, angles:[0,45,90,180,270], measurements?, bg?, renderer?='photo', look?:{skin,hair,top,bottom}})
                                                     → {job_id, images:[{angle,asset_id,url}], qc, ms} | null   (E-03 사진 렌더 job; url 은 이 브라우저의 blob 주소)
      AIS_API.studio3d.fitCheck({sex,kind,measurements?,nominal?}) → §15 응답 | null            (POST …/fit-check)
      AIS_API.studio3d.export({assetId, versionId?, format:'glb'}) → {blob,url,sha256,filename} | null   (§14 E-05)
@@ -89,7 +89,7 @@ var S3={
     if(!ready())return null;
     o=o||{};
     var t0=Date.now();
-    var body={sex:sexOf(o),garments:kindsOf(o.garments),pose:o.pose||'standing',renderer:o.renderer||'photo',mp4:!!o.mp4,bg:o.bg||'studio',angles:o.angles&&o.angles.length?o.angles:[0,45,90,180,270]};
+    var body={sex:sexOf(o),garments:kindsOf(o.garments),pose:o.pose||'standing',renderer:o.renderer||'photo',mp4:!!o.mp4,bg:o.bg||'studio',angles:o.angles&&o.angles.length?o.angles:[0,45,90,180,270]};if(o.look)body.look=o.look;
     if(o.measurements)body.measurements=o.measurements;
     var x=await call('POST',wsUrl('/render3d-jobs'),body);
     if(x.unavailable)return null;
@@ -362,6 +362,20 @@ window.AIS_LIVE={
   ping:async function(){
     if(!cfg())return false;
     try{var r=await fetch(CFG.base+'/health');STATE.up=r.ok;return r.ok}catch(e){STATE.up=false;return false}
+  },
+  /* 연결 시험(운영자 콘솔 "엔진 서버 연결" 칸의 버튼). 던지지 않는다: {reachable, signedIn, workspace, flagOpen, blender, why}
+     why = NOCONFIG | NETWORK(주소가 틀렸거나 서버가 꺼짐, 또는 CORS 허용 목록에 이 사이트가 없음) | NOSESSION(토큰이 틀림) | CLOSED(서버의 RENDER3D_ENABLED 꺼짐) | FORBIDDEN / NOT_FOUND(이 워크스페이스를 쓸 수 없음) */
+  check:async function(){
+    var o={reachable:false,signedIn:false,workspace:false,flagOpen:false,blender:false};
+    if(!cfg()){o.why='NOCONFIG';return o}
+    try{
+      var x=await call('GET',wsUrl('/render3d-jobs/poses'));
+      o.reachable=!(x.unavailable&&x.why==='NETWORK');
+      if(x.unavailable){o.why=x.why;o.signedIn=o.workspace=x.why==='CLOSED';return o}
+      o.signedIn=o.workspace=o.flagOpen=true;
+      o.blender=(x.json.renderers||[]).some(function(r){return r.id==='blender'});
+    }catch(e){o.reachable=true;o.signedIn=true;o.why=e.code}
+    return o;
   }
 };
 window.AIS_API=window.AIS_API||{};

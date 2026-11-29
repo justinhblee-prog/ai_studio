@@ -59,6 +59,15 @@ class GarmentRef(BaseModel):
     id: str = Field(default="sample", min_length=1, max_length=48)
 
 
+class Look(BaseModel):
+    """D-1 colours, in the studio's own values (``FIG.state()``: skin index 0-3, hair/top/bottom as 0xRRGGBB, hair -1 = the default hair). Only the Blender engine uses them; absent = today's colours."""
+    model_config = ConfigDict(extra="forbid")
+    skin: int | None = Field(default=None, ge=0, le=3)
+    hair: int | None = Field(default=None, ge=-1, le=0xFFFFFF)
+    top: int | None = Field(default=None, ge=0, le=0xFFFFFF)
+    bottom: int | None = Field(default=None, ge=0, le=0xFFFFFF)
+
+
 class RenderIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     sex: Literal["male", "female"]
@@ -67,6 +76,7 @@ class RenderIn(BaseModel):
     bg: Literal["white", "light", "gray", "studio"] = "light"
     angles: list[int] = Field(default_factory=lambda: list(DEFAULT_ANGLES), min_length=1, max_length=MAX_ANGLES)
     mp4: bool = True
+    look: Look | None = None                                                                          # E-0b: skin / hair / top / bottom colours (Blender engine)
     pose: Literal["standing", "walking", "hand_on_hip", "sitting", "arms_raised"] = "standing"       # D-1: M5 poses (app/pose_rig.py)
     renderer: Literal["soft", "photo", "blender"] = "soft"                                            # D-1: "photo" = E-03 lit renderer (app/render3d_photo.py), slower; E-0b: "blender" = MakeHuman + Blender (app/render3d_blender.py)
 
