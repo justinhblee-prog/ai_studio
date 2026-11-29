@@ -78,7 +78,7 @@ class RenderIn(BaseModel):
     mp4: bool = True
     look: Look | None = None                                                                          # E-0b: skin / hair / top / bottom colours (Blender engine)
     hair_style: Literal["cap", "strands"] = "cap"                                                     # E-0b: "cap" = the short cap (preview), "strands" = long strand hair (high quality, slower; Blender engine only)
-    top_mode: Literal["wrap", "pattern"] = "wrap"                                                     # E-0b 3b: "pattern" = two sewn panels dropped on the body by cloth simulation (minutes, standing pose only; other poses use the wrap)
+    top_mode: Literal["wrap", "pattern"] = "wrap"                                                     # E-0b 3b: "pattern" = two sewn panels dropped on the body by cloth simulation (about a minute, standing pose only; other poses use the wrap)
     fabric: Literal["cotton", "linen", "denim", "knit", "silk"] = "cotton"                                      # E-0b 3b: fabric preset (look, and drape when top_mode is "pattern")
     pose: Literal["standing", "walking", "hand_on_hip", "sitting", "arms_raised"] = "standing"       # D-1: M5 poses (app/pose_rig.py)
     renderer: Literal["soft", "photo", "blender"] = "soft"                                            # D-1: "photo" = E-03 lit renderer (app/render3d_photo.py), slower; E-0b: "blender" = MakeHuman + Blender (app/render3d_blender.py)
