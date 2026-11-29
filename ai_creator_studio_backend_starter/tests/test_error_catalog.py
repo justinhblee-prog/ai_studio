@@ -110,3 +110,12 @@ def test_real_answers_use_catalogued_codes(env, monkeypatch):
     for shade in (1, 2, 3):
         code_of(client.post("/v1/assets/images", headers=auth("a"), data={"workspace_id": "wa", "rights_confirmed": "true"}, files={"file": ("a.png", png(shade + 5), "image/png")}))
     assert {"IMAGE_DECODE_FAILED", "RATE_LIMITED"} <= set(seen) and len(set(seen)) >= 4, seen
+
+
+def test_every_error_code_a_job_writes_has_a_text():
+    """Job modules put their failure code in ``error = "X"`` / ``error_code="X"`` assignments, which the source scan cannot see: the same reading here keeps them from falling behind the table."""
+    app = Path(__file__).resolve().parents[1] / "app"
+    pattern = re.compile(r"error(?:_code)?[\"']?\s*[:=]\s*\"([A-Z][A-Z0-9_]{5,})\"")
+    used = {m.group(1): f.name for f in app.glob("*.py") for m in pattern.finditer(f.read_text(encoding="utf-8"))}
+    assert len(used) >= 8, "the reading still finds the codes"
+    assert not {c: n for c, n in used.items() if c not in ec.CODES}, "job error codes without a text in app/error_catalog.py"

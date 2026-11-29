@@ -150,8 +150,10 @@
 | `MODEL_REAL_PERSON_BLOCKED` | model | error | 실존 인물을 닮게 만드는 요청은 받을 수 없습니다. 표현을 바꿔 다시 적어 주세요. | Requests to look like a real person are not accepted. Please rephrase. |
 | `MODEL_UNREADABLE` | model | error | 3D 모델 파일을 읽을 수 없습니다. | The 3D model file cannot be read. |
 | `MP4_INVALID` | general | error | 영상 파일이 온전하지 않습니다. | The video file is not a complete MP4. |
+| `NOT_FOUND` | general | error | 찾을 수 없는 항목입니다. | That item could not be found. |
 | `OUTPUT_NOT_APPROVED` | tryon | error | 결과를 승인한 뒤에 사용할 수 있습니다. | The result can be used after it is approved. |
 | `OUTPUT_NOT_LINKED` | tryon | error | 결과가 아직 저장되지 않았습니다. 잠시 뒤 다시 시도해 주세요. | The result is not saved yet. Please try again shortly. |
+| `OUTPUT_SAVE_PENDING` | tryon | error | 결과를 저장하는 중입니다. 잠시 뒤 다시 확인해 주세요. | The result is still being saved. Please check again shortly. |
 | `OUTPUT_SAVE_REQUIRES_REVIEW` | tryon | error | 결과는 검수를 거친 뒤에 저장됩니다. | Results are saved after review. |
 | `OUTPUT_UNAVAILABLE` | tryon | error | 결과 파일이 더는 없습니다. | The result file is no longer available. |
 | `PHOTO_BODY_CLIPPED` | photo | error | 사람이 사진 가장자리에 닿아 있습니다. 머리부터 발끝까지 사진 안에 들어오게 찍어 주세요. | The person touches the edge of the photo. The whole body, head to feet, must be inside. |
@@ -175,13 +177,16 @@
 | `PRESET_NAME_REQUIRED` | photo | error | 프리셋 이름을 입력해 주세요. | Please enter a preset name. |
 | `PRESET_NAME_TAKEN` | photo | error | 같은 이름의 프리셋이 이미 있습니다. | A preset with this name already exists. |
 | `PRODUCT_IMAGE_ASSET_REQUIRED` | product | error | 상품에는 그림 파일이 필요합니다. | A product needs a picture file. |
+| `PROVIDER_GENERATION_FAILED` | provider | error | AI 서비스가 결과를 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요. | The AI service could not make a result. Please try again shortly. |
 | `PROVIDER_NOT_PRODUCTION_READY` | provider | error | 이 AI 서비스는 아직 실제로 쓸 수 없습니다. | This AI service is not ready for real use. |
+| `PROVIDER_OUTPUT_MISSING` | provider | error | AI 서비스가 끝났다고 했지만 결과 파일이 없습니다. 다시 시도해 주세요. | The AI service said it finished but no result file came back. Please try again. |
 | `PROVIDER_RATE_LIMITED` | provider | limit | AI 서비스가 바빠 잠시 뒤 다시 시도합니다. | The AI service is busy and will be retried shortly. |
 | `PROVIDER_SUSPENDED` | provider | error | 이 AI 서비스는 지금 중지되어 있습니다. | This AI service is currently suspended. |
 | `PSD_CORRUPT` | general | error | PSD 파일이 손상되었거나 끝이 잘렸습니다. 원본 프로그램에서 다시 저장해 올려 주세요. | The PSD file is damaged or cut short. Please save it again from the original program and upload it. |
 | `PSD_NOT_PSD` | general | error | PSD 또는 PSB 파일이 아닙니다. 포토샵 등에서 저장한 .psd 파일을 올려 주세요. | This is not a PSD or PSB file. Please upload a .psd saved from Photoshop or a similar program. |
 | `PSD_TOO_LARGE` | general | error | PSD 파일 또는 그림이 너무 큽니다(300MB·1.2억 화소 이하). | The PSD file or picture is too large (300 MB / 120 megapixels at most). |
 | `PSD_UNSUPPORTED` | general | error | 이 PSD 형식은 읽지 못합니다. RGB 8·16비트로 바꿔 저장해 주세요(CMYK·Lab·32비트는 지원하지 않습니다). | This PSD format cannot be read. Please save it as RGB, 8 or 16 bits (CMYK, Lab and 32-bit are not supported). |
+| `QC_FAILED` | general | error | 3D 그림이 품질 검사를 통과하지 못했습니다(거의 빈 그림 등). 옵션을 바꿔 다시 시도해 주세요. | The 3D picture did not pass the quality check (for example it was almost blank). Change the options and try again. |
 | `RATE_LIMITED` | general | limit | 요청이 너무 잦습니다. 잠시 뒤 다시 시도해 주세요. | Too many requests. Please try again shortly. |
 | `REFERENCE_DUPLICATE` | model | error | 같은 참조 사진이 중복되었습니다. | A reference picture is listed twice. |
 | `REFERENCE_INVALID` | model | error | 참조 사진이 올바르지 않습니다. | A reference picture is not valid. |
@@ -192,6 +197,7 @@
 | `RENDER3D_GARMENT_UNKNOWN` | general | error | 지금은 기본 샘플 옷만 3D로 볼 수 있습니다. | Only the built-in sample garments can be shown in 3D for now. |
 | `RENDER3D_GARMENT_UNSUPPORTED` | general | error | 새 3D 엔진은 지금 상의·하의(티셔츠·청바지)만 입힐 수 있습니다. | The new 3D engine can only dress a top and bottoms (tee, jeans) for now. |
 | `RENDER3D_MEASUREMENT_INVALID` | general | error | 입력한 몸 치수가 허용 범위를 벗어났습니다. 치수를 확인해 주세요. | A body measurement is out of the allowed range. Please check them. |
+| `RENDER_FAILED` | general | error | 3D 그림을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요. | The 3D picture could not be made. Please try again shortly. |
 | `REPORT_DAILY_LIMIT` | general | limit | 오늘 접수할 수 있는 신고 수를 모두 썼습니다. | Today's report limit has been used up. |
 | `REVIEW_ALREADY_OPEN` | review | error | 이 파일은 이미 검수 중입니다. | This file is already under review. |
 | `REVIEW_CHANGED` | review | error | 다른 사람이 먼저 처리했습니다. 새로고침해 주세요. | Someone else already handled this. Please reload. |
