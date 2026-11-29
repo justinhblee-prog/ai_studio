@@ -202,6 +202,49 @@ try {
     assert.equal(await live(() => AIS_API.team.summary('week').then(() => 'allowed').catch(e => e.code)), 'FORBIDDEN');
   });
 
+  // ---------- D-7 library on the server ----------
+  const dataUrl = rgb => page.evaluate(c => { const cv = document.createElement('canvas'); cv.width = 60; cv.height = 80; const g = cv.getContext('2d'); g.fillStyle = `rgb(${c})`; g.fillRect(0, 0, 60, 80); return cv.toDataURL('image/png'); }, rgb);
+  const SHIRT = { type: 'top', shape: 'shirt', color: '#c8344c', season: 'summer', sku: 'TOP-001', collection: '26 S/S' };
+  let libId;
+
+  await run('library.add()/list(): a garment registered with the dialog\'s fields (shape, type, color, season, SKU, collection) is stored per workspace, filterable, with a signed picture', async () => {
+    await as(USERS.owner);
+    const url = await dataUrl('200,52,76');
+    const item = await live(([u, a]) => AIS_API.library.add({ kind: 'garment', name: '린넨 셔츠', dataUrl: u, attrs: a, rightsConfirmed: true }), [url, SHIRT]);
+    libId = item.id;
+    assert.deepEqual([item.kind, item.origin, item.name], ['garment', 'upload', '린넨 셔츠']);
+    assert.deepEqual(item.attrs, SHIRT);
+    const found = await live(() => AIS_API.library.list({ kind: 'garment', attrs: { sku: 'TOP-001' } }));
+    assert.equal(found.total, 1); assert.ok(found.items[0].src);
+    const bytes = await page.evaluate(async src => { const b = new Uint8Array(await (await fetch(src)).arrayBuffer()); return Array.from(b.slice(0, 12)); }, found.items[0].src);
+    const ascii = bytes.map(c => String.fromCharCode(c)).join('');
+    assert.ok(ascii.startsWith('RIFF') && ascii.slice(8, 12) === 'WEBP' || (bytes[0] === 0x89 && ascii.slice(1, 4) === 'PNG'), 'the signed address serves a picture (WebP display copy or PNG)');
+  });
+
+  await run('library.update()/remove(): attributes can be changed, a viewer cannot register (FORBIDDEN), and delete removes the item', async () => {
+    await as(USERS.owner);
+    const up = await live(id => AIS_API.library.update(id, { attrs: { season: 'winter', sku: 'TOP-001' } }), libId);
+    assert.equal(up.attrs.season, 'winter');
+    await as(USERS.viewer);
+    const url = await dataUrl('1,2,3');
+    await assert.rejects(live(u => AIS_API.library.add({ kind: 'garment', name: 'x', dataUrl: u, rightsConfirmed: true }), url), /FORBIDDEN/);
+    assert.equal((await live(() => AIS_API.library.list({ kind: 'garment' }))).total, 1);                     // a viewer reads
+    await as(USERS.owner);
+    assert.equal(await live(id => AIS_API.library.remove(id), libId), true);
+    assert.equal((await live(() => AIS_API.library.list({ kind: 'garment' }))).total, 0);
+  });
+
+  await run('library.migrate(): locally stored items move to the server ONCE (no duplicates however often it is called)', async () => {
+    const local = [];
+    for (const [i, c] of ['10,20,30', '40,50,60', '70,80,90'].entries()) local.push({ id: `u_local_${i}`, kind: 'prop', name: `소품 ${i}`, src: await dataUrl(c), attrs: { type: 'bag' } });
+    const first = await live(items => AIS_API.library.migrate(items, { rightsConfirmed: true }), local);
+    assert.deepEqual(first, { moved: 3, skipped: 0, failed: 0 });
+    const second = await live(items => AIS_API.library.migrate(items, { rightsConfirmed: true }), local);
+    assert.deepEqual(second, { moved: 0, skipped: 3, failed: 0 });
+    const list = await live(() => AIS_API.library.list({ kind: 'prop' }));
+    assert.equal(list.total, 3); assert.ok(list.items.every(i => i.attrs.local_id && i.attrs.type === 'bag'));
+  });
+
   assert.deepEqual(errors, [], 'no script error on the page');
 } finally {
   await browser.close();
