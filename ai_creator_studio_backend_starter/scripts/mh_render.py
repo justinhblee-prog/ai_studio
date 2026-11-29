@@ -22,6 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from mathutils import Vector  # noqa: E402
+from mathutils.bvhtree import BVHTree  # noqa: E402
 
 from app import mh_body, mh_rig, pose_rig  # noqa: E402
 
@@ -91,6 +92,91 @@ def _wrap(ob, body, smooth_factor, iterations, offset, thickness):
     w.target, w.wrap_mode, w.offset = body, "OUTSIDE_SURFACE", offset
     s = ob.modifiers.new("thick", "SOLIDIFY")
     s.thickness = thickness
+
+
+def _strands(cap, body, tee, rgb, count: int, length: float = 0.62) -> int:
+    """High-quality hair (design window prototype e1_hair_scene.py): strands rooted on the scalp cap, parted in the middle, falling past the shoulders and pushed out of the body and the tee.
+    shortcut: a fixed long straight-wave style, no styles/length options, not simulated; upgrade when the studio's hair-style choice needs more than colour."""
+    rnd, nprnd = __import__("random").Random(11), np.random.RandomState(11)
+    dg = bpy.context.evaluated_depsgraph_get()
+
+    def bvh(ob):
+        ev = ob.evaluated_get(dg)
+        me = ev.to_mesh()
+        tree = BVHTree.FromPolygons([ob.matrix_world @ v.co for v in me.vertices], [list(q.vertices) for q in me.polygons])
+        ev.to_mesh_clear()
+        return tree
+
+    bvh_b, bvh_t = bvh(body), (bvh(tee) if tee is not None else None)
+    ev = cap.evaluated_get(dg)
+    me = ev.to_mesh()
+    cv = [cap.matrix_world @ v.co for v in me.vertices]
+    polys = [q for q in (list(p.vertices) for p in me.polygons) if len(q) >= 3]
+    ev.to_mesh_clear()
+    top = max(v.z for v in cv)
+    hc = Vector((sum(v.x for v in cv) / len(cv), sum(v.y for v in cv) / len(cv), top - 0.10))          # skull centre: a hand's width under the crown
+    areas = np.array([(cv[q[1]] - cv[q[0]]).cross(cv[q[2]] - cv[q[0]]).length * 0.5 for q in polys])
+    areas /= areas.sum()
+
+    def push(pt, tree, off):
+        loc, nrm, _, _ = tree.find_nearest(pt)
+        return loc + nrm * off if loc is not None and (pt - loc).dot(nrm) < off else pt
+
+    npts, strands = 34, []
+    for _ in range(count):
+        q = polys[nprnd.choice(len(polys), p=areas)]
+        a, b = rnd.random(), rnd.random()
+        if a + b > 1:
+            a, b = 1 - a, 1 - b
+        root = cv[q[0]] + (cv[q[1]] - cv[q[0]]) * a + (cv[q[2]] - cv[q[0]]) * b
+        rel = root - hc
+        out = Vector((rel.x, rel.y, 0))
+        out = out.normalized() if out.length > 1e-5 else Vector((0, 1, 0))
+        front, side = -out.y, (1.0 if rel.x >= 0 else -1.0)
+        ln = length * rnd.uniform(0.8, 1.05)
+        ph, amp, fr = 38 * (root.x + 0.6 * root.z) + rnd.uniform(-0.5, 0.5), rnd.uniform(0.009, 0.014), 10.5 + rnd.uniform(-0.6, 0.6)
+        pts = []
+        for j in range(npts):
+            t = j / (npts - 1)
+            pos = root + out * (0.018 + 0.075 * min(t * 3, 1)) + Vector((0, 0, -ln * t ** 0.95))
+            if front > 0.02 and abs(rel.x) < 0.092:                      # grown over the face: part in the middle and fall beside it
+                k = min(t * 4, 1)
+                pos.x += (side * (0.092 + 0.012 * rnd.random()) - rel.x) * k
+                pos.y += 0.014 * k
+            wav = amp * math.sin(t * fr + ph) * min(t * 2, 1) * (0.4 + t)
+            pos.x, pos.y = pos.x + wav, pos.y + wav * 0.35
+            if t > 0.15:
+                pos = push(pos, bvh_b, 0.006 + 0.004 * t)
+                if bvh_t is not None:
+                    pos = push(pos, bvh_t, 0.004)
+            pts.append(pos)
+        for _ in range(2):                                              # soften the kinks the pushing leaves
+            for j in range(2, npts - 1):
+                pts[j] = (pts[j - 1] + pts[j] * 2 + pts[j + 1]) * 0.25
+        strands.append(pts)
+    curves = bpy.data.hair_curves.new("hair")
+    ob = bpy.data.objects.new("hair", curves)
+    bpy.context.scene.collection.objects.link(ob)
+    curves.add_curves([npts] * len(strands))
+    curves.attributes["position"].data.foreach_set("vector", np.array([[p.x, p.y, p.z] for st in strands for p in st], dtype=np.float32).ravel())
+    radius = curves.attributes["radius"] if "radius" in curves.attributes else curves.attributes.new("radius", "FLOAT", "POINT")
+    radius.data.foreach_set("value", np.full(len(strands) * npts, 0.00022, dtype=np.float32))
+    mat = bpy.data.materials.new("hair_strands")
+    mat.use_nodes = True
+    nt = mat.node_tree
+    for n in list(nt.nodes):
+        nt.nodes.remove(n)
+    out_node, hb = nt.nodes.new("ShaderNodeOutputMaterial"), nt.nodes.new("ShaderNodeBsdfHairPrincipled")
+    if rgb is None:
+        hb.parametrization = "MELANIN"
+        hb.inputs["Melanin"].default_value, hb.inputs["Melanin Redness"].default_value = 0.9, 0.2
+    else:
+        hb.parametrization = "COLOR"
+        hb.inputs["Color"].default_value = (*_linear(rgb), 1)
+    hb.inputs["Roughness"].default_value, hb.inputs["Radial Roughness"].default_value, hb.inputs["Coat"].default_value = 0.28, 0.38, 0.15
+    nt.links.new(hb.outputs[0], out_node.inputs[0])
+    curves.materials.append(mat)
+    return len(strands)
 
 
 def build_body(data: mh_body.BodyData, sex: str, measurements: dict | None):
@@ -173,6 +259,11 @@ def main() -> int:
         _wrap(shoes, body, 1.0, 6, 0.009, 0.004)
         _subsurf(shoes)
         shoes.data.materials.append(_material("leather", (0.82, 0.82, 0.80), 0.35, 0, 0.05, 300))
+
+    if job.get("hair_style") == "strands":
+        hair.data.materials.clear()
+        hair.data.materials.append(_material("scalp", (0.02, 0.012, 0.009), 0.6))                       # a dark base so no skin shows between the strands
+        cut["hair_strands"] = _strands(hair, body, bpy.data.objects.get("tee"), look["hair"] if look.get("hair") is not None and look["hair"] >= 0 else None, int(job.get("hair_strands", 6000)))
 
     floor = bpy.data.objects.new("floor", bpy.data.meshes.new("floor"))
     floor.data.from_pydata([(-6, -6, 0), (6, -6, 0), (6, 6, 0), (-6, 6, 0)], [], [(0, 1, 2, 3)])

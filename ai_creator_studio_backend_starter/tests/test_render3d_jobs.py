@@ -321,3 +321,12 @@ def test_look_colours_reach_the_render_and_are_checked(blender):
         r = create({**FAST, "look": bad})
         assert r.status_code == 422, bad
     assert create({**FAST, "look": {"hair": -1}}).status_code == 202, "hair -1 is the studio's 'default hair'"
+
+
+def test_hair_style_reaches_the_render_and_is_checked(blender):
+    import json
+    poll(create({**FAST, "renderer": "blender", "garments": OUTFIT, "hair_style": "strands"}).json()["job_id"])
+    assert json.loads(blender.read_text())["hair_style"] == "strands"
+    poll(create({**FAST, "renderer": "blender", "garments": OUTFIT}).json()["job_id"])
+    assert json.loads(blender.read_text())["hair_style"] == "cap", "no choice = the short cap"
+    assert create({**FAST, "hair_style": "afro"}).status_code == 422
