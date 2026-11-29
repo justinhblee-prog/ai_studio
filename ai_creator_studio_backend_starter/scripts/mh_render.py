@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import sys
 import time
 from pathlib import Path
@@ -190,6 +191,7 @@ FABRICS = {          # cloth settings (mass kg, tension/compression, shear, bend
 PAT = dict(zn=0.715, nw=0.075, S=(0.19, 0.66), C1=(0.305, 0.60), C2=(0.295, 0.47), A=(0.225, 0.50), H=(0.265, 0.08))     # prototype metres, half a tee (x from the centre line, z up)
 import os  # noqa: E402
 PIN_UNTIL = int(os.environ.get('PINF', '95'))
+XS = 0.85                                   # panel width factor: the prototype's panels are wider than this body's torso, which bunched the cloth (E-0b 3b candidate c won over: longer settling, neckline-only pin)
 PAT_SP, PAT_YF, PAT_YB, SIM_FRAMES = 0.013, -0.19, 0.125, int(os.environ.get('SIMF', '130'))
 
 
@@ -236,7 +238,7 @@ def _pattern_tee(body, jeans, fabric: str, scale: float, neck_z: float, centre_y
     P = FABRICS[fabric]
     (pf, tf, sf), (pb, tb, sb) = _panel(0.075), _panel(0.02)
     nf = len(pf)
-    verts = [(x * scale, centre_y + (PAT_YF + 0.03) * scale, neck_z + (z - PAT["zn"]) * scale) for x, z in pf] + [(x * scale, centre_y + (PAT_YB + 0.03) * scale, neck_z + (z - PAT["zn"]) * scale) for x, z in pb]
+    verts = [(x * scale * XS, centre_y + (PAT_YF + 0.03) * scale, neck_z + (z - PAT["zn"]) * scale) for x, z in pf] + [(x * scale * XS, centre_y + (PAT_YB + 0.03) * scale, neck_z + (z - PAT["zn"]) * scale) for x, z in pb]
     faces = tf + [[i + nf for i in t] for t in tb]
     # the two panels have the same outline points but may be triangulated in different vertex order: a seam joins front point k with the back point at the same place
     index_b = {(round(x, 5), round(z, 5)): i for i, (x, z) in enumerate(pb)}
@@ -379,6 +381,9 @@ def main() -> int:
         tee_ob = _pattern_tee(body, bpy.data.objects.get("jeans"), fabric, height / 1.65, _blender(rig.heads[rig.index["neck01"]])[2] - floor_z, spine[0][1], top_colour)
         _simulate()
         cut["tee"] = len(tee_ob.data.polygons)
+        ev = tee_ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+        zs = [v.co[2] for v in ev.vertices]
+        cut["tee_hem_frac"], cut["tee_top_frac"] = round(min(zs) / height, 3), round(max(zs) / height, 3)
     if job.get("hair_style") == "strands":
         hair.data.materials.clear()
         hair.data.materials.append(_material("scalp", (0.02, 0.012, 0.009), 0.6))                       # a dark base so no skin shows between the strands
