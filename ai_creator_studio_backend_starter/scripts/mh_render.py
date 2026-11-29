@@ -192,7 +192,7 @@ FABRICS = {          # cloth settings (mass kg, tension/compression, shear, bend
 PAT = dict(zn=0.715, nw=0.075, S=(0.19, 0.66), C1=(0.305, 0.60), C2=(0.295, 0.47), A=(0.225, 0.50), H=(0.265, 0.08))     # prototype metres, half a tee (x from the centre line, z up)
 import os  # noqa: E402
 PIN_UNTIL = int(os.environ.get('PINF', '95'))
-XS = 0.85                                   # panel width factor: the prototype's panels are wider than this body's torso, which bunched the cloth (E-0b 3b candidate c won over: longer settling, neckline-only pin)
+XS_BASE = 0.835                             # panel width factor for the prototype's own chest (88.7 cm), scaled by this body's chest below; panel width factor: the prototype's panels are wider than this body's torso, which bunched the cloth (E-0b 3b candidate c won over: longer settling, neckline-only pin)
 PATTERN_POSES = {"standing", "walking", "hand_on_hip"}
 PAT_SP, PAT_YF, PAT_YB, SIM_FRAMES = 0.013, -0.19, 0.125, int(os.environ.get('SIMF', '130'))
 
@@ -242,12 +242,13 @@ def _panel(scoop: float):
     return out, tris, [where[i] for i in seam]
 
 
-def _pattern_tee(body, jeans, fabric: str, scale: float, neck_z: float, centre_y: float, look_top):
+def _pattern_tee(body, jeans, fabric: str, scale: float, neck_z: float, centre_y: float, look_top, chest_cm: float = 88.7):
     """Two flat panels sewn at shoulders, sides and underarms, dropped onto the body by cloth simulation (gravity ramps up so the seams close first). Returns the sewn tee object after SIM_FRAMES frames."""
     P = FABRICS[fabric]
     (pf, tf, sf), (pb, tb, sb) = _panel(0.075), _panel(0.02)
     nf = len(pf)
-    verts = [(x * scale * XS, centre_y + (PAT_YF + 0.03) * scale, neck_z + (z - PAT["zn"]) * scale) for x, z in pf] + [(x * scale * XS, centre_y + (PAT_YB + 0.03) * scale, neck_z + (z - PAT["zn"]) * scale) for x, z in pb]
+    xs = XS_BASE * min(1.4, max(0.85, chest_cm / 88.7))             # wider chests get wider panels (a broad male chest left the shoulders bare at the fixed width)
+    verts = [(x * xs, centre_y + (PAT_YF + 0.03) * scale, neck_z + (z - PAT["zn"]) * scale) for x, z in pf] + [(x * xs, centre_y + (PAT_YB + 0.03) * scale, neck_z + (z - PAT["zn"]) * scale) for x, z in pb]
     faces = tf + [[i + nf for i in t] for t in tb]
     # the two panels have the same outline points but may be triangulated in different vertex order: a seam joins front point k with the back point at the same place
     index_b = {(round(x, 5), round(z, 5)): i for i, (x, z) in enumerate(pb)}
@@ -460,7 +461,7 @@ def main() -> int:
             jeans_ob = _pattern_jeans(body, lm, look["bottom"] if look.get("bottom") is not None else None)
         if pattern_ok:
             spine = [_blender(rig.heads[rig.index["spine03"]])]
-            tee_ob = _pattern_tee(body, None if jeans_pattern_ok else bpy.data.objects.get("jeans"), fabric, height / 1.65, _blender(rig.heads[rig.index["neck01"]])[2] - floor_z, spine[0][1], top_colour)
+            tee_ob = _pattern_tee(body, None if jeans_pattern_ok else bpy.data.objects.get("jeans"), fabric, height / 1.65, _blender(rig.heads[rig.index["neck01"]])[2] - floor_z, spine[0][1], top_colour, info["measured"]["chest_cm"])
         _simulate()
         dg = bpy.context.evaluated_depsgraph_get()
         for key, ob in (("tee", tee_ob), ("jeans", jeans_ob)):
