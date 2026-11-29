@@ -247,7 +247,10 @@ try {
 
   await run('AIS_LIVE.check(): the connection test tells a wrong address, a wrong token, a workspace the user cannot use and a working server apart (never throws)', async () => {
     const check = (base, token, ws) => page.evaluate(([b, t, w]) => { AIS_LIVE.configure({ base: b, token: () => t, workspaceId: w }); return AIS_LIVE.check(); }, [base, token, ws]);
-    assert.deepEqual(await check(stack.apiUrl, USERS.owner.token, WS), { reachable: true, signedIn: true, workspace: true, flagOpen: true, blender: false });   // blender false: not installed in CI
+    const good = await check(stack.apiUrl, USERS.owner.token, WS);   // flag and blender depend on the stack's env (off in CI), so only the connection facts are fixed
+    assert.deepEqual([good.reachable, good.signedIn, good.workspace], [true, true, true]);
+    assert.equal(good.flagOpen, !good.why, JSON.stringify(good));
+    if (good.why) assert.equal(good.why, 'CLOSED');
     assert.equal((await check(stack.apiUrl, 'tok-wrong', WS)).why, 'NOSESSION');
     const outsider = await check(stack.apiUrl, USERS.outsider.token, WS);
     assert.deepEqual([outsider.reachable, outsider.signedIn, outsider.workspace], [true, true, false]);
