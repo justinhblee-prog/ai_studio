@@ -119,6 +119,36 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  blender:
+    # E-0b: the REAL render (Blender via PyPI bpy on Python 3.11 + MakeHuman's CC0 data), small and fast: cut counts, pictures, poses. Not part of the evidence page's needs.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install bpy and the render script's dependencies
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libxi6 libxxf86vm1 libxfixes3 libxkbcommon0 libsm6 libgl1
+          pip install bpy==5.0.1 numpy pydantic Pillow
+      - name: MakeHuman data (CC0 assets only)
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/makehumancommunity/makehuman.git "$RUNNER_TEMP/mh"
+          git -C "$RUNNER_TEMP/mh" sparse-checkout set makehuman/data/3dobjs makehuman/data/targets/macrodetails makehuman/data/rigs
+      - name: The real render on three bodies and poses
+        working-directory: ai_creator_studio_backend_starter
+        run: |
+          set -o pipefail
+          MH_DATA="$RUNNER_TEMP/mh/makehuman/data" python scripts/blender_selftest.py --keep "$RUNNER_TEMP/blender-pictures" | tee blender_selftest.txt
+          grep -q "SELFTEST 3/3 blender cases passed" blender_selftest.txt
+      - name: Keep the pictures (so a person can look at them)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: blender-pictures
+          path: ${{ runner.temp }}/blender-pictures
+          if-no-files-found: ignore
   e2e:
     # Browser E2E: local SQLite backend (PROVIDER_MODE=mock, no external provider) + the release web build.
     # Supabase Auth is mocked inside the browser; no Supabase, Vercel or paid provider is contacted.

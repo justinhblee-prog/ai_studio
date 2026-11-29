@@ -14,4 +14,4 @@ E-0b 3+5. The 3D studio's "5 angles" can be drawn by the new engine: a MakeHuman
 - The render process gets no server secrets (a small environment), never touches the network, and the failure cause stays in the server log.
 
 ## Limits
-Tight tee and jeans (a body-surface wrap, no pattern pieces or cloth simulation), hair is the short cap, no skirt/dress/jacket, no chair under a seated body. Real Blender has been run on Windows only; the Linux image has not been built yet.
+Tight tee and jeans (a body-surface wrap, no pattern pieces or cloth simulation), hair is the short cap, no skirt/dress/jacket, no chair under a seated body. The real render is checked by `scripts/blender_selftest.py` (three bodies and poses: garment cut counts, pictures not blank, views differ; about 20 s) in the CI job `blender` on Linux; the container image for the server has not been built yet.
