@@ -4620,6 +4620,22 @@
             ],
             "title": "Bottom"
           },
+          "bottom_pattern": {
+            "anyOf": [
+              {
+                "enum": [
+                  "stripe",
+                  "check",
+                  "dot"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bottom Pattern"
+          },
           "hair": {
             "anyOf": [
               {
@@ -4632,6 +4648,19 @@
               }
             ],
             "title": "Hair"
+          },
+          "pattern_colour": {
+            "anyOf": [
+              {
+                "maximum": 16777215.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pattern Colour"
           },
           "skin": {
             "anyOf": [
@@ -4658,6 +4687,22 @@
               }
             ],
             "title": "Top"
+          },
+          "top_pattern": {
+            "anyOf": [
+              {
+                "enum": [
+                  "stripe",
+                  "check",
+                  "dot"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Pattern"
           }
         },
         "title": "Look",

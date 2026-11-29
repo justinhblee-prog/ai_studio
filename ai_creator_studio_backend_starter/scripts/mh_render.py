@@ -44,7 +44,7 @@ def _linear(rgb: int) -> tuple[float, float, float]:
     return tuple(((c / 255 + 0.055) / 1.055) ** 2.4 if c / 255 > 0.04045 else c / 255 / 12.92 for c in ((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255))
 
 
-def _material(name: str, colour, rough=0.5, sss=0.0, bump=0.0, scale=300.0, sheen=0.0):
+def _material(name: str, colour, rough=0.5, sss=0.0, bump=0.0, scale=300.0, sheen=0.0, pattern=None):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
@@ -64,7 +64,55 @@ def _material(name: str, colour, rough=0.5, sss=0.0, bump=0.0, scale=300.0, shee
         bp.inputs["Strength"].default_value = bump
         nt.links.new(n.outputs["Fac"], bp.inputs["Height"])
         nt.links.new(bp.outputs["Normal"], b.inputs["Normal"])
+    if pattern:
+        _add_pattern(nt, b, colour, pattern[0], pattern[1])
     return m
+
+
+PATTERNS = ("stripe", "check", "dot")
+
+
+def _pattern_of(look: dict, part: str, base_default):
+    """(kind, second colour in linear light) for ``top`` / ``bottom`` when the look asks for a pattern, else None. No second colour given = white on a dark garment, near-black on a light one."""
+    kind = look.get(part + "_pattern")
+    if kind not in PATTERNS:
+        return None
+    if look.get("pattern_colour") is not None:
+        return kind, _linear(look["pattern_colour"])
+    base = _linear(look[part]) if look.get(part) is not None else base_default
+    return kind, ((0.9, 0.9, 0.9) if sum(base) / 3 < 0.35 else (0.06, 0.06, 0.08))
+
+
+def _add_pattern(nt, bsdf, base, kind: str, colour2) -> None:
+    """Stripes / checks / dots from Blender's own texture nodes in OBJECT space (metres), mixed over the base colour: the garments are built in body coordinates, so one stripe is about 2.5 cm on every body."""
+    coord = nt.nodes.new("ShaderNodeTexCoord")
+    if kind == "stripe":
+        tex = nt.nodes.new("ShaderNodeTexWave")
+        tex.wave_type, tex.bands_direction, tex.wave_profile = "BANDS", "X", "SAW"
+        tex.inputs["Scale"].default_value, tex.inputs["Distortion"].default_value, tex.inputs["Detail"].default_value = 11, 0, 0
+        nt.links.new(coord.outputs["Object"], tex.inputs["Vector"])
+        out, op = tex.outputs["Fac"], "GREATER_THAN"
+    elif kind == "check":
+        tex = nt.nodes.new("ShaderNodeTexChecker")
+        tex.inputs["Scale"].default_value = 32
+        nt.links.new(coord.outputs["Object"], tex.inputs["Vector"])
+        out, op = tex.outputs["Fac"], "GREATER_THAN"
+    else:
+        tex = nt.nodes.new("ShaderNodeTexVoronoi")
+        tex.feature, tex.distance = "F1", "EUCLIDEAN"
+        tex.inputs["Scale"].default_value = 34
+        nt.links.new(coord.outputs["Object"], tex.inputs["Vector"])
+        out, op = tex.outputs["Distance"], "LESS_THAN"
+    cut = nt.nodes.new("ShaderNodeMath")
+    cut.operation = op
+    cut.inputs[1].default_value = 0.5 if kind != "dot" else 0.22
+    nt.links.new(out, cut.inputs[0])
+    mix = nt.nodes.new("ShaderNodeMix")
+    mix.data_type = "RGBA"
+    mix.inputs["A"].default_value = (*base, 1)
+    mix.inputs["B"].default_value = (*colour2, 1)
+    nt.links.new(cut.outputs["Value"], mix.inputs["Factor"])
+    nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
 
 
 def _subsurf(ob, render_levels=2):
@@ -242,7 +290,7 @@ def _panel(scoop: float):
     return out, tris, [where[i] for i in seam]
 
 
-def _pattern_tee(body, jeans, fabric: str, scale: float, neck_z: float, centre_y: float, look_top, chest_cm: float = 88.7):
+def _pattern_tee(body, jeans, fabric: str, scale: float, neck_z: float, centre_y: float, look_top, chest_cm: float = 88.7, pattern=None):
     """Two flat panels sewn at shoulders, sides and underarms, dropped onto the body by cloth simulation (gravity ramps up so the seams close first). Returns the sewn tee object after SIM_FRAMES frames."""
     P = FABRICS[fabric]
     (pf, tf, sf), (pb, tb, sb) = _panel(0.075), _panel(0.02)
@@ -287,14 +335,14 @@ def _pattern_tee(body, jeans, fabric: str, scale: float, neck_z: float, centre_y
     ew.keyframe_insert("gravity", frame=45)
     ew.gravity = 1.0
     ew.keyframe_insert("gravity", frame=90)
-    tee.data.materials.append(_material("cotton", _linear(look_top) if look_top is not None else (0.80, 0.79, 0.77), P["rough"], 0, P["bump"], P["scale"], P["sheen"]))
+    tee.data.materials.append(_material("cotton", _linear(look_top) if look_top is not None else (0.80, 0.79, 0.77), P["rough"], 0, P["bump"], P["scale"], P["sheen"], pattern))
     thick = tee.modifiers.new("thick", "SOLIDIFY")
     thick.thickness = 0.0025
     _subsurf(tee)
     return tee
 
 
-def _pattern_jeans(body, lm: dict, look_bottom):
+def _pattern_jeans(body, lm: dict, look_bottom, pattern=None):
     """Two flat leg-and-waist panels (front, back) sewn at both outer seams, both inseams and the crotch, dropped onto the standing legs by cloth simulation; the waist is held until the cloth has settled.
     ``lm`` = landmarks in metres taken from this body: waist_z, hip_z, crotch_z, hem_z, hip_cx/ankle_cx (leg centre x), y (hip joint depth), waist_hw/hip_hw (half widths of one panel)."""
     P = FABRICS["denim"]
@@ -350,7 +398,7 @@ def _pattern_jeans(body, lm: dict, look_bottom):
     ew.keyframe_insert("gravity", frame=45)
     ew.gravity = 1.0
     ew.keyframe_insert("gravity", frame=90)
-    ob.data.materials.append(_material("denim", _linear(look_bottom) if look_bottom is not None else (0.012, 0.013, 0.018), 0.7, 0, 0.0))
+    ob.data.materials.append(_material("denim", _linear(look_bottom) if look_bottom is not None else (0.012, 0.013, 0.018), 0.7, 0, 0.0, pattern=pattern))
     thick = ob.modifiers.new("thick", "SOLIDIFY")
     thick.thickness = 0.003
     _subsurf(ob)
@@ -424,6 +472,7 @@ def main() -> int:
     pattern_ok = pattern_wanted and (job.get("pose") or "standing") in PATTERN_POSES           # the poses it was checked on (picture, 2026-11-30): arms_raised leaves the sleeves rolled on the shoulders and sitting tears through the body, so those use the wrap
     fabric = job.get("fabric") or "cotton"
     top_colour = look["top"] if look.get("top") is not None else None
+    top_pat, bottom_pat = _pattern_of(look, "top", (0.80, 0.79, 0.77)), _pattern_of(look, "bottom", (0.012, 0.013, 0.018))
     if "top" in kinds and not pattern_ok:
         def tee(v, part):
             h = v[:, 1].mean()
@@ -436,7 +485,7 @@ def main() -> int:
         _wrap(top, body, 1.0, 14, 0.011, 0.0025)
         _subsurf(top)
         P = FABRICS[fabric]
-        top.data.materials.append(_material("cotton", _linear(top_colour) if top_colour is not None else (0.80, 0.79, 0.77), P["rough"], 0, P["bump"], P["scale"], P["sheen"]))
+        top.data.materials.append(_material("cotton", _linear(top_colour) if top_colour is not None else (0.80, 0.79, 0.77), P["rough"], 0, P["bump"], P["scale"], P["sheen"], top_pat))
     if "bottom" in kinds:
         jeans_faces = faces_where(lambda v, part: part in (0, 3, 4) and ankle + 0.25 < v[:, 1].mean() < waist)
         shoe_faces = faces_where(lambda v, part: part in (3, 4) and v[:, 1].mean() < ankle)
@@ -445,7 +494,7 @@ def main() -> int:
             jeans = _object("jeans", jeans_faces, posed, floor_z)
             _wrap(jeans, body, 0.8, 4, 0.007, 0.003)
             _subsurf(jeans)
-            jeans.data.materials.append(_material("denim", _linear(look["bottom"]) if look.get("bottom") is not None else (0.012, 0.013, 0.018), 0.7, 0, 0.0))
+            jeans.data.materials.append(_material("denim", _linear(look["bottom"]) if look.get("bottom") is not None else (0.012, 0.013, 0.018), 0.7, 0, 0.0, pattern=bottom_pat))
         shoes = _object("shoes", shoe_faces, posed, floor_z)
         _wrap(shoes, body, 1.0, 6, 0.009, 0.004)
         _subsurf(shoes)
@@ -458,10 +507,10 @@ def main() -> int:
             hip_z = joint_y("upperleg01.L") * TO_M - floor_z
             lm = dict(waist_z=waist * TO_M - floor_z, hip_z=hip_z, crotch_z=hip_z - 0.07, hem_z=(ankle + 0.25) * TO_M - floor_z, ankle_cx=abs(_blender(rig.heads[rig.index["foot.L"]])[0]), y=hip[1],
                       hip_hw=info["measured"]["hips_cm"] / 400 + 0.05, waist_hw=info["measured"]["waist_cm"] / 400 + 0.015)
-            jeans_ob = _pattern_jeans(body, lm, look["bottom"] if look.get("bottom") is not None else None)
+            jeans_ob = _pattern_jeans(body, lm, look["bottom"] if look.get("bottom") is not None else None, bottom_pat)
         if pattern_ok:
             spine = [_blender(rig.heads[rig.index["spine03"]])]
-            tee_ob = _pattern_tee(body, None if jeans_pattern_ok else bpy.data.objects.get("jeans"), fabric, height / 1.65, _blender(rig.heads[rig.index["neck01"]])[2] - floor_z, spine[0][1], top_colour, info["measured"]["chest_cm"])
+            tee_ob = _pattern_tee(body, None if jeans_pattern_ok else bpy.data.objects.get("jeans"), fabric, height / 1.65, _blender(rig.heads[rig.index["neck01"]])[2] - floor_z, spine[0][1], top_colour, info["measured"]["chest_cm"], top_pat)
         _simulate()
         dg = bpy.context.evaluated_depsgraph_get()
         for key, ob in (("tee", tee_ob), ("jeans", jeans_ob)):

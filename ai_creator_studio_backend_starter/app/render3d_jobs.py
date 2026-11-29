@@ -66,6 +66,9 @@ class Look(BaseModel):
     hair: int | None = Field(default=None, ge=-1, le=0xFFFFFF)
     top: int | None = Field(default=None, ge=0, le=0xFFFFFF)
     bottom: int | None = Field(default=None, ge=0, le=0xFFFFFF)
+    top_pattern: Literal["stripe", "check", "dot"] | None = None                                       # E-0b (answer H): a procedural pattern over the top / bottom colour (stripe, check, dot)
+    bottom_pattern: Literal["stripe", "check", "dot"] | None = None
+    pattern_colour: int | None = Field(default=None, ge=0, le=0xFFFFFF)                                # the pattern's second colour; none = white on a dark garment, near-black on a light one
 
 
 class RenderIn(BaseModel):
