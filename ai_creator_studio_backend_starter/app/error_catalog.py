@@ -85,6 +85,13 @@ CODES: dict[str, tuple[str, str]] = {
     "ATTR_FILTER_INVALID": ("필터는 '이름:값' 모양이어야 합니다.", "A filter must look like name:value."),
     # --- jobs, results and try-on inputs
     "JOB_NOT_FINISHED": ("작업이 아직 끝나지 않았습니다.", "The job has not finished yet."),
+    # --- job error codes written to a job's error_code (not seen by the source scan; listed in EXTRA_CODES)
+    "QC_FAILED": ("3D 그림이 품질 검사를 통과하지 못했습니다(거의 빈 그림 등). 옵션을 바꿔 다시 시도해 주세요.", "The 3D picture did not pass the quality check (for example it was almost blank). Change the options and try again."),
+    "RENDER_FAILED": ("3D 그림을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.", "The 3D picture could not be made. Please try again shortly."),
+    "PROVIDER_GENERATION_FAILED": ("AI 서비스가 결과를 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.", "The AI service could not make a result. Please try again shortly."),
+    "PROVIDER_OUTPUT_MISSING": ("AI 서비스가 끝났다고 했지만 결과 파일이 없습니다. 다시 시도해 주세요.", "The AI service said it finished but no result file came back. Please try again."),
+    "OUTPUT_SAVE_PENDING": ("결과를 저장하는 중입니다. 잠시 뒤 다시 확인해 주세요.", "The result is still being saved. Please check again shortly."),
+    "NOT_FOUND": ("찾을 수 없는 항목입니다.", "That item could not be found."),
     "JOB_QC_FAILED": ("결과가 품질 검사를 통과하지 못했습니다.", "The result did not pass the quality check."),
     "OUTPUT_NOT_LINKED": ("결과가 아직 저장되지 않았습니다. 잠시 뒤 다시 시도해 주세요.", "The result is not saved yet. Please try again shortly."),
     "OUTPUT_NOT_APPROVED": ("결과를 승인한 뒤에 사용할 수 있습니다.", "The result can be used after it is approved."),
@@ -285,7 +292,7 @@ CODES: dict[str, tuple[str, str]] = {
     "MARKET_LICENSE_REQUIRED": None,
 }
 # Codes the source scan cannot see (passed through helper functions or constants) but the server does send.
-EXTRA_CODES = ("ACQ_TOKEN_INVALID", "SURVEY_TOKEN_INVALID", "RIGHTS_CONFIRMATION_REQUIRED", "OUTPUT_SAVE_REQUIRES_REVIEW", "PROVIDER_RATE_LIMITED")
+EXTRA_CODES = ("ACQ_TOKEN_INVALID", "SURVEY_TOKEN_INVALID", "RIGHTS_CONFIRMATION_REQUIRED", "OUTPUT_SAVE_REQUIRES_REVIEW", "PROVIDER_RATE_LIMITED", "QC_FAILED", "RENDER_FAILED", "PROVIDER_GENERATION_FAILED", "PROVIDER_OUTPUT_MISSING", "OUTPUT_SAVE_PENDING", "NOT_FOUND")
 NEEDS_DECISION = tuple(code for code, text in CODES.items() if text is None)
 AREAS = (("LIBRARY_", "library"), ("MARKET_", "market"), ("WORK_", "work"), ("REVIEW_", "review"), ("SETTINGS_", "review"), ("VIDEO_", "video"), ("MODEL_", "model"), ("DESIGN_", "model"),
          ("REFERENCE_", "model"), ("PHOTO_", "photo"), ("STEP", "photo"), ("PRESET_", "photo"), ("PRODUCT_", "product"), ("LOOKBOOK_", "lookbook"), ("TRYON_", "tryon"), ("OUTPUT_", "tryon"),
