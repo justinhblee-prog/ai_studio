@@ -39,7 +39,7 @@ jobs:
           python-version: "3.13"
           cache: pip
           cache-dependency-path: ai_creator_studio_backend_starter/requirements.txt
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements-engine.txt
       - run: python -m compileall -q app tests scripts
       - name: Docs index is complete (B-20)
         run: python scripts/docs_check.py --check
