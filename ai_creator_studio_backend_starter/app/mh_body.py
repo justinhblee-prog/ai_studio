@@ -29,6 +29,10 @@ RING_WINDOW = {"hips": (0.46, 0.56), "waist": (0.57, 0.68)}
 UNITS_TO_CM = 10.0          # MakeHuman's base mesh is in decimetres
 
 
+# The presets of the new floor (answer 81): typical bodies (cm) that the solver reaches to within 2 cm; typed measurements override any of the four numbers.
+PRESET_CM = {"female": {"height_cm": 162, "chest_cm": 88, "waist_cm": 70, "hips_cm": 95}, "male": {"height_cm": 176, "chest_cm": 98, "waist_cm": 84, "hips_cm": 98}}
+
+
 class BodyDataError(RuntimeError):
     pass
 
@@ -96,6 +100,7 @@ class BodyData:
     root: Path
     verts: np.ndarray
     tris: np.ndarray
+    quads: dict[str, list[list[int]]] = field(default_factory=dict)      # the faces of EVERY obj group (body, eyes, hair, ...) as they are in base.obj, for renderers
     _targets: dict[str, tuple[np.ndarray, np.ndarray]] = field(default_factory=dict)
 
     @classmethod
@@ -106,6 +111,7 @@ class BodyData:
             raise BodyDataError(f"MakeHuman data not found: {obj} (set MH_DATA to MakeHuman's makehuman/data directory)")
         verts: list[list[float]] = []
         tris: list[list[int]] = []
+        quads: dict[str, list[list[int]]] = {}
         group = None
         with open(obj, encoding="utf-8") as fh:
             for line in fh:
@@ -113,13 +119,15 @@ class BodyData:
                     verts.append([float(x) for x in line.split()[1:4]])
                 elif line.startswith("g "):
                     group = line.split()[1]
-                elif line.startswith("f ") and group == "body":
+                elif line.startswith("f "):
                     idx = [int(t.split("/")[0]) - 1 for t in line.split()[1:]]
-                    for k in range(1, len(idx) - 1):          # fan: quads -> two triangles
-                        tris.append([idx[0], idx[k], idx[k + 1]])
+                    quads.setdefault(group or "", []).append(idx)
+                    if group == "body":
+                        for k in range(1, len(idx) - 1):          # fan: quads -> two triangles
+                            tris.append([idx[0], idx[k], idx[k + 1]])
         if not tris:
             raise BodyDataError("base.obj has no 'body' group")
-        return cls(root, np.asarray(verts, dtype=np.float64), np.asarray(tris, dtype=np.int64))
+        return cls(root, np.asarray(verts, dtype=np.float64), np.asarray(tris, dtype=np.int64), quads)
 
     def target(self, rel: str) -> tuple[np.ndarray, np.ndarray]:
         if rel not in self._targets:

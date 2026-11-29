@@ -16,14 +16,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from app import base_models, mh_body  # noqa: E402
 
 TYPICAL = {
-    "female_small": ("female", 152, 78, 60, 86), "female_average": ("female", 162, 88, 70, 95), "female_tall": ("female", 180, 88, 68, 94), "female_curvy": ("female", 165, 100, 80, 110),
-    "male_slim": ("male", 175, 90, 74, 92), "male_average": ("male", 176, 98, 84, 98), "male_athletic": ("male", 182, 108, 82, 98), "male_large": ("male", 188, 116, 104, 112),
+    "female_small": ("female", 152, 78, 60, 86), "female_tall": ("female", 180, 88, 68, 94), "female_curvy": ("female", 165, 100, 80, 110),
+    "male_slim": ("male", 175, 90, 74, 92), "male_athletic": ("male", 182, 108, 82, 98), "male_large": ("male", 188, 116, 104, 112),
 }
 
 
 def rows() -> list[dict]:
     data = mh_body.BodyData.load()
     cases = {k: (s, {"height_cm": h, "chest_cm": c, "waist_cm": w, "hips_cm": p}) for k, (s, h, c, w, p) in TYPICAL.items()}
+    cases.update({f"{sex}_average": (sex, dict(cm)) for sex, cm in mh_body.PRESET_CM.items()})        # the engine's own presets
     for sex in ("female", "male"):                      # the own3d stylised presets (app/base_models.py) as typed numbers
         c = base_models.preset_circumferences_cm(sex)
         cases[f"own3d_preset_{sex}"] = (sex, {"height_cm": base_models.PRESETS[sex]["height"] * 100, "chest_cm": c["chest"], "waist_cm": c["waist"], "hips_cm": c["hips"]})

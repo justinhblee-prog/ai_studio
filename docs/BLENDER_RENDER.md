@@ -1,0 +1,17 @@
+# Blender render (MakeHuman body + minimal outfit) — how to switch it on
+
+E-0b 3+5. The 3D studio's "5 angles" can be drawn by the new engine: a MakeHuman body (CC0 assets) posed with MakeHuman's rig, a tee, jeans and sneakers wrapped around it, rendered with Blender (Cycles). It is OFF unless the server has both settings below; with it off the studio keeps the old pictures.
+
+## Switch it on (the simplest setup: the API server's own machine or container)
+1. A Python 3.11 venv (the server's Python cannot import `bpy`): `python3.11 -m venv /opt/render-venv && /opt/render-venv/bin/pip install bpy==5.0.1 numpy pydantic Pillow`.
+2. MakeHuman data (CC0 assets only; its code is GPL and is not used): `git clone --depth 1 --filter=blob:none --sparse https://github.com/makehumancommunity/makehuman.git /opt/mh && cd /opt/mh && git sparse-checkout set makehuman/data/3dobjs makehuman/data/targets/macrodetails makehuman/data/rigs` (about 116 MB). The licence texts are `LICENSE.ASSETS.md` (CC0) and `LICENSE.CODE.md` (GPL) in that clone.
+3. Server environment: `RENDER3D_ENABLED=true`, `BLENDER_PYTHON=/opt/render-venv/bin/python`, `MH_DATA=/opt/mh/makehuman/data`. Optional: `BLENDER_SAMPLES` (24), `BLENDER_PARALLEL` (1 = one render at a time), `BLENDER_TIMEOUT_S` (600).
+
+## What a request gets
+- `renderer:"photo"` (the studio's default) means "best lit picture": Blender when it is installed and the outfit is a top and/or bottoms, otherwise the old E-03 renderer. `renderer:"blender"` asks for it explicitly: 503 `RENDER3D_BLENDER_MISSING` if it is not installed, 422 `RENDER3D_GARMENT_UNSUPPORTED` for a skirt, dress or jacket.
+- Body: the preset for the sex (`mh_body.PRESET_CM`) with any typed `height_cm`, `chest_cm`, `waist_cm`, `hips_cm` laid over it. Sizes the macro targets cannot reach are clamped, and the job's `qc.body` says so (`wanted`, `measured`, `clamped`): show that as the body's limit.
+- Time (a 2022 laptop CPU, 432x768, 24 samples): about 2 s a picture, 17-41 s for the five angles including solving the body. The jobs queue behind each other (`BLENDER_PARALLEL`).
+- The render process gets no server secrets (a small environment), never touches the network, and the failure cause stays in the server log.
+
+## Limits
+Tight tee and jeans (a body-surface wrap, no pattern pieces or cloth simulation), hair is the short cap, no skirt/dress/jacket, no chair under a seated body. Real Blender has been run on Windows only; the Linux image has not been built yet.

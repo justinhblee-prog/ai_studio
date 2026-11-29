@@ -1,6 +1,7 @@
 """R-ENGINE-10: the own3d ``render3d`` job (mock): flag closed by default, request checks, pictures from several angles, rotating MP4, roles, limits, failure states."""
 import hashlib
 import io
+import os
 
 import pytest
 from fastapi.testclient import TestClient
@@ -199,3 +200,111 @@ def test_a_posed_photo_render_job_makes_pictures_and_the_poses_are_listed(opened
 def test_pose_and_renderer_are_checked_and_the_poses_list_is_closed_with_the_flag(env):
     assert client.get(f"{BASE}/poses", headers=auth("a")).json()["detail"]["code"] == "RENDER3D_CLOSED"
     assert create({**FAST, "pose": "dancing"}).status_code in (409, 422)
+
+
+# ---- E-0b 5: the MakeHuman + Blender engine. A fake interpreter script stands in for scripts/mh_render.py (real Blender is not installed in CI): it records the job it was given and writes pictures.
+FAKE_RENDER = r'''
+import json, os, sys, time
+from PIL import Image, ImageDraw
+job = json.load(sys.stdin)
+open(os.environ["FAKE_LOG"], "w").write(json.dumps({**job, "env_has_secret": "ASSET_SIGNING_SECRET" in os.environ, "env_mh": os.environ.get("MH_DATA")}))
+if os.environ.get("FAKE_MODE") == "fail":
+    sys.exit(3)
+t0 = time.time()
+if os.environ.get("FAKE_MODE") == "slow":
+    time.sleep(0.4)
+for a in job["angles"]:
+    im = Image.new("RGB", tuple(job["size"]), (120, 120, 125))
+    if os.environ.get("FAKE_MODE") != "flat":
+        ImageDraw.Draw(im).ellipse((100 + a // 3, 80, 300, 600), fill=(220, 200, 190))
+    im.save(os.path.join(job["out_dir"], "a%03d.png" % a))
+with open(os.environ["FAKE_LOG"] + ".spans", "a") as f:
+    f.write("%f %f\n" % (t0, time.time()))
+print(json.dumps({"ok": True, "body": {"wanted": job["measurements"] or {}, "measured": {}, "max_abs_error_cm": 0.0, "clamped": []}}))
+'''
+
+
+@pytest.fixture
+def blender(opened, monkeypatch, tmp_path):
+    import sys
+    from app import render3d_blender
+    script = tmp_path / "fake_mh_render.py"
+    script.write_text(FAKE_RENDER, encoding="utf-8")
+    monkeypatch.setattr(render3d_blender, "SCRIPT", script)
+    monkeypatch.setattr(config, "BLENDER_PYTHON", sys.executable)
+    monkeypatch.setattr(config, "MH_DATA", str(tmp_path))
+    monkeypatch.setenv("ASSET_SIGNING_SECRET", "must-not-reach-the-render-process")
+    real = render3d_blender._child_env
+    monkeypatch.setattr(render3d_blender, "_child_env", lambda: {**real(), "FAKE_LOG": str(tmp_path / "job.json"), "FAKE_MODE": os.environ.get("FAKE_MODE", "")})
+    return tmp_path / "job.json"
+
+
+OUTFIT = [{"kind": "top", "id": "sample"}, {"kind": "bottom", "id": "sample"}]
+
+
+def test_blender_is_refused_loudly_when_it_is_not_installed_and_photo_quietly_stays_on_own3d(opened):
+    r = create({**FAST, "renderer": "blender", "garments": OUTFIT})
+    assert r.status_code == 503 and r.json()["detail"]["code"] == "RENDER3D_BLENDER_MISSING"
+    job = poll(create({**FAST, "renderer": "photo", "garments": OUTFIT}).json()["job_id"])
+    assert job["status"] == "succeeded" and "engine" not in job["qc"], "the old engine made it"
+
+
+def test_with_blender_installed_photo_means_blender_for_a_tee_and_jeans_and_the_job_carries_the_request(blender):
+    import json
+    r = create({**FAST, "renderer": "photo", "garments": OUTFIT, "pose": "walking", "measurements": {"height_cm": 175, "waist_cm": 80}})
+    assert r.status_code == 202, r.text
+    job = poll(r.json()["job_id"])
+    assert job["status"] == "succeeded" and job["qc"]["engine"] == "mh-blender" and job["qc"]["passed"] is True
+    assert [i["angle"] for i in job["images"]] == [0, 45, 90, 180, 270]
+    sent = json.loads(blender.read_text())
+    assert (sent["sex"], sent["garments"], sent["pose"], sent["angles"], sent["measurements"]) == ("female", ["top", "bottom"], "walking", [0, 45, 90, 180, 270], {"height_cm": 175, "waist_cm": 80})
+    assert job["qc"]["body"]["clamped"] == [] and job["qc"]["body"]["wanted"]["height_cm"] == 175, "the body info the script printed reaches the job"
+    assert sent["size"] == [432, 768] and sent["out_dir"].startswith(("/", "C:", "c:")), "an absolute output folder"
+
+
+def test_an_outfit_blender_cannot_dress_falls_back_for_photo_and_is_refused_for_blender(blender):
+    skirt = [{"kind": "skirt", "id": "sample"}]
+    job = poll(create({**FAST, "renderer": "photo", "garments": skirt}).json()["job_id"])
+    assert job["status"] == "succeeded" and "engine" not in job["qc"], "own3d-photo draws the skirt"
+    r = create({**FAST, "renderer": "blender", "garments": skirt})
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "RENDER3D_GARMENT_UNSUPPORTED"
+
+
+def test_blender_also_makes_the_turntable_cuts_when_an_mp4_is_asked(blender, ffmpeg):
+    import json
+    job = poll(create({"sex": "male", "renderer": "blender", "garments": OUTFIT, "angles": [0, 90], "mp4": True}).json()["job_id"])
+    assert job["status"] == "succeeded" and job["mp4"]["asset_id"] and [i["angle"] for i in job["images"]] == [0, 90]
+    assert json.loads(blender.read_text())["angles"] == sorted(set([0, 90]) | set(render3d_jobs.CUT_ANGLES))
+
+
+@pytest.mark.parametrize("mode,code", [("fail", "BLENDER_RENDER_FAILED"), ("flat", "QC_FAILED")])
+def test_a_failed_or_blank_blender_render_fails_the_job_and_stores_nothing(blender, monkeypatch, env, mode, code):
+    monkeypatch.setenv("FAKE_MODE", mode)
+    before = len(list((env["tmp"] / "private").glob("*")))                       # the fixture's own upload is already there
+    job = poll(create({**FAST, "renderer": "blender", "garments": OUTFIT}).json()["job_id"])
+    assert job["status"] == "failed" and job["error_code"] == code and job["images"] == []
+    assert len(list((env["tmp"] / "private").glob("*"))) == before, "nothing was stored"
+
+
+def test_the_poses_list_names_the_blender_renderer_only_when_it_is_installed(blender):
+    ids = [r["id"] for r in client.get(BASE + "/poses", headers=auth("a")).json()["renderers"]]
+    assert ids == ["soft", "photo", "blender"]
+
+
+def test_the_render_process_gets_no_server_secrets(blender):
+    import json
+    poll(create({**FAST, "renderer": "blender", "garments": OUTFIT}).json()["job_id"])
+    sent = json.loads(blender.read_text())
+    assert sent["env_has_secret"] is False and sent["env_mh"] == config.MH_DATA
+
+
+def test_blender_renders_run_one_at_a_time(blender, monkeypatch):
+    import threading
+    from app import render3d_blender
+    monkeypatch.setenv("FAKE_MODE", "slow")
+    request = {"sex": "female", "measurements": None, "garments": [{"kind": "top"}], "pose": "standing"}
+    threads = [threading.Thread(target=render3d_blender.render, args=(request, [0])) for _ in range(3)]
+    [t.start() for t in threads]
+    [t.join() for t in threads]
+    spans = sorted(tuple(float(x) for x in line.split()) for line in (blender.parent / "job.json.spans").read_text().splitlines())
+    assert len(spans) == 3 and all(a_end <= b_start + 0.05 for (_, a_end), (b_start, _) in zip(spans, spans[1:])), "no two renders overlapped"
