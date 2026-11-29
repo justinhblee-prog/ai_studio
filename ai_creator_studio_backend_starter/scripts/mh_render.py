@@ -139,22 +139,28 @@ def main() -> int:
         return [f for f in data.quads["body"] if pred(rest[f], int(np.bincount(labels[f]).argmax()))]
 
     shoulders = [rig.heads[rig.index[b]] for b in ("upperarm01.L", "upperarm01.R")]
+    cut: dict[str, int] = {}                                                            # faces cut per garment: a regression check on the cutting rules (scripts/blender_selftest.py)
     if "top" in kinds:
         def tee(v, part):
             h = v[:, 1].mean()
             if part == 0:
                 return hem < h < collar
             return part in (1, 2) and h < collar and min(float(np.linalg.norm(v.mean(axis=0) - s)) for s in shoulders) < 1.7      # sleeves: arm faces within 17 cm of a shoulder joint
-        top = _object("tee", faces_where(tee), posed, floor_z)
+        tee_faces = faces_where(tee)
+        cut["tee"] = len(tee_faces)
+        top = _object("tee", tee_faces, posed, floor_z)
         _wrap(top, body, 1.0, 14, 0.011, 0.0025)
         _subsurf(top)
         top.data.materials.append(_material("cotton", (0.80, 0.79, 0.77), 0.85, 0, 0.25, 700, 0.5))
     if "bottom" in kinds:
-        jeans = _object("jeans", faces_where(lambda v, part: part in (0, 3, 4) and ankle + 0.25 < v[:, 1].mean() < waist), posed, floor_z)
+        jeans_faces = faces_where(lambda v, part: part in (0, 3, 4) and ankle + 0.25 < v[:, 1].mean() < waist)
+        shoe_faces = faces_where(lambda v, part: part in (3, 4) and v[:, 1].mean() < ankle)
+        cut["jeans"], cut["shoes"] = len(jeans_faces), len(shoe_faces)
+        jeans = _object("jeans", jeans_faces, posed, floor_z)
         _wrap(jeans, body, 0.8, 4, 0.007, 0.003)
         _subsurf(jeans)
         jeans.data.materials.append(_material("denim", (0.012, 0.013, 0.018), 0.7, 0, 0.0))
-        shoes = _object("shoes", faces_where(lambda v, part: part in (3, 4) and v[:, 1].mean() < ankle), posed, floor_z)
+        shoes = _object("shoes", shoe_faces, posed, floor_z)
         _wrap(shoes, body, 1.0, 6, 0.009, 0.004)
         _subsurf(shoes)
         shoes.data.materials.append(_material("leather", (0.82, 0.82, 0.80), 0.35, 0, 0.05, 300))
@@ -195,7 +201,7 @@ def main() -> int:
         t = time.time()
         bpy.ops.render.render(write_still=True)
         times[a] = round(time.time() - t, 1)
-    print(json.dumps({"ok": True, "body": info, "render_s": times, "total_s": round(time.time() - t_start, 1)}))
+    print(json.dumps({"ok": True, "body": info, "garment_faces": cut, "render_s": times, "total_s": round(time.time() - t_start, 1)}))
     return 0
 
 

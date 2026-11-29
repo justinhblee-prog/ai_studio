@@ -1,0 +1,71 @@
+"""E-0b: the REAL render (scripts/mh_render.py, Blender + MakeHuman data) on a few bodies and poses, small and fast. Needs a Python 3.11 with bpy and MH_DATA set; CI runs it in its own job.
+
+    MH_DATA=<makehuman/data> python scripts/blender_selftest.py [--keep DIR]
+
+Checks, per case: the process succeeds and prints its JSON line; the garment cut counts are inside the range measured on the first working version (a broken cutting rule changes them by
+hundreds of faces); every picture exists, is not blank and the 0 and 90 degree views differ. Exit 1 on the first failure. It judges geometry and files, never "does it look good".
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from PIL import Image
+
+SCRIPT = Path(__file__).resolve().parent / "mh_render.py"
+RANGES = {"tee": (1400, 1900), "jeans": (1100, 1600), "shoes": (1700, 2400)}      # measured: 1620-1674 / 1332-1370 / 2080-2082 on four bodies and poses
+CASES = [
+    {"sex": "female", "measurements": None, "pose": "standing", "angles": [0, 90]},
+    {"sex": "male", "measurements": {"height_cm": 190, "chest_cm": 100, "waist_cm": 80, "hips_cm": 96}, "pose": "walking", "angles": [0, 90]},
+    {"sex": "female", "measurements": None, "pose": "sitting", "angles": [0]},
+]
+
+
+def run_case(case: dict, out: Path) -> list[str]:
+    job = {**case, "garments": ["top", "bottom"], "size": [216, 384], "samples": 4, "out_dir": str(out)}
+    proc = subprocess.run([sys.executable, str(SCRIPT)], input=json.dumps(job), capture_output=True, text=True, timeout=900, check=False)
+    if proc.returncode != 0:
+        return [f"exit {proc.returncode}: {proc.stderr[-500:]}"]
+    try:
+        info = json.loads(proc.stdout.strip().splitlines()[-1])
+    except (IndexError, ValueError):
+        return ["no JSON line on stdout"]
+    problems = [f"{k} faces {info['garment_faces'].get(k)} outside {lo}-{hi}" for k, (lo, hi) in RANGES.items() if not lo <= info["garment_faces"].get(k, 0) <= hi]
+    images = {}
+    for a in case["angles"]:
+        path = out / f"a{a:03d}.png"
+        if not path.is_file():
+            problems.append(f"no picture for {a}")
+            continue
+        im = Image.open(path).convert("L")
+        lo, hi = im.getextrema()
+        if hi - lo < 40:
+            problems.append(f"picture {a} is blank")
+        images[a] = im
+    if 0 in images and 90 in images and list(images[0].getdata()) == list(images[90].getdata()):
+        problems.append("the 0 and 90 degree pictures are identical")
+    return problems
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--keep", help="folder to keep the pictures in (default: a temporary one)")
+    a = ap.parse_args()
+    root = Path(a.keep) if a.keep else Path(tempfile.mkdtemp(prefix="blender_selftest_"))
+    failed = 0
+    for i, case in enumerate(CASES):
+        out = root / f"case{i}"
+        out.mkdir(parents=True, exist_ok=True)
+        problems = run_case(case, out)
+        failed += bool(problems)
+        print(("FAIL " if problems else "PASS ") + f"{case['sex']} {case['pose']}" + ("" if not problems else ": " + "; ".join(problems)))
+    print(f"SELFTEST {len(CASES) - failed}/{len(CASES)} blender cases passed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
