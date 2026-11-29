@@ -4603,6 +4603,66 @@
         "title": "ListingPatch",
         "type": "object"
       },
+      "Look": {
+        "additionalProperties": false,
+        "description": "D-1 colours, in the studio's own values (``FIG.state()``: skin index 0-3, hair/top/bottom as 0xRRGGBB, hair -1 = the default hair). Only the Blender engine uses them; absent = today's colours.",
+        "properties": {
+          "bottom": {
+            "anyOf": [
+              {
+                "maximum": 16777215.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bottom"
+          },
+          "hair": {
+            "anyOf": [
+              {
+                "maximum": 16777215.0,
+                "minimum": -1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hair"
+          },
+          "skin": {
+            "anyOf": [
+              {
+                "maximum": 3.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skin"
+          },
+          "top": {
+            "anyOf": [
+              {
+                "maximum": 16777215.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top"
+          }
+        },
+        "title": "Look",
+        "type": "object"
+      },
       "LookbookAssemblyReviewInput": {
         "additionalProperties": false,
         "properties": {
@@ -7303,6 +7363,16 @@
             "maxItems": 3,
             "title": "Garments",
             "type": "array"
+          },
+          "look": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Look"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "measurements": {
             "anyOf": [

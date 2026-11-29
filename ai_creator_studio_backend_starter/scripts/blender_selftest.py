@@ -51,6 +51,24 @@ def run_case(case: dict, out: Path) -> list[str]:
     return problems
 
 
+def redness(path: Path) -> float:
+    """Mean (R - G) over the picture: a red tee raises it clearly above the default white one."""
+    px = list(Image.open(path).convert("RGB").getdata())
+    return sum(r - g for r, g, _ in px) / len(px)
+
+
+def run_look_case(root: Path) -> list[str]:
+    """The ``look`` colours reach the picture: the same body with a red top is redder than with the default top."""
+    base = {"sex": "female", "measurements": None, "pose": "standing", "angles": [0]}
+    plain, red = root / "look_default", root / "look_red"
+    for out in (plain, red):
+        out.mkdir(parents=True, exist_ok=True)
+    problems = run_case(base, plain) + run_case({**base, "look": {"top": 0xD01010}}, red)
+    if not problems and redness(red / "a000.png") < redness(plain / "a000.png") + 3:
+        problems.append("a red top did not make the picture redder")
+    return problems
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--keep", help="folder to keep the pictures in (default: a temporary one)")
@@ -63,7 +81,10 @@ def main() -> int:
         problems = run_case(case, out)
         failed += bool(problems)
         print(("FAIL " if problems else "PASS ") + f"{case['sex']} {case['pose']}" + ("" if not problems else ": " + "; ".join(problems)))
-    print(f"SELFTEST {len(CASES) - failed}/{len(CASES)} blender cases passed")
+    problems = run_look_case(root)
+    failed += bool(problems)
+    print(("FAIL " if problems else "PASS ") + "look colours" + ("" if not problems else ": " + "; ".join(problems)))
+    print(f"SELFTEST {len(CASES) + 1 - failed}/{len(CASES) + 1} blender cases passed")
     return 1 if failed else 0
 
 

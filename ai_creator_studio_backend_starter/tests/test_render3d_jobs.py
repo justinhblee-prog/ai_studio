@@ -308,3 +308,16 @@ def test_blender_renders_run_one_at_a_time(blender, monkeypatch):
     [t.join() for t in threads]
     spans = sorted(tuple(float(x) for x in line.split()) for line in (blender.parent / "job.json.spans").read_text().splitlines())
     assert len(spans) == 3 and all(a_end <= b_start + 0.05 for (_, a_end), (b_start, _) in zip(spans, spans[1:])), "no two renders overlapped"
+
+
+def test_look_colours_reach_the_render_and_are_checked(blender):
+    import json
+    look = {"skin": 2, "hair": 0x221100, "top": 0xD01010, "bottom": 0x203060}
+    job = poll(create({**FAST, "renderer": "blender", "garments": OUTFIT, "look": look}).json()["job_id"])
+    assert job["status"] == "succeeded" and json.loads(blender.read_text())["look"] == look
+    poll(create({**FAST, "renderer": "blender", "garments": OUTFIT}).json()["job_id"])
+    assert json.loads(blender.read_text())["look"] is None, "no look = today's colours"
+    for bad in ({"skin": 4}, {"top": -1}, {"hair": 0x1000000}, {"shirt": 1}):
+        r = create({**FAST, "look": bad})
+        assert r.status_code == 422, bad
+    assert create({**FAST, "look": {"hair": -1}}).status_code == 202, "hair -1 is the studio's 'default hair'"

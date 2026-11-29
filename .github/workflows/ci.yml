@@ -136,12 +136,12 @@ jobs:
         run: |
           git clone --depth 1 --filter=blob:none --sparse https://github.com/makehumancommunity/makehuman.git "$RUNNER_TEMP/mh"
           git -C "$RUNNER_TEMP/mh" sparse-checkout set makehuman/data/3dobjs makehuman/data/targets/macrodetails makehuman/data/rigs
-      - name: The real render on three bodies and poses
+      - name: The real render on three bodies and poses plus the look colours
         working-directory: ai_creator_studio_backend_starter
         run: |
           set -o pipefail
           MH_DATA="$RUNNER_TEMP/mh/makehuman/data" python scripts/blender_selftest.py --keep "$RUNNER_TEMP/blender-pictures" | tee blender_selftest.txt
-          grep -q "SELFTEST 3/3 blender cases passed" blender_selftest.txt
+          grep -q "SELFTEST 4/4 blender cases passed" blender_selftest.txt
       - name: Keep the pictures (so a person can look at them)
         if: always()
         uses: actions/upload-artifact@v4
@@ -213,7 +213,7 @@ jobs:
           set -o pipefail
           sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg fonts-noto-cjk
           E2E_OUT="$RUNNER_TEMP/live-media" node e2e/site_live_media.mjs | tee e2e_site_live_media.txt
-          grep -q "SUMMARY 16/16 live media steps passed" e2e_site_live_media.txt
+          grep -q "SUMMARY 17/17 live media steps passed" e2e_site_live_media.txt
       - name: Pilot flow
         if: matrix.group == 'a'
         working-directory: ai_creator_studio_3d_viewer

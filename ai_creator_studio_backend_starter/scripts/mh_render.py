@@ -33,6 +33,14 @@ def _blender(p: np.ndarray) -> tuple[float, float, float]:
     return float(p[0]) * TO_M, -float(p[2]) * TO_M, float(p[1]) * TO_M
 
 
+SKIN_TONES = (0xF1D9C6, 0xE3B99A, 0xC68E6A, 0x8D5A3B)       # the studio's own four skin tones (site/assets/ais.js SK)
+
+
+def _linear(rgb: int) -> tuple[float, float, float]:
+    """0xRRGGBB (sRGB, as the studio stores colours) -> the linear values Blender's shaders take."""
+    return tuple(((c / 255 + 0.055) / 1.055) ** 2.4 if c / 255 > 0.04045 else c / 255 / 12.92 for c in ((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255))
+
+
 def _material(name: str, colour, rough=0.5, sss=0.0, bump=0.0, scale=300.0, sheen=0.0):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -98,6 +106,7 @@ def main() -> int:
     job = json.load(sys.stdin)
     t_start = time.time()
     data = mh_body.BodyData.load()
+    look = job.get("look") or {}
     sex, kinds, angles = job["sex"], set(job.get("garments") or []), [int(a) for a in job["angles"]]
     out = Path(job["out_dir"])
     if not out.is_absolute():
@@ -114,7 +123,7 @@ def main() -> int:
     sc = bpy.context.scene
     body = _object("body", data.quads["body"], posed, floor_z)
     _subsurf(body)
-    body.data.materials.append(_material("skin", (0.50, 0.29, 0.20), 0.45, 0.3, 0.06, 420))
+    body.data.materials.append(_material("skin", _linear(SKIN_TONES[look["skin"]]) if look.get("skin") is not None else (0.50, 0.29, 0.20), 0.45, 0.3, 0.06, 420))
     for g in ("helper-l-eye", "helper-r-eye"):
         eye = _object(g, data.quads[g], posed, floor_z)
         _subsurf(eye, 1)
@@ -124,7 +133,7 @@ def main() -> int:
     hair_faces = [f for f in data.quads["helper-hair"] if rest[f][:, 1].mean() > eye_top + 0.25 or (rest[f][:, 2].mean() < eye_z - 0.6 and rest[f][:, 1].mean() > eye_top - 0.2)]
     hair = _object("hair", hair_faces, posed, floor_z)
     _subsurf(hair)
-    hair.data.materials.append(_material("hair", (0.035, 0.022, 0.016), 0.32, sheen=0.6))
+    hair.data.materials.append(_material("hair", _linear(look["hair"]) if look.get("hair", -1) >= 0 else (0.035, 0.022, 0.016), 0.32, sheen=0.6))
 
     # Garments are cut by BODY PART (from the skin weights: 0 torso/head, 1-2 arms, 3-4 legs) and by heights measured from this body's own joints, so a broad or short body gets the same cut.
     labels = mh_rig.part_labels(rig, len(rest))
@@ -151,7 +160,7 @@ def main() -> int:
         top = _object("tee", tee_faces, posed, floor_z)
         _wrap(top, body, 1.0, 14, 0.011, 0.0025)
         _subsurf(top)
-        top.data.materials.append(_material("cotton", (0.80, 0.79, 0.77), 0.85, 0, 0.25, 700, 0.5))
+        top.data.materials.append(_material("cotton", _linear(look["top"]) if look.get("top") is not None else (0.80, 0.79, 0.77), 0.85, 0, 0.25, 700, 0.5))
     if "bottom" in kinds:
         jeans_faces = faces_where(lambda v, part: part in (0, 3, 4) and ankle + 0.25 < v[:, 1].mean() < waist)
         shoe_faces = faces_where(lambda v, part: part in (3, 4) and v[:, 1].mean() < ankle)
@@ -159,7 +168,7 @@ def main() -> int:
         jeans = _object("jeans", jeans_faces, posed, floor_z)
         _wrap(jeans, body, 0.8, 4, 0.007, 0.003)
         _subsurf(jeans)
-        jeans.data.materials.append(_material("denim", (0.012, 0.013, 0.018), 0.7, 0, 0.0))
+        jeans.data.materials.append(_material("denim", _linear(look["bottom"]) if look.get("bottom") is not None else (0.012, 0.013, 0.018), 0.7, 0, 0.0))
         shoes = _object("shoes", shoe_faces, posed, floor_z)
         _wrap(shoes, body, 1.0, 6, 0.009, 0.004)
         _subsurf(shoes)
