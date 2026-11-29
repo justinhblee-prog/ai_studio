@@ -63,7 +63,7 @@ def run_look_case(root: Path) -> list[str]:
     plain, red = root / "look_default", root / "look_red"
     for out in (plain, red):
         out.mkdir(parents=True, exist_ok=True)
-    problems = run_case(base, plain) + run_case({**base, "look": {"top": 0xD01010}}, red)
+    problems = run_case(base, plain) + run_case({**base, "look": {"skin": None, "hair": None, "top": 0xD01010, "bottom": None}}, red)
     if not problems and redness(red / "a000.png") < redness(plain / "a000.png") + 3:
         problems.append("a red top did not make the picture redder")
     return problems
