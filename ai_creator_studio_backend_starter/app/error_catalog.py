@@ -86,6 +86,8 @@ CODES: dict[str, tuple[str, str]] = {
     # --- jobs, results and try-on inputs
     "JOB_NOT_FINISHED": ("작업이 아직 끝나지 않았습니다.", "The job has not finished yet."),
     # --- job error codes written to a job's error_code (not seen by the source scan; listed in EXTRA_CODES)
+    "EDIT_NO_GARMENT_MASK": ("사진에서 옷 영역을 찾지 못했습니다. 배경이 단순한 옷 사진을 써 주세요.", "The garment could not be found in the picture. Use a garment photo with a plain background."),
+    "EDIT_VALUE_INVALID": ("바꾸려는 색·원단·무늬 값이 올바르지 않습니다.", "The colour, fabric or pattern value is not valid."),
     "QC_FAILED": ("3D 그림이 품질 검사를 통과하지 못했습니다(거의 빈 그림 등). 옵션을 바꿔 다시 시도해 주세요.", "The 3D picture did not pass the quality check (for example it was almost blank). Change the options and try again."),
     "RENDER_FAILED": ("3D 그림을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.", "The 3D picture could not be made. Please try again shortly."),
     "PROVIDER_GENERATION_FAILED": ("AI 서비스가 결과를 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.", "The AI service could not make a result. Please try again shortly."),
