@@ -7360,6 +7360,7 @@
             "default": "cotton",
             "enum": [
               "cotton",
+              "linen",
               "denim",
               "knit",
               "silk"
