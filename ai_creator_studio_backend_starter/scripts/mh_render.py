@@ -193,6 +193,7 @@ PAT = dict(zn=0.715, nw=0.075, S=(0.19, 0.66), C1=(0.305, 0.60), C2=(0.295, 0.47
 import os  # noqa: E402
 PIN_UNTIL = int(os.environ.get('PINF', '95'))
 XS = 0.85                                   # panel width factor: the prototype's panels are wider than this body's torso, which bunched the cloth (E-0b 3b candidate c won over: longer settling, neckline-only pin)
+PATTERN_POSES = {"standing", "walking", "hand_on_hip"}
 PAT_SP, PAT_YF, PAT_YB, SIM_FRAMES = 0.013, -0.19, 0.125, int(os.environ.get('SIMF', '130'))
 
 
@@ -348,7 +349,7 @@ def main() -> int:
     shoulders = [rig.heads[rig.index[b]] for b in ("upperarm01.L", "upperarm01.R")]
     cut: dict[str, int] = {}                                                            # faces cut per garment: a regression check on the cutting rules (scripts/blender_selftest.py)
     pattern_wanted = "top" in kinds and job.get("top_mode") == "pattern"
-    pattern_ok = pattern_wanted and (job.get("pose") or "standing") == "standing"           # the pattern drapes onto the standing body only for now: other poses use the wrap
+    pattern_ok = pattern_wanted and (job.get("pose") or "standing") in PATTERN_POSES           # the poses it was checked on (picture, 2026-11-30): arms_raised leaves the sleeves rolled on the shoulders and sitting tears through the body, so those use the wrap
     fabric = job.get("fabric") or "cotton"
     top_colour = look["top"] if look.get("top") is not None else None
     if "top" in kinds and not pattern_ok:
