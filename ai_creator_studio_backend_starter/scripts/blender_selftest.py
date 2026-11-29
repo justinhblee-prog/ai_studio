@@ -69,6 +69,21 @@ def run_look_case(root: Path) -> list[str]:
     return problems
 
 
+def run_hair_case(root: Path) -> list[str]:
+    """``hair_style: "strands"`` draws real strand hair: same body, the picture is not blank and clearly differs from the cap (strands fall past the shoulders)."""
+    base = {"sex": "female", "measurements": None, "pose": "standing", "angles": [0]}
+    cap, strands = root / "hair_cap", root / "hair_strands"
+    for out in (cap, strands):
+        out.mkdir(parents=True, exist_ok=True)
+    problems = run_case(base, cap) + run_case({**base, "hair_style": "strands"}, strands)
+    if not problems:
+        a, b = Image.open(cap / "a000.png").convert("L"), Image.open(strands / "a000.png").convert("L")
+        diff = sum(abs(x - y) for x, y in zip(a.getdata(), b.getdata())) / (a.width * a.height)
+        if diff < 1.0:
+            problems.append(f"strand hair barely changed the picture (mean difference {diff:.2f})")
+    return problems
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--keep", help="folder to keep the pictures in (default: a temporary one)")
@@ -84,7 +99,10 @@ def main() -> int:
     problems = run_look_case(root)
     failed += bool(problems)
     print(("FAIL " if problems else "PASS ") + "look colours" + ("" if not problems else ": " + "; ".join(problems)))
-    print(f"SELFTEST {len(CASES) + 1 - failed}/{len(CASES) + 1} blender cases passed")
+    problems = run_hair_case(root)
+    failed += bool(problems)
+    print(("FAIL " if problems else "PASS ") + "strand hair" + ("" if not problems else ": " + "; ".join(problems)))
+    print(f"SELFTEST {len(CASES) + 2 - failed}/{len(CASES) + 2} blender cases passed")
     return 1 if failed else 0
 
 

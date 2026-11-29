@@ -7364,6 +7364,15 @@
             "title": "Garments",
             "type": "array"
           },
+          "hair_style": {
+            "default": "cap",
+            "enum": [
+              "cap",
+              "strands"
+            ],
+            "title": "Hair Style",
+            "type": "string"
+          },
           "look": {
             "anyOf": [
               {
