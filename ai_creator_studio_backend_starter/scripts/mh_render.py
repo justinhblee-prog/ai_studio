@@ -211,6 +211,21 @@ def _inside(poly: np.ndarray, pts: np.ndarray) -> np.ndarray:
     return cross.sum(axis=1) % 2 == 1
 
 
+def _triangulate(poly: np.ndarray, box):
+    """A flat piece from its outline: a staggered grid of inner points inside ``box`` (x0, x1, z0, z1) + the outline points, Delaunay-triangulated, keeping the triangles inside. -> (points, triangles, outline index -> point index)."""
+    x0, x1, z0, z1 = box
+    gx, gz = np.meshgrid(np.arange(x0, x1, PAT_SP), np.arange(z0, z1, PAT_SP))
+    grid = np.stack([gx.ravel() + np.where((gz.ravel() / PAT_SP).astype(int) % 2 == 0, 0, PAT_SP / 2), gz.ravel()], axis=1)
+    keep = _inside(poly, grid) & (np.min(np.linalg.norm(grid[:, None] - poly[None], axis=2), axis=1) > 0.006)
+    pts = [tuple(p) for p in poly] + [tuple(p) for p in grid[keep]]
+    from mathutils import geometry
+    vs, _e, fs, orig, _oe, _of = geometry.delaunay_2d_cdt([Vector(p) for p in pts], [], [], 0, 1e-7)
+    where = {i: o for o, srcs in enumerate(orig) for i in srcs}
+    cen = np.array([[sum(vs[i][0] for i in f) / len(f), sum(vs[i][1] for i in f) / len(f)] for f in fs])
+    tris = [list(f) for f, ok in zip(fs, _inside(poly, cen)) if ok]
+    return [(v[0], v[1]) for v in vs], tris, where
+
+
 def _panel(scoop: float):
     """(flat panel as (x, z) points, triangles, seam point indices of this panel): outline of a whole tee front or back with a grid of inner points, triangulated."""
     segs = [_dense((0, PAT["H"][1]), PAT["H"]), _dense(PAT["H"], PAT["A"]), _dense(PAT["A"], PAT["C2"]), _dense(PAT["C2"], PAT["C1"]), _dense(PAT["C1"], PAT["S"]),
@@ -221,18 +236,10 @@ def _panel(scoop: float):
         last[k] = len(half) - 1
     loop = half + [(-x, z) for (x, z) in half[::-1][1:-1]]
     n_half, poly = len(half), np.array(loop)
-    gx, gz = np.meshgrid(np.arange(-0.31, 0.31, PAT_SP), np.arange(0.05, 0.74, PAT_SP))
-    grid = np.stack([gx.ravel() + np.where((gz.ravel() / PAT_SP).astype(int) % 2 == 0, 0, PAT_SP / 2), gz.ravel()], axis=1)
-    keep = _inside(poly, grid) & (np.min(np.linalg.norm(grid[:, None] - poly[None], axis=2), axis=1) > 0.006)
-    pts = [tuple(p) for p in poly] + [tuple(p) for p in grid[keep]]
-    from mathutils import geometry
-    vs, _e, fs, orig, _oe, _of = geometry.delaunay_2d_cdt([Vector(p) for p in pts], [], [], 0, 1e-7)
-    where = {i: o for o, srcs in enumerate(orig) for i in srcs}
-    cen = np.array([[sum(vs[i][0] for i in f) / len(f), sum(vs[i][1] for i in f) / len(f)] for f in fs])
-    tris = [list(f) for f, ok in zip(fs, _inside(poly, cen)) if ok]
+    out, tris, where = _triangulate(poly, (-0.31, 0.31, 0.05, 0.74))
     right = list(range(last[0], last[2] + 1)) + list(range(last[3], last[5] + 1))                    # side + underarm seam, shoulder seam
     seam = right + [n_half + (n_half - 2 - k) for k in right if 0 < k < n_half - 1]                      # ... and their mirror points on the left half
-    return [(v[0], v[1]) for v in vs], tris, [where[i] for i in seam]
+    return out, tris, [where[i] for i in seam]
 
 
 def _pattern_tee(body, jeans, fabric: str, scale: float, neck_z: float, centre_y: float, look_top):
@@ -284,6 +291,69 @@ def _pattern_tee(body, jeans, fabric: str, scale: float, neck_z: float, centre_y
     thick.thickness = 0.0025
     _subsurf(tee)
     return tee
+
+
+def _pattern_jeans(body, lm: dict, look_bottom):
+    """Two flat leg-and-waist panels (front, back) sewn at both outer seams, both inseams and the crotch, dropped onto the standing legs by cloth simulation; the waist is held until the cloth has settled.
+    ``lm`` = landmarks in metres taken from this body: waist_z, hip_z, crotch_z, hem_z, hip_cx/ankle_cx (leg centre x), y (hip joint depth), waist_hw/hip_hw (half widths of one panel)."""
+    P = FABRICS["denim"]
+    li, lo = max(0.012, lm["ankle_cx"] - 0.075), lm["ankle_cx"] + 0.075
+    corners = [(-lm["waist_hw"], lm["waist_z"]), (lm["waist_hw"], lm["waist_z"]), (lm["hip_hw"], lm["hip_z"]), (lo, lm["hem_z"]), (li, lm["hem_z"]), (0.0, lm["crotch_z"]), (-li, lm["hem_z"]), (-lo, lm["hem_z"]), (-lm["hip_hw"], lm["hip_z"])]
+    loop, sewn, at = [], set(), 0
+    for k in range(len(corners)):
+        seg = _dense(corners[k], corners[(k + 1) % len(corners)])
+        seg = seg if k == 0 else seg[1:]
+        if k == len(corners) - 1:
+            seg = seg[:-1]                                                   # the last segment ends on the first corner
+        loop += seg
+        if k in (1, 2, 4, 5, 7, 8):                                          # outer seams (hip down to hem, both sides), inseams + crotch
+            sewn |= set(range(at, at + len(seg)))
+        at += len(seg)
+    poly = np.array(loop)
+    pts, tris, where = _triangulate(poly, (-lm["hip_hw"] - 0.01, lm["hip_hw"] + 0.01, lm["hem_z"] - 0.01, lm["waist_z"] + 0.01))
+    nf = len(pts)
+    yf, yb = lm["y"] - 0.11, lm["y"] + 0.11                      # 0.11/25 was the best of 5 tries (0.15 left the seams open, 0.10 and 0.13 tore thigh holes): still one small hole at the thigh
+    verts = [(x, yf, z) for x, z in pts] + [(x, yb, z) for x, z in pts]
+    faces = tris + [[i + nf for i in t] for t in tris]
+    edges = [(where[i], where[i] + nf) for i in sorted(sewn)]
+    me = bpy.data.meshes.new("jeans")
+    me.from_pydata(verts, edges, faces)
+    me.update()
+    for poly_ in me.polygons:
+        poly_.use_smooth = True
+    ob = bpy.data.objects.new("jeans", me)
+    bpy.context.scene.collection.objects.link(ob)
+    cl = ob.modifiers.new("cloth", "CLOTH")
+    cs = cl.settings
+    cs.quality, cs.mass = 10, P["mass"]
+    cs.tension_stiffness = cs.compression_stiffness = P["tension"]
+    cs.shear_stiffness, cs.bending_stiffness = P["shear"], P["bending"]
+    cs.tension_damping = cs.compression_damping = cs.shear_damping = 6
+    cs.bending_damping, cs.air_damping = 0.5, 1.2
+    cs.use_sewing_springs, cs.sewing_force_max = True, 25
+    cl.collision_settings.distance_min, cl.collision_settings.use_self_collision, cl.collision_settings.self_distance_min = 0.004, True, 0.003
+    cl.point_cache.frame_end = SIM_FRAMES
+    pin = ob.vertex_groups.new(name="waist_pin")
+    pin.add([i for i, v in enumerate(verts) if v[2] > lm["waist_z"] - 0.03], 1.0, "REPLACE")
+    cs.vertex_group_mass = "waist_pin"
+    cs.pin_stiffness = 1.0
+    cs.keyframe_insert("pin_stiffness", frame=95)
+    cs.pin_stiffness = 0.0
+    cs.keyframe_insert("pin_stiffness", frame=110)
+    if not any(m.type == "COLLISION" for m in body.modifiers):
+        body.modifiers.new("col", "COLLISION")
+        body.collision.thickness_outer, body.collision.cloth_friction = 0.004, 20
+    ew = cs.effector_weights
+    ew.gravity = 0.0
+    ew.keyframe_insert("gravity", frame=1)
+    ew.keyframe_insert("gravity", frame=45)
+    ew.gravity = 1.0
+    ew.keyframe_insert("gravity", frame=90)
+    ob.data.materials.append(_material("denim", _linear(look_bottom) if look_bottom is not None else (0.012, 0.013, 0.018), 0.7, 0, 0.0))
+    thick = ob.modifiers.new("thick", "SOLIDIFY")
+    thick.thickness = 0.003
+    _subsurf(ob)
+    return ob
 
 
 def _simulate():
@@ -348,6 +418,7 @@ def main() -> int:
 
     shoulders = [rig.heads[rig.index[b]] for b in ("upperarm01.L", "upperarm01.R")]
     cut: dict[str, int] = {}                                                            # faces cut per garment: a regression check on the cutting rules (scripts/blender_selftest.py)
+    jeans_pattern_ok = "bottom" in kinds and job.get("bottom_mode") == "pattern" and (job.get("pose") or "standing") == "standing"      # trousers: standing only (the flat legs cannot follow a stride or a seat)
     pattern_wanted = "top" in kinds and job.get("top_mode") == "pattern"
     pattern_ok = pattern_wanted and (job.get("pose") or "standing") in PATTERN_POSES           # the poses it was checked on (picture, 2026-11-30): arms_raised leaves the sleeves rolled on the shoulders and sitting tears through the body, so those use the wrap
     fabric = job.get("fabric") or "cotton"
@@ -369,23 +440,34 @@ def main() -> int:
         jeans_faces = faces_where(lambda v, part: part in (0, 3, 4) and ankle + 0.25 < v[:, 1].mean() < waist)
         shoe_faces = faces_where(lambda v, part: part in (3, 4) and v[:, 1].mean() < ankle)
         cut["jeans"], cut["shoes"] = len(jeans_faces), len(shoe_faces)
-        jeans = _object("jeans", jeans_faces, posed, floor_z)
-        _wrap(jeans, body, 0.8, 4, 0.007, 0.003)
-        _subsurf(jeans)
-        jeans.data.materials.append(_material("denim", _linear(look["bottom"]) if look.get("bottom") is not None else (0.012, 0.013, 0.018), 0.7, 0, 0.0))
+        if not jeans_pattern_ok:
+            jeans = _object("jeans", jeans_faces, posed, floor_z)
+            _wrap(jeans, body, 0.8, 4, 0.007, 0.003)
+            _subsurf(jeans)
+            jeans.data.materials.append(_material("denim", _linear(look["bottom"]) if look.get("bottom") is not None else (0.012, 0.013, 0.018), 0.7, 0, 0.0))
         shoes = _object("shoes", shoe_faces, posed, floor_z)
         _wrap(shoes, body, 1.0, 6, 0.009, 0.004)
         _subsurf(shoes)
         shoes.data.materials.append(_material("leather", (0.82, 0.82, 0.80), 0.35, 0, 0.05, 300))
 
-    if pattern_ok:
-        spine = [_blender(rig.heads[rig.index["spine03"]])]
-        tee_ob = _pattern_tee(body, bpy.data.objects.get("jeans"), fabric, height / 1.65, _blender(rig.heads[rig.index["neck01"]])[2] - floor_z, spine[0][1], top_colour)
+    if pattern_ok or jeans_pattern_ok:
+        tee_ob = jeans_ob = None
+        if jeans_pattern_ok:
+            hip = _blender(rig.heads[rig.index["upperleg01.L"]])
+            hip_z = joint_y("upperleg01.L") * TO_M - floor_z
+            lm = dict(waist_z=waist * TO_M - floor_z, hip_z=hip_z, crotch_z=hip_z - 0.07, hem_z=(ankle + 0.25) * TO_M - floor_z, ankle_cx=abs(_blender(rig.heads[rig.index["foot.L"]])[0]), y=hip[1],
+                      hip_hw=info["measured"]["hips_cm"] / 400 + 0.01, waist_hw=info["measured"]["waist_cm"] / 400 + 0.015)
+            jeans_ob = _pattern_jeans(body, lm, look["bottom"] if look.get("bottom") is not None else None)
+        if pattern_ok:
+            spine = [_blender(rig.heads[rig.index["spine03"]])]
+            tee_ob = _pattern_tee(body, None if jeans_pattern_ok else bpy.data.objects.get("jeans"), fabric, height / 1.65, _blender(rig.heads[rig.index["neck01"]])[2] - floor_z, spine[0][1], top_colour)
         _simulate()
-        cut["tee"] = len(tee_ob.data.polygons)
-        ev = tee_ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
-        zs = [v.co[2] for v in ev.vertices]
-        cut["tee_hem_frac"], cut["tee_top_frac"] = round(min(zs) / height, 3), round(max(zs) / height, 3)
+        dg = bpy.context.evaluated_depsgraph_get()
+        for key, ob in (("tee", tee_ob), ("jeans", jeans_ob)):
+            if ob is not None:
+                cut[key] = len(ob.data.polygons)
+                zs = [v.co[2] for v in ob.evaluated_get(dg).to_mesh().vertices]
+                cut[key + "_hem_frac"], cut[key + "_top_frac"] = round(min(zs) / height, 3), round(max(zs) / height, 3)
     if job.get("hair_style") == "strands":
         hair.data.materials.clear()
         hair.data.materials.append(_material("scalp", (0.02, 0.012, 0.009), 0.6))                       # a dark base so no skin shows between the strands
@@ -427,7 +509,7 @@ def main() -> int:
         t = time.time()
         bpy.ops.render.render(write_still=True)
         times[a] = round(time.time() - t, 1)
-    print(json.dumps({"ok": True, "body": info, "garment_faces": cut, "top_mode": "pattern" if pattern_ok else "wrap", "render_s": times, "total_s": round(time.time() - t_start, 1)}))
+    print(json.dumps({"ok": True, "body": info, "garment_faces": cut, "top_mode": "pattern" if pattern_ok else "wrap", "bottom_mode": "pattern" if jeans_pattern_ok else "wrap", "render_s": times, "total_s": round(time.time() - t_start, 1)}))
     return 0
 
 

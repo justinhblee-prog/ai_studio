@@ -334,11 +334,12 @@ def test_hair_style_reaches_the_render_and_is_checked(blender):
 
 def test_top_mode_and_fabric_reach_the_render_and_are_checked(blender):
     import json
-    poll(create({**FAST, "renderer": "blender", "garments": OUTFIT, "top_mode": "pattern", "fabric": "silk"}).json()["job_id"])
+    poll(create({**FAST, "renderer": "blender", "garments": OUTFIT, "top_mode": "pattern", "bottom_mode": "pattern", "fabric": "silk"}).json()["job_id"])
     sent = json.loads(blender.read_text())
-    assert (sent["top_mode"], sent["fabric"]) == ("pattern", "silk")
+    assert (sent["top_mode"], sent["bottom_mode"], sent["fabric"]) == ("pattern", "pattern", "silk")
     poll(create({**FAST, "renderer": "blender", "garments": OUTFIT}).json()["job_id"])
     sent = json.loads(blender.read_text())
-    assert (sent["top_mode"], sent["fabric"]) == ("wrap", "cotton"), "no choice = the wrap and cotton"
+    assert (sent["top_mode"], sent["bottom_mode"], sent["fabric"]) == ("wrap", "wrap", "cotton"), "no choice = the wraps and cotton"
+    assert create({**FAST, "bottom_mode": "baggy"}).status_code == 422
     assert create({**FAST, "top_mode": "knitted"}).status_code == 422
     assert create({**FAST, "fabric": "leather"}).status_code == 422

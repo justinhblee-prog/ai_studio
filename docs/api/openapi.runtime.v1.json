@@ -7356,6 +7356,15 @@
             "title": "Bg",
             "type": "string"
           },
+          "bottom_mode": {
+            "default": "wrap",
+            "enum": [
+              "wrap",
+              "pattern"
+            ],
+            "title": "Bottom Mode",
+            "type": "string"
+          },
           "fabric": {
             "default": "cotton",
             "enum": [
