@@ -288,6 +288,73 @@ var TEAM={
   }
 };
 
+/* D-7: 라이브러리 서버 저장 전환(D-01 API). 화면 L.register(우리 자료 등록)·목록·삭제가 서버를 쓰게 한다. 서버가 닿지 않으면 null → 화면은 지금처럼 이 브라우저(localStorage)에 저장한다.
+   library.list({kind?, q?, attrs?:{키:값}, origin?, limit?, offset?}) → {items:[{id,asset_id,kind,name,attrs,tags,origin,src,created}], total} | null   (src=서명된 480px 그림 주소, 그림이 아닌 항목(3D)은 null)
+   library.add({kind, name, file(Blob|File)|dataUrl, attrs?, tags?, rightsConfirmed, depictsPerson?, likenessConsent?}) → item | null      (POST …/library, multipart; attrs = 화면 L.register 의 shape·type·color·season·sku·collection 등)
+   library.update(id,{name?,tags?,attrs?}) → item | null      library.remove(id) → true | null
+   library.migrate(localItems, {rightsConfirmed}) → {moved, skipped, failed} | null   (브라우저에 저장된 자료를 서버로 1회 옮김. 항목 attrs.local_id 로 중복을 막아 몇 번을 불러도 같은 결과) */
+function dataUrlToBlob(u){
+  var m=/^data:([^;,]+)?(;base64)?,(.*)$/.exec(u||'');if(!m)return null;
+  var bin=m[2]?atob(m[3]):decodeURIComponent(m[3]);var a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);
+  return new Blob([a],{type:m[1]||'application/octet-stream'});
+}
+function libItem(j){
+  var th=j.thumbs&&(j.thumbs['480']||j.thumbs['960']||j.thumbs[Object.keys(j.thumbs)[0]]);
+  return {id:j.item_id,asset_id:j.asset_id,kind:j.kind,name:j.name,attrs:j.attrs||{},tags:j.tags||[],origin:j.origin,src:th?CFG.base+th:null,created:j.created_at,raw:j};
+}
+var LIB={
+  list:async function(o){
+    if(!ready())return null;
+    o=o||{};var q=[];
+    ['kind','q','origin','limit','offset'].forEach(function(k){if(o[k]!=null&&o[k]!=='')q.push(k+'='+encodeURIComponent(o[k]))});
+    if(o.attrs)Object.keys(o.attrs).forEach(function(k){q.push('attr='+encodeURIComponent(k+':'+o.attrs[k]))});
+    var x=await call('GET',wsUrl('/library'+(q.length?'?'+q.join('&'):'')));
+    return x.unavailable?null:{items:x.json.items.map(libItem),total:x.json.total};
+  },
+  add:async function(o){
+    if(!ready())return null;
+    o=o||{};
+    var file=o.file||dataUrlToBlob(o.dataUrl);
+    if(!file)throw fail('INVALID','a file or a dataUrl is required');
+    var fd=new FormData();fd.append('kind',o.kind);fd.append('name',String(o.name||'item').slice(0,120));
+    fd.append('file',file,file.name||((o.name||'item')+'.png'));
+    fd.append('rights_confirmed',o.rightsConfirmed?'true':'false');
+    if(o.depictsPerson!=null)fd.append('depicts_person',o.depictsPerson?'true':'false');
+    if(o.likenessConsent!=null)fd.append('likeness_consent',o.likenessConsent?'true':'false');
+    if(o.tags&&o.tags.length)fd.append('tags',o.tags.join(','));
+    if(o.attrs)fd.append('attrs',JSON.stringify(o.attrs));
+    var x=await call('POST',wsUrl('/library'),fd);
+    return x.unavailable?null:libItem(x.json);
+  },
+  update:async function(id,o){
+    if(!ready())return null;
+    var x=await call('PATCH',wsUrl('/library/'+encodeURIComponent(id)),o||{});
+    return x.unavailable?null:libItem(x.json);
+  },
+  remove:async function(id){
+    if(!ready())return null;
+    var x=await call('DELETE',wsUrl('/library/'+encodeURIComponent(id)));
+    return x.unavailable?null:true;
+  },
+  migrate:async function(items,o){
+    if(!ready())return null;
+    o=o||{};var moved=0,skipped=0,failed=0;
+    for(var i=0;i<(items||[]).length;i++){
+      var it=items[i];
+      try{
+        var have=await LIB.list({kind:it.kind,attrs:{local_id:it.id},limit:1});
+        if(have===null)return null;
+        if(have.total>0){skipped++;continue}
+        var attrs=Object.assign({},it.attrs||{},{local_id:String(it.id).slice(0,60)});
+        var added=await LIB.add({kind:it.kind,name:it.name,dataUrl:it.src,attrs:attrs,rightsConfirmed:!!o.rightsConfirmed});
+        if(added===null)return null;
+        moved++;
+      }catch(e){failed++}
+    }
+    return {moved:moved,skipped:skipped,failed:failed};
+  }
+};
+
 window.AIS_LIVE={
   configure:function(c){CFG=normalize(c);STATE.up=null;return !!CFG},
   enabled:function(){return !!cfg()},
@@ -303,4 +370,5 @@ window.AIS_API.tryon=Object.assign(window.AIS_API.tryon||{},TRY);
 window.AIS_API.video=Object.assign(window.AIS_API.video||{},VID);
 window.AIS_API.photo=Object.assign(window.AIS_API.photo||{},PHO);
 window.AIS_API.team=Object.assign(window.AIS_API.team||{},TEAM);
+window.AIS_API.library=Object.assign(window.AIS_API.library||{},LIB);
 })();
