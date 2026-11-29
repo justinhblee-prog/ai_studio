@@ -22,4 +22,13 @@ E-0b 3+5. The 3D studio's "5 angles" can be drawn by the new engine: a MakeHuman
 - Test button: `await AIS_LIVE.check()` never throws and answers `{reachable, signedIn, workspace, flagOpen, blender, why}`. `why` is `NOCONFIG`, `NETWORK` (wrong address, server off, or this site's origin is not in `APP_CORS_ORIGINS`), `NOSESSION` (wrong token), `CLOSED` (`RENDER3D_ENABLED` is off), or the server's refusal code (the user cannot use that workspace). `blender:true` means the new engine is installed.
 
 ## Limits
-Tight tee and jeans (a body-surface wrap, no pattern pieces or cloth simulation), hair is the short cap, no skirt/dress/jacket, no chair under a seated body. The real render is checked by `scripts/blender_selftest.py` (three bodies and poses: garment cut counts, pictures not blank, views differ; about 20 s) in the CI job `blender` on Linux; the container image for the server has not been built yet.
+Tight tee and jeans (a body-surface wrap, no pattern pieces or cloth simulation), hair is the short cap, no skirt/dress/jacket, no chair under a seated body. The real render is checked by `scripts/blender_selftest.py` (three bodies and poses: garment cut counts, pictures not blank, views differ; about 20 s) in the CI job `blender` on Linux; the container image below is built and run by hand on a PC (not in CI).
+
+## Container on this PC (localhost only)
+`ai_creator_studio_backend_starter/Dockerfile` = API + Python 3.11 + Blender (`bpy`) + MakeHuman CC0 data (about 2.3 GB, build about 10 min). Not pushed to any registry, no public address.
+1. Build: `docker build -t ais-engine:dev ai_creator_studio_backend_starter`
+2. An env file OUTSIDE the repo (never commit it), e.g. `C:\devis_local\engine.env`: `ASSET_API_TOKENS=<a long random token>:owner-local`, `ASSET_SIGNING_SECRET=<48+ random chars>`, `PROVIDER_MODE=mock`, `APP_CORS_ORIGINS=http://localhost:4782,http://127.0.0.1:4782`.
+3. Run (bound to this PC only): `docker run -d --name ais-engine --env-file C:\devis_local\engine.env -p 127.0.0.1:8800:8000 -v ais_engine_data:/data ais-engine:dev`
+4. Make a workspace once: `POST http://localhost:8800/v1/workspaces` with `Authorization: Bearer <token>` and `{"workspace_id":"ws-local-3d"}` (201).
+5. Serve the site on the allowed origin: `python -m http.server 4782 --bind 127.0.0.1 --directory site`, open `http://localhost:4782/ko/studio-3d.html`, and put the address `http://localhost:8800`, the workspace and the token into the connection panel (or `AIS_LIVE.configure`). The page must be opened from an origin listed in `APP_CORS_ORIGINS`.
+6. Click test: `AIS_BASE=http://localhost:8800 AIS_TOKEN=<token> AIS_WS=ws-local-3d node ai_creator_studio_3d_viewer/e2e/site_container.mjs` (connection test, a 5-angle render with the page's own look controls, a wrong token). 5 angles take about 18 s in the container.

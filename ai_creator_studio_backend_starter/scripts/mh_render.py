@@ -133,7 +133,7 @@ def main() -> int:
     hair_faces = [f for f in data.quads["helper-hair"] if rest[f][:, 1].mean() > eye_top + 0.25 or (rest[f][:, 2].mean() < eye_z - 0.6 and rest[f][:, 1].mean() > eye_top - 0.2)]
     hair = _object("hair", hair_faces, posed, floor_z)
     _subsurf(hair)
-    hair.data.materials.append(_material("hair", _linear(look["hair"]) if look.get("hair", -1) >= 0 else (0.035, 0.022, 0.016), 0.32, sheen=0.6))
+    hair.data.materials.append(_material("hair", _linear(look["hair"]) if look.get("hair") is not None and look["hair"] >= 0 else (0.035, 0.022, 0.016), 0.32, sheen=0.6))
 
     # Garments are cut by BODY PART (from the skin weights: 0 torso/head, 1-2 arms, 3-4 legs) and by heights measured from this body's own joints, so a broad or short body gets the same cut.
     labels = mh_rig.part_labels(rig, len(rest))

@@ -1,0 +1,8 @@
+__pycache__
+*.pyc
+tests
+outputs
+private_assets
+library_assets
+*.sqlite3*
+.env
