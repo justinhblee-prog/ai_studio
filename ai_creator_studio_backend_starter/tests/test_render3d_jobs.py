@@ -314,7 +314,7 @@ def test_look_colours_reach_the_render_and_are_checked(blender):
     import json
     look = {"skin": 2, "hair": 0x221100, "top": 0xD01010, "bottom": 0x203060}
     job = poll(create({**FAST, "renderer": "blender", "garments": OUTFIT, "look": look}).json()["job_id"])
-    assert job["status"] == "succeeded" and json.loads(blender.read_text())["look"] == look
+    assert job["status"] == "succeeded" and {k: v for k, v in json.loads(blender.read_text())["look"].items() if v is not None} == look     # unset fields travel as None
     poll(create({**FAST, "renderer": "blender", "garments": OUTFIT}).json()["job_id"])
     assert json.loads(blender.read_text())["look"] is None, "no look = today's colours"
     for bad in ({"skin": 4}, {"top": -1}, {"hair": 0x1000000}, {"shirt": 1}):
@@ -343,3 +343,12 @@ def test_top_mode_and_fabric_reach_the_render_and_are_checked(blender):
     assert create({**FAST, "bottom_mode": "baggy"}).status_code == 422
     assert create({**FAST, "top_mode": "knitted"}).status_code == 422
     assert create({**FAST, "fabric": "leather"}).status_code == 422
+
+
+def test_a_pattern_over_the_garment_colours_reaches_the_render_and_is_checked(blender):
+    import json
+    look = {"top": 0x2255AA, "top_pattern": "stripe", "bottom_pattern": "dot", "pattern_colour": 0xFFFFFF}
+    poll(create({**FAST, "renderer": "blender", "garments": OUTFIT, "look": look}).json()["job_id"])
+    assert {k: v for k, v in json.loads(blender.read_text())["look"].items() if v is not None} == look
+    for bad in ({"top_pattern": "floral"}, {"bottom_pattern": 3}, {"pattern_colour": -1}):
+        assert create({**FAST, "look": bad}).status_code == 422, bad
