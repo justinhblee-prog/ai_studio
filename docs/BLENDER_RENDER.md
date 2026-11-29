@@ -32,3 +32,8 @@ Tight tee and jeans (a body-surface wrap, no pattern pieces or cloth simulation)
 4. Make a workspace once: `POST http://localhost:8800/v1/workspaces` with `Authorization: Bearer <token>` and `{"workspace_id":"ws-local-3d"}` (201).
 5. Serve the site on the allowed origin: `python -m http.server 4782 --bind 127.0.0.1 --directory site`, open `http://localhost:4782/ko/studio-3d.html`, and put the address `http://localhost:8800`, the workspace and the token into the connection panel (or `AIS_LIVE.configure`). The page must be opened from an origin listed in `APP_CORS_ORIGINS`.
 6. Click test: `AIS_BASE=http://localhost:8800 AIS_TOKEN=<token> AIS_WS=ws-local-3d node ai_creator_studio_3d_viewer/e2e/site_container.mjs` (connection test, a 5-angle render with the page's own look controls, a wrong token). 5 angles take about 18 s in the container.
+
+## Pattern tee (E-0b 3b, minimal)
+`top_mode: "pattern"` (default `"wrap"`) sews a two-panel tee (pattern scaled from one prototype by body height, placed at the neck joint) and drops it on the **standing** body with Blender cloth (130 frames, shoulders pinned until frame 95).
+About 7 minutes on 2 cores in the engine container, so it is for finished stills, not previews; other poses fall back to the wrap. `fabric` (`cotton|denim|knit|silk`) sets the cloth numbers and the material look - plausible presets, **not measured** from real cloth.
+Known limits: hem ends near the ribs, sleeves bunch up, only the tee (jeans/shoes stay wraps), no CI render of this mode (too slow; the API field is covered by `test_top_mode_and_fabric_reach_the_render_and_are_checked`).

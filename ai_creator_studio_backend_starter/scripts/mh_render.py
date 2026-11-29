@@ -7,7 +7,8 @@ Runs under a Python 3.11 that has PyPI `bpy`, numpy, pydantic and Pillow (the se
 Writes ``<out_dir>/a<angle:03d>.png`` for every angle and prints one JSON line (timings, the solved body). Needs MH_DATA (MakeHuman's makehuman/data, CC0 assets).
 Method = the design window's prototype (e0_blender_scene.py): the body is posed first (``app/mh_rig.py``), then each garment is cut from the body surface, smoothed and shrink-wrapped OUTSIDE the
 POSED body, so it follows any pose. Angles are made by turning camera and lights, never the body.
-shortcut: the garments are a body-surface wrap (tight tee and jeans, no pattern pieces, no cloth simulation, hair = the short cap): upgrade with the pattern -> cloth step (E-0b 3b).
+shortcut: the default garments are a body-surface wrap (tight tee and jeans); ``top_mode: "pattern"`` sews a two-panel tee and drops it onto the standing body with Blender cloth (E-0b 3b, minimal: tee only,
+standing pose only, pattern scaled from one prototype, fabric numbers are plausible presets not measured values): upgrade with per-garment patterns, measured fabrics and pose-by-pose draping.
 """
 from __future__ import annotations
 
@@ -179,6 +180,114 @@ def _strands(cap, body, tee, rgb, count: int, length: float = 0.62) -> int:
     return len(strands)
 
 
+# --- E-0b 3b: pattern -> cloth (design window prototype e2_tee_pattern.py; numpy + Blender's own Delaunay, no scipy/matplotlib) ---
+FABRICS = {          # cloth settings (mass kg, tension/compression, shear, bending) + look (roughness, bump, bump scale, sheen): plausible presets, NOT measured from real cloth
+    "cotton": dict(mass=0.18, tension=18, shear=6, bending=0.6, rough=0.85, bump=0.25, scale=700, sheen=0.5),
+    "denim": dict(mass=0.35, tension=40, shear=20, bending=8.0, rough=0.7, bump=0.4, scale=900, sheen=0.1),
+    "knit": dict(mass=0.25, tension=8, shear=3, bending=0.3, rough=0.9, bump=0.6, scale=200, sheen=0.4),
+    "silk": dict(mass=0.08, tension=12, shear=4, bending=0.15, rough=0.25, bump=0.0, scale=300, sheen=0.8),
+}
+PAT = dict(zn=0.715, nw=0.075, S=(0.19, 0.66), C1=(0.305, 0.60), C2=(0.295, 0.47), A=(0.225, 0.50), H=(0.265, 0.08))     # prototype metres, half a tee (x from the centre line, z up)
+import os  # noqa: E402
+PIN_UNTIL = int(os.environ.get('PINF', '95'))
+PAT_SP, PAT_YF, PAT_YB, SIM_FRAMES = 0.013, -0.19, 0.125, int(os.environ.get('SIMF', '130'))
+
+
+def _dense(p, q):
+    p, q = np.array(p), np.array(q)
+    n = max(2, int(round(float(np.linalg.norm(q - p)) / 0.01)) + 1)
+    return [tuple(p + (q - p) * i / (n - 1)) for i in range(n)]
+
+
+def _inside(poly: np.ndarray, pts: np.ndarray) -> np.ndarray:
+    """Even-odd point-in-polygon for many points at once."""
+    x, y = pts[:, 0][:, None], pts[:, 1][:, None]
+    x1, y1, x2, y2 = poly[:, 0][None], poly[:, 1][None], np.roll(poly[:, 0], -1)[None], np.roll(poly[:, 1], -1)[None]
+    cross = ((y1 > y) != (y2 > y)) & (x < (x2 - x1) * (y - y1) / np.where(y2 == y1, 1e-12, y2 - y1) + x1)
+    return cross.sum(axis=1) % 2 == 1
+
+
+def _panel(scoop: float):
+    """(flat panel as (x, z) points, triangles, seam point indices of this panel): outline of a whole tee front or back with a grid of inner points, triangulated."""
+    segs = [_dense((0, PAT["H"][1]), PAT["H"]), _dense(PAT["H"], PAT["A"]), _dense(PAT["A"], PAT["C2"]), _dense(PAT["C2"], PAT["C1"]), _dense(PAT["C1"], PAT["S"]),
+            _dense(PAT["S"], (PAT["nw"], PAT["zn"] + 0.012)), _dense((PAT["nw"], PAT["zn"] + 0.012), (0, PAT["zn"] - scoop))[:9]]
+    half, last = [], {}
+    for k, sg in enumerate(segs):
+        half += sg if k == 0 else sg[1:]
+        last[k] = len(half) - 1
+    loop = half + [(-x, z) for (x, z) in half[::-1][1:-1]]
+    n_half, poly = len(half), np.array(loop)
+    gx, gz = np.meshgrid(np.arange(-0.31, 0.31, PAT_SP), np.arange(0.05, 0.74, PAT_SP))
+    grid = np.stack([gx.ravel() + np.where((gz.ravel() / PAT_SP).astype(int) % 2 == 0, 0, PAT_SP / 2), gz.ravel()], axis=1)
+    keep = _inside(poly, grid) & (np.min(np.linalg.norm(grid[:, None] - poly[None], axis=2), axis=1) > 0.006)
+    pts = [tuple(p) for p in poly] + [tuple(p) for p in grid[keep]]
+    from mathutils import geometry
+    vs, _e, fs, orig, _oe, _of = geometry.delaunay_2d_cdt([Vector(p) for p in pts], [], [], 0, 1e-7)
+    where = {i: o for o, srcs in enumerate(orig) for i in srcs}
+    cen = np.array([[sum(vs[i][0] for i in f) / len(f), sum(vs[i][1] for i in f) / len(f)] for f in fs])
+    tris = [list(f) for f, ok in zip(fs, _inside(poly, cen)) if ok]
+    right = list(range(last[0], last[2] + 1)) + list(range(last[3], last[5] + 1))                    # side + underarm seam, shoulder seam
+    seam = right + [n_half + (n_half - 2 - k) for k in right if 0 < k < n_half - 1]                      # ... and their mirror points on the left half
+    return [(v[0], v[1]) for v in vs], tris, [where[i] for i in seam]
+
+
+def _pattern_tee(body, jeans, fabric: str, scale: float, neck_z: float, centre_y: float, look_top):
+    """Two flat panels sewn at shoulders, sides and underarms, dropped onto the body by cloth simulation (gravity ramps up so the seams close first). Returns the sewn tee object after SIM_FRAMES frames."""
+    P = FABRICS[fabric]
+    (pf, tf, sf), (pb, tb, sb) = _panel(0.075), _panel(0.02)
+    nf = len(pf)
+    verts = [(x * scale, centre_y + (PAT_YF + 0.03) * scale, neck_z + (z - PAT["zn"]) * scale) for x, z in pf] + [(x * scale, centre_y + (PAT_YB + 0.03) * scale, neck_z + (z - PAT["zn"]) * scale) for x, z in pb]
+    faces = tf + [[i + nf for i in t] for t in tb]
+    # the two panels have the same outline points but may be triangulated in different vertex order: a seam joins front point k with the back point at the same place
+    index_b = {(round(x, 5), round(z, 5)): i for i, (x, z) in enumerate(pb)}
+    edges = [(i, index_b[(round(pf[i][0], 5), round(pf[i][1], 5))] + nf) for i in sf if (round(pf[i][0], 5), round(pf[i][1], 5)) in index_b]
+    me = bpy.data.meshes.new("tee")
+    me.from_pydata(verts, edges, faces)
+    me.update()
+    for poly in me.polygons:
+        poly.use_smooth = True
+    tee = bpy.data.objects.new("tee", me)
+    bpy.context.scene.collection.objects.link(tee)
+    cl = tee.modifiers.new("cloth", "CLOTH")
+    cs = cl.settings
+    cs.quality, cs.mass = 10, P["mass"]
+    cs.tension_stiffness = cs.compression_stiffness = P["tension"]
+    cs.shear_stiffness, cs.bending_stiffness = P["shear"], P["bending"]
+    cs.tension_damping = cs.compression_damping = cs.shear_damping = 6
+    cs.bending_damping, cs.air_damping = 0.5, 1.2
+    cs.use_sewing_springs, cs.sewing_force_max = True, 6
+    cl.collision_settings.distance_min, cl.collision_settings.use_self_collision, cl.collision_settings.self_distance_min = 0.004, True, 0.003
+    cl.point_cache.frame_end = SIM_FRAMES
+    pin = tee.vertex_groups.new(name="shoulder_pin")             # the neckline and shoulder seams are held in place while the cloth settles, then let go (without it the tee slides off the shoulders)
+    pin.add([i for i, v in enumerate(verts) if v[2] > neck_z + (0.64 - PAT["zn"]) * scale], 1.0, "REPLACE")
+    cs.vertex_group_mass = "shoulder_pin"
+    cs.pin_stiffness = 1.0
+    cs.keyframe_insert("pin_stiffness", frame=PIN_UNTIL)
+    cs.pin_stiffness = 0.0
+    cs.keyframe_insert("pin_stiffness", frame=PIN_UNTIL + 15)
+    body.modifiers.new("col", "COLLISION")
+    body.collision.thickness_outer, body.collision.cloth_friction = 0.004, 20
+    if jeans is not None:
+        jeans.modifiers.new("col", "COLLISION")
+    ew = cs.effector_weights
+    ew.gravity = 0.0
+    ew.keyframe_insert("gravity", frame=1)
+    ew.keyframe_insert("gravity", frame=45)
+    ew.gravity = 1.0
+    ew.keyframe_insert("gravity", frame=90)
+    tee.data.materials.append(_material("cotton", _linear(look_top) if look_top is not None else (0.80, 0.79, 0.77), P["rough"], 0, P["bump"], P["scale"], P["sheen"]))
+    thick = tee.modifiers.new("thick", "SOLIDIFY")
+    thick.thickness = 0.0025
+    _subsurf(tee)
+    return tee
+
+
+def _simulate():
+    sc = bpy.context.scene
+    for f in range(1, SIM_FRAMES + 1):
+        sc.frame_set(f)
+
+
 def build_body(data: mh_body.BodyData, sex: str, measurements: dict | None):
     """(rest vertices, info) - the preset's four numbers overridden by whatever the caller typed; the solver clamps what the macro targets cannot reach."""
     target = dict(mh_body.PRESET_CM[sex])
@@ -235,7 +344,11 @@ def main() -> int:
 
     shoulders = [rig.heads[rig.index[b]] for b in ("upperarm01.L", "upperarm01.R")]
     cut: dict[str, int] = {}                                                            # faces cut per garment: a regression check on the cutting rules (scripts/blender_selftest.py)
-    if "top" in kinds:
+    pattern_wanted = "top" in kinds and job.get("top_mode") == "pattern"
+    pattern_ok = pattern_wanted and (job.get("pose") or "standing") == "standing"           # the pattern drapes onto the standing body only for now: other poses use the wrap
+    fabric = job.get("fabric") or "cotton"
+    top_colour = look["top"] if look.get("top") is not None else None
+    if "top" in kinds and not pattern_ok:
         def tee(v, part):
             h = v[:, 1].mean()
             if part == 0:
@@ -246,7 +359,8 @@ def main() -> int:
         top = _object("tee", tee_faces, posed, floor_z)
         _wrap(top, body, 1.0, 14, 0.011, 0.0025)
         _subsurf(top)
-        top.data.materials.append(_material("cotton", _linear(look["top"]) if look.get("top") is not None else (0.80, 0.79, 0.77), 0.85, 0, 0.25, 700, 0.5))
+        P = FABRICS[fabric]
+        top.data.materials.append(_material("cotton", _linear(top_colour) if top_colour is not None else (0.80, 0.79, 0.77), P["rough"], 0, P["bump"], P["scale"], P["sheen"]))
     if "bottom" in kinds:
         jeans_faces = faces_where(lambda v, part: part in (0, 3, 4) and ankle + 0.25 < v[:, 1].mean() < waist)
         shoe_faces = faces_where(lambda v, part: part in (3, 4) and v[:, 1].mean() < ankle)
@@ -260,6 +374,11 @@ def main() -> int:
         _subsurf(shoes)
         shoes.data.materials.append(_material("leather", (0.82, 0.82, 0.80), 0.35, 0, 0.05, 300))
 
+    if pattern_ok:
+        spine = [_blender(rig.heads[rig.index["spine03"]])]
+        tee_ob = _pattern_tee(body, bpy.data.objects.get("jeans"), fabric, height / 1.65, _blender(rig.heads[rig.index["neck01"]])[2] - floor_z, spine[0][1], top_colour)
+        _simulate()
+        cut["tee"] = len(tee_ob.data.polygons)
     if job.get("hair_style") == "strands":
         hair.data.materials.clear()
         hair.data.materials.append(_material("scalp", (0.02, 0.012, 0.009), 0.6))                       # a dark base so no skin shows between the strands
@@ -301,7 +420,7 @@ def main() -> int:
         t = time.time()
         bpy.ops.render.render(write_still=True)
         times[a] = round(time.time() - t, 1)
-    print(json.dumps({"ok": True, "body": info, "garment_faces": cut, "render_s": times, "total_s": round(time.time() - t_start, 1)}))
+    print(json.dumps({"ok": True, "body": info, "garment_faces": cut, "top_mode": "pattern" if pattern_ok else "wrap", "render_s": times, "total_s": round(time.time() - t_start, 1)}))
     return 0
 
 

@@ -7356,6 +7356,17 @@
             "title": "Bg",
             "type": "string"
           },
+          "fabric": {
+            "default": "cotton",
+            "enum": [
+              "cotton",
+              "denim",
+              "knit",
+              "silk"
+            ],
+            "title": "Fabric",
+            "type": "string"
+          },
           "garments": {
             "items": {
               "$ref": "#/components/schemas/GarmentRef"
@@ -7431,6 +7442,15 @@
               "female"
             ],
             "title": "Sex",
+            "type": "string"
+          },
+          "top_mode": {
+            "default": "wrap",
+            "enum": [
+              "wrap",
+              "pattern"
+            ],
+            "title": "Top Mode",
             "type": "string"
           }
         },
