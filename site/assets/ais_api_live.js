@@ -370,7 +370,7 @@ window.AIS_LIVE={
     if(!cfg()){o.why='NOCONFIG';return o}
     try{
       var x=await call('GET',wsUrl('/render3d-jobs/poses'));
-      o.reachable=true;
+      o.reachable=!(x.unavailable&&x.why==='NETWORK');
       if(x.unavailable){o.why=x.why;o.signedIn=o.workspace=x.why==='CLOSED';return o}
       o.signedIn=o.workspace=o.flagOpen=true;
       o.blender=(x.json.renderers||[]).some(function(r){return r.id==='blender'});
