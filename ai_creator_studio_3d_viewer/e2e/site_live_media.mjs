@@ -216,8 +216,9 @@ try {
     assert.deepEqual(item.attrs, SHIRT);
     const found = await live(() => AIS_API.library.list({ kind: 'garment', attrs: { sku: 'TOP-001' } }));
     assert.equal(found.total, 1); assert.ok(found.items[0].src);
-    const bytes = await page.evaluate(async src => { const b = new Uint8Array(await (await fetch(src)).arrayBuffer()); return [b[0], b[1], b[2], b[3]]; }, found.items[0].src);
-    assert.deepEqual(bytes.slice(1, 4), [0x50, 0x4e, 0x47], 'the signed address serves a PNG');
+    const bytes = await page.evaluate(async src => { const b = new Uint8Array(await (await fetch(src)).arrayBuffer()); return Array.from(b.slice(0, 12)); }, found.items[0].src);
+    const ascii = bytes.map(c => String.fromCharCode(c)).join('');
+    assert.ok(ascii.startsWith('RIFF') && ascii.slice(8, 12) === 'WEBP' || (bytes[0] === 0x89 && ascii.slice(1, 4) === 'PNG'), 'the signed address serves a picture (WebP display copy or PNG)');
   });
 
   await run('library.update()/remove(): attributes can be changed, a viewer cannot register (FORBIDDEN), and delete removes the item', async () => {
