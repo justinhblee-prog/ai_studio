@@ -325,13 +325,13 @@ def _pattern_jeans(body, lm: dict, look_bottom):
     bpy.context.scene.collection.objects.link(ob)
     cl = ob.modifiers.new("cloth", "CLOTH")
     cs = cl.settings
-    cs.quality, cs.mass = 10, P["mass"]
+    cs.quality, cs.mass = 20, P["mass"]                          # quality 10 let the cloth tunnel through the thigh (holes); 20 + a 0.008 collision distance closed them all (about 200 s for tee + trousers)
     cs.tension_stiffness = cs.compression_stiffness = P["tension"]
     cs.shear_stiffness, cs.bending_stiffness = P["shear"], P["bending"]
     cs.tension_damping = cs.compression_damping = cs.shear_damping = 6
     cs.bending_damping, cs.air_damping = 0.5, 1.2
     cs.use_sewing_springs, cs.sewing_force_max = True, 25
-    cl.collision_settings.distance_min, cl.collision_settings.use_self_collision, cl.collision_settings.self_distance_min = 0.004, True, 0.003
+    cl.collision_settings.distance_min, cl.collision_settings.use_self_collision, cl.collision_settings.self_distance_min = 0.008, True, 0.003
     cl.point_cache.frame_end = SIM_FRAMES
     pin = ob.vertex_groups.new(name="waist_pin")
     pin.add([i for i, v in enumerate(verts) if v[2] > lm["waist_z"] - 0.03], 1.0, "REPLACE")
