@@ -8,6 +8,7 @@
 | `AIS_API_CONTRACT.md` | AIS_API ↔ 서버 연결표 (R-068) | 기준: 홈페이지 `ai_studio_site_v4_20261116d.zip` 의 `v4/src/ais.js`, `cmd.js`, `lib.js`, `ops_usage.js`, `ops_page.py… |
 | `AUDIO_RESEARCH.md` | 영상 음원 조사 (레인 4 · 6c, 회신 56 ⑫ · 답신 61) | **이 문서는 조사다.** 어떤 소리를 쓸 수 있게 할지는 **법무·대표 결정**이라 정하지 않았다(답신 61). 기술적으로 가능한 것만 코드(`app/video_mp4.py::add_audio`)… |
 | `BG_REMOVAL_EVAL.md` | E-09a 배경 제거 후보 비교 (2026-11-17, 레인 3) | **범위**: Pillow만 쓰는 고전 영상 처리 후보 2종 + 둘을 섞은 `auto`. AI 컷아웃 모델(U²-Net, rembg, 유료 API)은 새 의존성·모델 파일·외부 전송이 필요해 **이… |
+| `BLENDER_RENDER.md` | Blender render (MakeHuman body + minimal outfit) — how to switch it on | E-0b 3+5. The 3D studio's "5 angles" can be drawn by the new engine: a MakeHuman body (CC0 assets) posed with … |
 | `CHANGELOG.md` | BUILD-00157 — Viewer Animation Loop Failure Isolation | - Extracted the Studio3DViewer requestAnimationFrame loop into a dependency-free controller with one-frame own… |
 | `CLOTH_XPBD.md` | XPBD 천 — 1단계 조사 메모 + 최소 데모 (M3) | `app/cloth_xpbd.py` + `scripts/cloth_demo.py` — **연구용 데모**. 상의 1벌(민소매 통)이 어깨 고리에 고정된 채 중력으로 늘어지고, 몸통(몸 메시와 같은 … |
 | `COUPLE.md` | 커플(2인) 착장 파이프라인 — 1단계 (R-ENGINE-16) — `app/couple.py` | 자체 코드(Pillow만, 모델·네트워크 없음). **나란히 선 커플만** 다룬다. API·화면 연결은 아직 없다(모듈·시험까지; 화면 계약 `persons:[{side,garments}]`, `m… |

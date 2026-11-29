@@ -24,7 +24,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from PIL import Image, ImageChops
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app import base_models, config, garments, render3d_scene, render3d_soft, render_qc, video_mp4
+from app import base_models, config, garments, render3d_blender, render3d_scene, render3d_soft, render_qc, video_mp4
 from app.assets import store
 from app.assets.routes import current_user, require_role
 from app.assets.validation import ValidatedAsset
@@ -38,6 +38,7 @@ MP4_SECONDS, MP4_ASPECT = 5, "9:16"
 MAX_GARMENTS, MAX_ANGLES = 3, 8
 DAILY_LIMIT_DEFAULT = 20
 EXCLUDES = {"dress": {"top", "bottom", "skirt"}, "skirt": {"bottom", "dress"}, "top": {"dress"}, "bottom": {"skirt", "dress"}, "jacket": set()}
+MODE = {"own3d-soft": "mock", "own3d-photo": "mock", "mh-blender": "local"}     # provenance wording per engine
 MIN_PAINTED_SHARE = 0.004                         # a picture where fewer pixels than this differ from the background is blank
 
 
@@ -67,7 +68,7 @@ class RenderIn(BaseModel):
     angles: list[int] = Field(default_factory=lambda: list(DEFAULT_ANGLES), min_length=1, max_length=MAX_ANGLES)
     mp4: bool = True
     pose: Literal["standing", "walking", "hand_on_hip", "sitting", "arms_raised"] = "standing"       # D-1: M5 poses (app/pose_rig.py)
-    renderer: Literal["soft", "photo"] = "soft"                                                       # D-1: "photo" = E-03 lit renderer (app/render3d_photo.py), slower
+    renderer: Literal["soft", "photo", "blender"] = "soft"                                            # D-1: "photo" = E-03 lit renderer (app/render3d_photo.py), slower; E-0b: "blender" = MakeHuman + Blender (app/render3d_blender.py)
 
     @field_validator("angles")
     @classmethod
@@ -120,7 +121,20 @@ def _closed() -> None:
         raise HTTPException(status_code=409, detail={"code": "RENDER3D_CLOSED", "message": "The 3D render job is not open yet."})
 
 
+def _engine(body: RenderIn) -> str:
+    """The renderer a request really gets. "photo" means "the best lit picture": the Blender engine when this server has it and the outfit is one it can dress (tee, jeans), else the E-03 renderer.
+    "blender" asks for that engine explicitly and is refused by ``_check_request`` rather than substituted."""
+    if body.renderer == "photo" and render3d_blender.available() and render3d_blender.supports([g.kind for g in body.garments]):
+        return "blender"
+    return body.renderer
+
+
 def _check_request(body: RenderIn) -> None:
+    if body.renderer == "blender":
+        if not render3d_blender.available():
+            raise HTTPException(status_code=503, detail={"code": "RENDER3D_BLENDER_MISSING", "message": "The new 3D engine (Blender) is not installed on this server."})
+        if not render3d_blender.supports([g.kind for g in body.garments]):
+            raise HTTPException(status_code=422, detail={"code": "RENDER3D_GARMENT_UNSUPPORTED", "message": "The new 3D engine can only dress a top and bottoms for now."})
     if body.measurements:
         try:
             base_models._fit_measurements(base_models.PRESETS[body.sex], body.measurements)
@@ -147,6 +161,49 @@ def _painted_share(image: Image.Image, background: tuple[int, int, int]) -> floa
     return gap.histogram()[255] / (image.width * image.height)
 
 
+def _render_own3d(request: dict[str, Any]):
+    """The mock / E-03 renderers: (stills of the asked angles, picture(angle) for any angle, qc, engine name, pose). Raises ``garments.GarmentError`` if a garment cannot be fitted."""
+    tris, fits, (body_tris, layers) = build_scene(request["sex"], request.get("measurements"), [g["kind"] for g in request["garments"]])
+    pose = request.get("pose") or "standing"
+    if pose != "standing":                                              # D-1: move the body AND its garments with the rig (weights from the vertex positions)
+        from app import pose_rig
+        moved, _ = pose_rig.skin_triangles(pose_rig.Skeleton(request["sex"], request.get("measurements")), [body_tris] + [t for _, t, _ in layers], pose)
+        body_tris = moved[0]
+        layers = [(k, moved[1 + i], c) for i, (k, _, c) in enumerate(layers)]
+        tris = body_tris + [t for _, g, _ in layers for t in g]
+    background = render3d_soft.BACKGROUNDS[request["bg"]]
+    height = render3d_soft.height_of(tris)
+    cache: dict[int, Image.Image] = {}
+    lit = request.get("renderer") == "photo"
+
+    def picture(angle: int) -> Image.Image:
+        if angle not in cache:
+            if lit:
+                from app import render3d_photo
+                cache[angle] = render3d_photo.render_photo([(body_tris, "skin")] + [(g, "cloth") for _, g, _ in layers], angle, STILL_SIZE, background=background, height_m=height, ss=2)
+            else:
+                cache[angle] = render3d_soft.render(tris, angle, STILL_SIZE, background=background, height_m=height)
+        return cache[angle]
+    stills = {a: picture(a) for a in request["angles"]}
+    shares = {a: round(_painted_share(im, background), 4) for a, im in stills.items()}
+    qc = {"passed": all(s >= MIN_PAINTED_SHARE for s in shares.values()), "painted_share": {str(a): s for a, s in shares.items()}, "min_share": MIN_PAINTED_SHARE, "fits": fits}
+    # R-ENGINE-11: a RECORD of how the garments look in the pictures (the body poking through, colour). It does not decide delivery: ``qc.passed`` stays the blank-picture check.
+    qc["render_check"] = render_qc.check_cuts(body_tris, layers, request["angles"], penetrations={f["kind"]: f["penetrations"] for f in fits},
+                                                    body_without_arms=render3d_scene.body_without_arms(request["sex"], request.get("measurements")) if pose == "standing" else None)
+    return stills, picture, qc, ("own3d-photo" if lit else "own3d-soft"), pose
+
+
+def _render_blender(request: dict[str, Any]):
+    """The MakeHuman + Blender engine, same return shape. A turntable MP4 needs the 8 cuts, which are cheap here (about 2 s a picture), so they are rendered in the same process."""
+    angles = sorted(set(request["angles"]) | (set(CUT_ANGLES) if request["mp4"] else set()))
+    cache, body = render3d_blender.render(request, angles)
+    stills = {a: cache[a] for a in request["angles"]}
+    spans = {a: (lambda lo, hi: hi - lo)(*im.convert("L").getextrema()) for a, im in stills.items()}
+    flat = [a for a, span in spans.items() if span < 24]                                   # a picture with (almost) one grey level is blank
+    qc = {"passed": not flat, "engine": "mh-blender", "flat_angles": flat, "samples": config.BLENDER_SAMPLES, "body": body}      # body.clamped = typed sizes the macro targets cannot reach (shown as the body's limit)
+    return stills, cache.__getitem__, qc, "mh-blender", request.get("pose") or "standing"
+
+
 def run_job(job_id: str, workspace_id: str, user_id: str, request: dict[str, Any]) -> None:
     """Runs in the background of the POST. Everything is made in memory first; assets are stored only if every check passes."""
     with store._connect() as db:
@@ -154,37 +211,14 @@ def run_job(job_id: str, workspace_id: str, user_id: str, request: dict[str, Any
         db.execute("UPDATE render3d_jobs SET status='running' WHERE job_id=?", (job_id,))
     status, result, qc, error = "failed", None, None, "RENDER_FAILED"
     try:
-        tris, fits, (body_tris, layers) = build_scene(request["sex"], request.get("measurements"), [g["kind"] for g in request["garments"]])
-        pose = request.get("pose") or "standing"
-        if pose != "standing":                                              # D-1: move the body AND its garments with the rig (weights from the vertex positions)
-            from app import pose_rig
-            moved, _ = pose_rig.skin_triangles(pose_rig.Skeleton(request["sex"], request.get("measurements")), [body_tris] + [t for _, t, _ in layers], pose)
-            body_tris = moved[0]
-            layers = [(k, moved[1 + i], c) for i, (k, _, c) in enumerate(layers)]
-            tris = body_tris + [t for _, g, _ in layers for t in g]
-        background = render3d_soft.BACKGROUNDS[request["bg"]]
-        height = render3d_soft.height_of(tris)
-        cache: dict[int, Image.Image] = {}
-        lit = request.get("renderer") == "photo"
-
-        def picture(angle: int) -> Image.Image:
-            if angle not in cache:
-                if lit:
-                    from app import render3d_photo
-                    cache[angle] = render3d_photo.render_photo([(body_tris, "skin")] + [(g, "cloth") for _, g, _ in layers], angle, STILL_SIZE, background=background, height_m=height, ss=2)
-                else:
-                    cache[angle] = render3d_soft.render(tris, angle, STILL_SIZE, background=background, height_m=height)
-            return cache[angle]
-        stills = {a: picture(a) for a in request["angles"]}
-        shares = {a: round(_painted_share(im, background), 4) for a, im in stills.items()}
-        qc = {"passed": all(s >= MIN_PAINTED_SHARE for s in shares.values()), "painted_share": {str(a): s for a, s in shares.items()}, "min_share": MIN_PAINTED_SHARE, "fits": fits}
-        # R-ENGINE-11: a RECORD of how the garments look in the pictures (the body poking through, colour). It does not decide delivery: ``qc.passed`` stays the blank-picture check.
-        qc["render_check"] = render_qc.check_cuts(body_tris, layers, request["angles"], penetrations={f["kind"]: f["penetrations"] for f in fits},
-                                                        body_without_arms=render3d_scene.body_without_arms(request["sex"], request.get("measurements")) if pose == "standing" else None)
+        if request.get("renderer") == "blender":
+            stills, picture, qc, engine, pose = _render_blender(request)
+        else:
+            stills, picture, qc, engine, pose = _render_own3d(request)
         content_mp4, mp4_info = None, None
         if qc["passed"] and request["mp4"]:
             cuts = [picture(a) for a in CUT_ANGLES]
-            comment = f"job={job_id}; mode=mock; engine=own3d-soft; ai_generated=false; made by AI Creator Studio, no AI model"
+            comment = f"job={job_id}; mode={MODE[engine]}; engine={engine}; ai_generated=false; made by AI Creator Studio, no AI model"
             content_mp4, mp4_info = video_mp4.make_turntable_mp4(cuts, MP4_ASPECT, MP4_SECONDS, 1, comment)
             mp4_qc = video_mp4.qc_mp4(content_mp4, video_mp4.SIZES[MP4_ASPECT], MP4_SECONDS)
             qc["mp4"] = {"passed": mp4_qc["passed"], "frames": mp4_qc["decoded_frames"], "checks": mp4_qc["checks"]}
@@ -199,18 +233,20 @@ def run_job(job_id: str, workspace_id: str, user_id: str, request: dict[str, Any
                 data = buf.getvalue()
                 saved = store.save_asset(owner_id=user_id, workspace_id=workspace_id, filename=f"render3d-{job_id[-6:]}-{angle:03d}.png", content=data,
                                          validated=ValidatedAsset(media_type="image/png", size_bytes=len(data), gltf_version=None, embedded_binary=False), provenance_event=EVENT,
-                                         provenance_extra={"job_id": job_id, "mode": "mock", "engine": "own3d-photo" if lit else "own3d-soft", "pose": pose, "is_ai_generated": False, "angle": angle, "qc_passed": True})
+                                         provenance_extra={"job_id": job_id, "mode": MODE[engine], "engine": engine, "pose": pose, "is_ai_generated": False, "angle": angle, "qc_passed": True})
                 images.append({"angle": angle, "asset_id": saved["asset_id"]})
             mp4 = None
             if content_mp4 is not None:
                 saved = store.save_asset(owner_id=user_id, workspace_id=workspace_id, filename=f"render3d-{job_id[-6:]}.mp4", content=content_mp4,
                                          validated=ValidatedAsset(media_type="video/mp4", size_bytes=len(content_mp4), gltf_version=None, embedded_binary=False), provenance_event=EVENT,
-                                         provenance_extra={"job_id": job_id, "mode": "mock", "engine": "own3d-soft", "is_ai_generated": False, "motion": "turntable", "qc_passed": True})
+                                         provenance_extra={"job_id": job_id, "mode": MODE[engine], "engine": engine, "is_ai_generated": False, "motion": "turntable", "qc_passed": True})
                 mp4 = {"asset_id": saved["asset_id"], "seconds": MP4_SECONDS, "size": list(video_mp4.SIZES[MP4_ASPECT]), "cuts": len(CUT_ANGLES),
                        "blended_frames": mp4_info["blended_frames"] if mp4_info else None}
             result, status, error = {"images": images, "mp4": mp4}, "succeeded", None
     except garments.GarmentError:
         error = "FIT_REFUSED"
+    except render3d_blender.BlenderRenderError:
+        error = "BLENDER_RENDER_FAILED"
     except video_mp4.VideoEncodeError as exc:
         error = exc.code if exc.code in ("FFMPEG_MISSING",) else "RENDER_FAILED"
     except Exception:  # noqa: BLE001 - the job record must end in a state; the cause is not echoed to the client
@@ -237,11 +273,11 @@ async def create_render3d_job(workspace_id: str, body: RenderIn, background: Bac
     limit = int(getattr(config, "RENDER3D_DAILY_LIMIT", DAILY_LIMIT_DEFAULT))
     if used >= limit:
         raise rate_limit.too_many("RENDER3D_DAILY_LIMIT", "today's 3D render limit is used up", 3600, estimated=True, limit=limit, used=used)
-    job_id, request = "r3d_" + uuid.uuid4().hex, body.model_dump()
+    job_id, request = "r3d_" + uuid.uuid4().hex, {**body.model_dump(), "renderer": _engine(body)}
     with store._connect() as db:
         _init(db)
         db.execute("INSERT INTO render3d_jobs(job_id, workspace_id, owner_id, status, engine, request_json, created_at) VALUES (?,?,?,?,?,?,?)",
-                   (job_id, workspace_id, user_id, "queued", "own3d-mock", json.dumps(request), _now()))
+                   (job_id, workspace_id, user_id, "queued", "mh-blender" if request["renderer"] == "blender" else "own3d-mock", json.dumps(request), _now()))
         row = db.execute("SELECT * FROM render3d_jobs WHERE job_id=?", (job_id,)).fetchone()
         out = _public(row)
     background.add_task(run_job, job_id, workspace_id, user_id, request)
@@ -256,7 +292,7 @@ async def list_poses(workspace_id: str, user_id: str = Depends(current_user)) ->
     """D-1: the poses a render job accepts (M5, ``app/pose_rig.py``) and the renderers - what the 3D studio's pose picker lists."""
     require_role(workspace_id, user_id, {"owner", "admin", "editor", "viewer"})
     _closed()
-    return {"poses": [{"id": k, "label_ko": ko, "label_en": en} for k, (ko, en) in POSE_LABELS.items()], "renderers": [{"id": "soft", "note": "fast mock"}, {"id": "photo", "note": "lit, with floor shadow, slower"}],
+    return {"poses": [{"id": k, "label_ko": ko, "label_en": en} for k, (ko, en) in POSE_LABELS.items()], "renderers": [{"id": "soft", "note": "fast mock"}, {"id": "photo", "note": "lit, with floor shadow, slower" + ("; the Blender engine for tee and jeans" if render3d_blender.available() else "")}] + ([{"id": "blender", "note": "MakeHuman body + Blender (top, bottom only)"}] if render3d_blender.available() else []),
             "engine": "own3d"}
 
 

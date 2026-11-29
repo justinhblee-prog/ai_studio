@@ -43,6 +43,7 @@
 | `AUTO_ROUTING_NOT_APPROVED` | provider | error | 자동 선택은 아직 승인되지 않았습니다. | Automatic selection is not approved yet. |
 | `BATCH_DUPLICATE_ASSET` | general | error | 같은 그림을 두 번 넣을 수 없습니다. | Each picture can be listed once. |
 | `BATCH_RECIPE_REQUIRED` | general | error | 일괄 처리에는 처리 단계 또는 프리셋 중 하나만 지정해 주세요. | Give either the steps or a preset for a batch, not both and not neither. |
+| `BLENDER_RENDER_FAILED` | general | error | 새 3D 엔진이 그림을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요. | The new 3D engine could not make the pictures. Please try again later. |
 | `CAPABILITY_NOT_VERIFIED` | provider | error | 이 기능은 아직 확인되지 않았습니다. | This capability has not been verified yet. |
 | `COLLECTION_DISABLED` | customers | error | 이 정보는 지금 수집하지 않습니다. | This information is not being collected right now. |
 | `CONTRACT_DATE_INVALID` | customers | error | 날짜는 YYYY-MM-DD 형식이어야 합니다. | Dates must look like YYYY-MM-DD. |
@@ -184,10 +185,12 @@
 | `RATE_LIMITED` | general | limit | 요청이 너무 잦습니다. 잠시 뒤 다시 시도해 주세요. | Too many requests. Please try again shortly. |
 | `REFERENCE_DUPLICATE` | model | error | 같은 참조 사진이 중복되었습니다. | A reference picture is listed twice. |
 | `REFERENCE_INVALID` | model | error | 참조 사진이 올바르지 않습니다. | A reference picture is not valid. |
+| `RENDER3D_BLENDER_MISSING` | general | error | 이 서버에는 새 3D 엔진(Blender)이 설치되어 있지 않습니다. | The new 3D engine (Blender) is not installed on this server. |
 | `RENDER3D_CLOSED` | general | error | 3D 돌려보기 작업은 아직 열리지 않았습니다. | The 3D render job is not open yet. |
 | `RENDER3D_DAILY_LIMIT` | general | limit | 오늘 만들 수 있는 3D 돌려보기 작업 수를 모두 썼습니다. | Today's 3D render job limit has been used up. |
 | `RENDER3D_GARMENT_CONFLICT` | general | error | 같이 입을 수 없는 옷 조합이거나 같은 종류를 두 번 골랐습니다. | These garments cannot be worn together, or the same kind was chosen twice. |
 | `RENDER3D_GARMENT_UNKNOWN` | general | error | 지금은 기본 샘플 옷만 3D로 볼 수 있습니다. | Only the built-in sample garments can be shown in 3D for now. |
+| `RENDER3D_GARMENT_UNSUPPORTED` | general | error | 새 3D 엔진은 지금 상의·하의(티셔츠·청바지)만 입힐 수 있습니다. | The new 3D engine can only dress a top and bottoms (tee, jeans) for now. |
 | `RENDER3D_MEASUREMENT_INVALID` | general | error | 입력한 몸 치수가 허용 범위를 벗어났습니다. 치수를 확인해 주세요. | A body measurement is out of the allowed range. Please check them. |
 | `REPORT_DAILY_LIMIT` | general | limit | 오늘 접수할 수 있는 신고 수를 모두 썼습니다. | Today's report limit has been used up. |
 | `REVIEW_ALREADY_OPEN` | review | error | 이 파일은 이미 검수 중입니다. | This file is already under review. |

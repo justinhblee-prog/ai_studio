@@ -85,3 +85,11 @@ def test_solver_matches_a_real_body_and_flags_an_impossible_one():
     assert ok["max_abs_error_cm"] < 0.5 and not ok["clamped"]
     bad = mb.solve(data, "female", {"height_cm": 210, "chest_cm": 150, "waist_cm": 60, "hips_cm": 160})
     assert bad["max_abs_error_cm"] > 5 and bad["clamped"], "a body the targets cannot reach is reported, not faked"
+
+
+@needs_data
+def test_the_presets_are_reached_within_two_cm_and_the_renderer_groups_exist():
+    data = mb.BodyData.load()
+    assert {"body", "helper-hair", "helper-l-eye", "helper-r-eye"} <= set(data.quads), "the render script cuts hair and eyes from these groups"
+    for sex, target in mb.PRESET_CM.items():
+        assert mb.solve(data, sex, target)["max_abs_error_cm"] < 2.0, sex

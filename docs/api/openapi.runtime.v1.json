@@ -7340,7 +7340,8 @@
             "default": "soft",
             "enum": [
               "soft",
-              "photo"
+              "photo",
+              "blender"
             ],
             "title": "Renderer",
             "type": "string"
