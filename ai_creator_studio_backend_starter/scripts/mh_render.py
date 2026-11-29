@@ -186,6 +186,7 @@ FABRICS = {          # cloth settings (mass kg, tension/compression, shear, bend
     "cotton": dict(mass=0.18, tension=18, shear=6, bending=0.6, rough=0.85, bump=0.25, scale=700, sheen=0.5),
     "denim": dict(mass=0.35, tension=40, shear=20, bending=8.0, rough=0.7, bump=0.4, scale=900, sheen=0.1),
     "knit": dict(mass=0.25, tension=8, shear=3, bending=0.3, rough=0.9, bump=0.6, scale=200, sheen=0.4),
+    "linen": dict(mass=0.2, tension=30, shear=12, bending=3.0, rough=0.9, bump=0.5, scale=500, sheen=0.1),          # stiffer and rougher than cotton
     "silk": dict(mass=0.08, tension=12, shear=4, bending=0.15, rough=0.25, bump=0.0, scale=300, sheen=0.8),
 }
 PAT = dict(zn=0.715, nw=0.075, S=(0.19, 0.66), C1=(0.305, 0.60), C2=(0.295, 0.47), A=(0.225, 0.50), H=(0.265, 0.08))     # prototype metres, half a tee (x from the centre line, z up)
