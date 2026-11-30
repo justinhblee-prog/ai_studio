@@ -1,10 +1,17 @@
 import re
 import unicodedata
-from typing import Literal, Optional
-from pydantic import BaseModel, Field, HttpUrl, field_validator, model_validator
+from typing import Any, Literal, Optional
+from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, model_validator
 
 _LABEL_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,19}$")
 JobStatus = Literal["queued", "running", "post_processing", "succeeded", "failed"]
+
+class GarmentEditIn(BaseModel):
+    """Request H: change the picked garment's colour, fabric or pattern before the try-on. The value is checked by ``app.garment_edit.check`` (same shapes as ``garment_edit.apply``)."""
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["color", "fabric", "pattern"]
+    value: Any
+
 
 class CreateTryOnJob(BaseModel):
     workspace_id: str = Field(min_length=2, max_length=64, pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]+$")
@@ -24,6 +31,7 @@ class CreateTryOnJob(BaseModel):
     style: Optional[str] = Field(default=None, max_length=20)
     region: Optional[str] = Field(default=None, max_length=20)
     prompt_prefix: Optional[str] = Field(default=None, max_length=400)
+    edit: Optional[GarmentEditIn] = None      # needs garment_item_id (a library garment); the original asset is never changed
 
     @field_validator("style", "region")
     @classmethod
@@ -71,6 +79,7 @@ class JobResponse(BaseModel):
     style: Optional[str] = None
     region: Optional[str] = None
     prompt_prefix: Optional[str] = None
+    edit: Optional[dict] = None
 
 class EngineInfo(BaseModel):
     provider: str

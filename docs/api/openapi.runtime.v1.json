@@ -1582,6 +1582,16 @@
             "title": "Category",
             "type": "string"
           },
+          "edit": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GarmentEditIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "garment_image_url": {
             "anyOf": [
               {
@@ -2728,6 +2738,30 @@
         "title": "FromJobIn",
         "type": "object"
       },
+      "GarmentEditIn": {
+        "additionalProperties": false,
+        "description": "Request H: change the picked garment's colour, fabric or pattern before the try-on. The value is checked by ``app.garment_edit.check`` (same shapes as ``garment_edit.apply``).",
+        "properties": {
+          "kind": {
+            "enum": [
+              "color",
+              "fabric",
+              "pattern"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value"
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ],
+        "title": "GarmentEditIn",
+        "type": "object"
+      },
       "GarmentRef": {
         "additionalProperties": false,
         "properties": {
@@ -3757,6 +3791,18 @@
       },
       "JobResponse": {
         "properties": {
+          "edit": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edit"
+          },
           "error_code": {
             "anyOf": [
               {

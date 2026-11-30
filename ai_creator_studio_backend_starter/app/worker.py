@@ -32,7 +32,7 @@ async def process_one(repository=None) -> bool:
         if provider.name != cost_cap.MOCK_PROVIDER and cost_cap.kill_switch_on():
             raise RuntimeError("AI_JOBS_DISABLED")
         from app import tryon_inputs   # R-046: signed addresses for picked library items are made NOW (short-lived, never stored)
-        payload = tryon_inputs.resolve_payload(job["payload"], for_provider=provider.name != cost_cap.MOCK_PROVIDER)
+        payload = tryon_inputs.resolve_payload(job["payload"], for_provider=provider.name != cost_cap.MOCK_PROVIDER, actor_id=job.get("owner_id"))
         if provider.name == cost_cap.MOCK_PROVIDER:
             started = await provider.start(payload)
         else:  # R-037: stay below the provider's own concurrency and rate limits

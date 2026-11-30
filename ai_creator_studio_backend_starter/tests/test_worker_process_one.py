@@ -51,7 +51,7 @@ JOB = {"job_id": "j1", "payload": {"x": 1}, "provider": "mock"}
 def wired(monkeypatch):
     holder = {"provider": FakeProvider()}
     monkeypatch.setattr(main, "get_provider_for_job", lambda job: holder["provider"])
-    monkeypatch.setattr(tryon_inputs, "resolve_payload", lambda payload, for_provider: {**payload, "for_provider": for_provider})
+    monkeypatch.setattr(tryon_inputs, "resolve_payload", lambda payload, for_provider, actor_id=None: {**payload, "for_provider": for_provider})
     monkeypatch.setattr(cost_cap, "kill_switch_on", lambda: False)
     return holder
 
