@@ -284,6 +284,7 @@ def _triangulate(poly: np.ndarray, box):
     return [(v[0], v[1]) for v in vs], tris, where
 
 
+SHW = 0.15        # panels widen up to +15% towards the shoulder seam (0 left a 176 cm man's shoulder tops bare and the deepest hem penetration 6.9 cm; 0.15 covers them, 4.2 cm; 0.3 gave wings)
 NZ = -0.03        # the neck corner of the pattern panels sits 3 cm BELOW the neck base: the rim above the shoulder seam fell as two floating white pads beside the neck (0.012 before); now a clean wide neckline
 
 
@@ -311,7 +312,7 @@ def _pattern_tee(body, jeans, fabric: str, scale: float, neck_z: float, centre_y
     xs = XS_BASE * min(1.4, max(0.85, chest_cm / 88.7))             # wider chests get wider panels (a broad male chest left the shoulders bare at the fixed width)
     taper = 0.5          # answer 88: flat panels 31 cm apart left the pinned shoulder corners standing out like wings seen from the side; closer at the shoulders (0.5) they drape; 0.8 widened the neckline too much
     shrink = lambda z: 1 - taper * min(1.0, max(0.0, (z - PAT["A"][1]) / (PAT["S"][1] - PAT["A"][1])))      # the two panels start closer to each other towards the shoulders
-    verts = [(x * xs, centre_y + (PAT_YF + 0.03) * scale * shrink(z), neck_z + (z - PAT["zn"]) * scale) for x, z in pf] + [(x * xs, centre_y + (PAT_YB + 0.03) * scale * shrink(z), neck_z + (z - PAT["zn"]) * scale) for x, z in pb]
+    verts = [(x * xs * (1 + 2 * SHW * (1 - shrink(z))), centre_y + (PAT_YF + 0.03) * scale * shrink(z), neck_z + (z - PAT["zn"]) * scale) for x, z in pf] + [(x * xs * (1 + 2 * SHW * (1 - shrink(z))), centre_y + (PAT_YB + 0.03) * scale * shrink(z), neck_z + (z - PAT["zn"]) * scale) for x, z in pb]
     faces = tf + [[i + nf for i in t] for t in tb]
     # the two panels have the same outline points but may be triangulated in different vertex order: a seam joins front point k with the back point at the same place
     index_b = {(round(x, 5), round(z, 5)): i for i, (x, z) in enumerate(pb)}
