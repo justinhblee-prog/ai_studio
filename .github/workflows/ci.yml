@@ -141,7 +141,7 @@ jobs:
         run: |
           set -o pipefail
           MH_DATA="$RUNNER_TEMP/mh/makehuman/data" python scripts/blender_selftest.py --keep "$RUNNER_TEMP/blender-pictures" | tee blender_selftest.txt
-          grep -q "SELFTEST 5/5 blender cases passed" blender_selftest.txt
+          grep -q "SELFTEST 6/6 blender cases passed" blender_selftest.txt
       - name: The whole API path with the real render (POST a job, poll it, read the stored pictures)
         working-directory: ai_creator_studio_backend_starter
         run: |
