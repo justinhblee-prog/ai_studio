@@ -534,6 +534,22 @@ def main() -> int:
                 cut[key] = len(ob.data.polygons)
                 zs = [v.co[2] for v in ob.evaluated_get(dg).to_mesh().vertices]
                 cut[key + "_hem_frac"], cut[key + "_top_frac"] = round(min(zs) / height, 3), round(max(zs) / height, 3)
+    # G-4/G-6 gate (engine plan): how far the garments sink INTO the body. A garment vertex is inside when it lies behind the body surface (negative side of the nearest face normal).
+    # <name>_pen_frac = share of vertices inside by more than 1 mm, <name>_pen_max_cm = the deepest one.
+    from mathutils.bvhtree import BVHTree
+    _dg = bpy.context.evaluated_depsgraph_get()
+    _bvh = BVHTree.FromObject(body, _dg)
+    for _name in ("tee", "jeans"):
+        _ob = bpy.data.objects.get(_name)
+        if _ob is None:
+            continue
+        _verts = [_ob.matrix_world @ v.co for v in _ob.evaluated_get(_dg).to_mesh().vertices]
+        _depths = []
+        for _p in _verts:
+            _loc, _nrm, _i, _d = _bvh.find_nearest(_p)
+            _depths.append(_d if _loc is not None and (_p - _loc).dot(_nrm) < 0 else 0.0)
+        cut[_name + "_pen_frac"] = round(sum(1 for d in _depths if d > 0.001) / max(1, len(_depths)), 4)
+        cut[_name + "_pen_max_cm"] = round(max(_depths, default=0.0) * 100, 2)
     if job.get("hair_style") == "strands" and preset["hair_strands"]:
         hair.data.materials.clear()
         hair.data.materials.append(_material("scalp", (0.02, 0.012, 0.009), 0.6))                       # a dark base so no skin shows between the strands
