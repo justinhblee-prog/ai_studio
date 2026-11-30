@@ -107,3 +107,9 @@ def test_api_roles_scope_and_refusals(env, monkeypatch):
     r = client.post(URL, headers=auth("a"), json={"asset_id": blank, "sex": "male"})
     assert r.status_code == 422 and r.json()["detail"]["code"] == "PHOTO_BODY_NOT_FOUND"
     assert client.post(URL, headers=auth("a"), json={"asset_id": aid, "sex": "x"}).status_code == 422
+
+
+def test_a_studio_photo_with_a_lighter_floor_is_no_longer_refused_as_clipped():
+    from tests.test_bg_removal import _studio_photo
+    r = photo_body.estimate(_studio_photo(), sex="female", height_cm=170)
+    assert r["estimated"] is True and r["measurements"]["height_cm"] == 170.0

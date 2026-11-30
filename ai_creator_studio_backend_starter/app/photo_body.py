@@ -63,8 +63,12 @@ def estimate(data: bytes | Image.Image, *, sex: str = "female", height_cm: float
     if max(img.size) > MAX_SIDE:
         img.thumbnail((MAX_SIDE, MAX_SIDE), Image.LANCZOS)
     w, h = img.size
-    mask = bg_removal.foreground_mask(img, "auto").convert("L").point(lambda v: 255 if v > 127 else 0)
+    # a studio photo (wall + floor + horizon + shadows) is cut by each row's own side margins; the four-corner model took the lighter floor for the person (PHOTO_BODY_CLIPPED on every library photo)
+    mask = bg_removal.foreground_mask_rows(img).convert("L").point(lambda v: 255 if v > 127 else 0)
     box = mask.getbbox()
+    if box is None or box[0] <= 1 or box[2] >= w - 2:                      # side margins are not clean (the person reaches them): the general cut-out decides
+        mask = bg_removal.foreground_mask(img, "auto").convert("L").point(lambda v: 255 if v > 127 else 0)
+        box = mask.getbbox()
     if box is None or sum(1 for v in mask.getdata() if v) < MIN_PERSON_SHARE * w * h:
         raise PhotoBodyError("PHOTO_BODY_NOT_FOUND", "no person was found in the picture")
     x0, y0, x1, y1 = box
@@ -92,6 +96,9 @@ def estimate(data: bytes | Image.Image, *, sex: str = "female", height_cm: float
         if any(n is not None and (n[1] - n[0] + 1) * FUSED_JUMP < width for n in near):
             warnings.append(f"{key}: the silhouette is much wider here than just above or below it - arms may touch the body, so this width is probably OVER-estimated")
         widths[key] = width
+    trio = [widths[k] for k in ("chest_cm", "waist_cm", "hips_cm")]
+    if max(trio) < 1.12 * min(trio):
+        warnings.append("chest/waist/hips: the three widths are almost equal - the arms hang against the whole torso in this photo, so chest, waist and hips are probably OVER-estimated (the waist most). Use a photo with the arms slightly away from the body, or give the measurements yourself")
     h_cm = float(height_cm) if height_cm is not None else DEFAULT_HEIGHT_CM[sex]
     preset = base_models._fit_measurements(base_models.PRESETS[sex], {"height_cm": h_cm})
     out: dict[str, float] = {"height_cm": round(h_cm, 1)}

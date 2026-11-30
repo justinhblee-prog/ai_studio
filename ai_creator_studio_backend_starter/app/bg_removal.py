@@ -74,6 +74,30 @@ def _mask_gradient(rgb: Image.Image, tolerance: int) -> Image.Image:
     return ImageChops.invert(reached)
 
 
+def foreground_mask_rows(img: Image.Image, tolerance: int = 28, margin_share: float = 0.07) -> Image.Image:
+    """Cut-out for a person standing in the middle of a STUDIO photo (wall + floor, a horizon, shadows): the background of every row is modelled from that row's own
+    left and right margins (a straight blend between them), so a lighter floor or a darker wall is no longer taken for the person, which the four-corner model does.
+    Needs clean side margins (the person must not reach them). 255 = foreground; holes in the person are closed like ``gradient``."""
+    rgb = img.convert("RGB")
+    w, h = rgb.size
+    m = max(6, int(w * margin_share))
+    left = rgb.crop((2, 0, m, h)).resize((1, h), Image.BOX).resize((w, h), Image.NEAREST)
+    right = rgb.crop((w - m, 0, w - 2, h)).resize((1, h), Image.BOX).resize((w, h), Image.NEAREST)
+    ramp = Image.linear_gradient("L").rotate(90, expand=True).resize((w, h))     # 0 on one side ... 255 on the other
+    ramp = ramp if ramp.getpixel((0, 0)) < ramp.getpixel((w - 1, 0)) else ramp.transpose(Image.FLIP_LEFT_RIGHT)
+    background = Image.composite(right, left, ramp)
+    diff = ImageChops.difference(rgb, background)
+    r, g, b = diff.split()
+    strength = ImageChops.lighter(ImageChops.lighter(r, g), b)
+    mask = strength.point(lambda v: 255 if v > tolerance else 0).filter(ImageFilter.MedianFilter(5))
+    inverse = ImageChops.invert(mask).convert("RGB")
+    for seed in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)):
+        if inverse.getpixel(seed) == (255, 255, 255):
+            ImageDraw.floodfill(inverse, seed, MARK)
+    reached = ImageChops.difference(inverse, Image.new("RGB", inverse.size, MARK)).convert("L").point(lambda v: 255 if v == 0 else 0)
+    return ImageChops.invert(reached)
+
+
 def foreground_mask(img: Image.Image, method: str = "gradient", tolerance: int | None = None) -> Image.Image:
     if method not in METHODS:
         raise ValueError(f"unknown method {method!r}")

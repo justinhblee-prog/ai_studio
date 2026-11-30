@@ -79,3 +79,22 @@ def test_unknown_methods_are_refused_and_tolerance_matters():
     c = case("white-ellipse-246")
     strict, loose = bg.foreground_mask(c["image"], "gradient", 2), bg.foreground_mask(c["image"], "gradient", 60)
     assert sum(strict.histogram()[128:]) > sum(loose.histogram()[128:]), "a tighter tolerance keeps more"
+
+
+def _studio_photo():
+    """A standing person (dark block with a head) in a studio: grey wall, a LIGHTER floor with a curved horizon - the four-corner model takes the floor for the person."""
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (400, 600), (185, 185, 180))
+    d = ImageDraw.Draw(img)
+    d.polygon([(0, 436), (400, 432), (400, 600), (0, 600)], fill=(232, 232, 228))     # the floor, brighter than the wall, a gently slanted horizon
+    d.rectangle((170, 140, 230, 470), fill=(30, 30, 35))                               # body
+    d.ellipse((175, 60, 225, 130), fill=(120, 90, 80))                                 # head
+    return img
+
+
+def test_the_row_wise_cut_out_finds_a_person_in_a_studio_photo_with_a_floor():
+    from app import bg_removal
+    box = bg_removal.foreground_mask_rows(_studio_photo()).getbbox()
+    assert box is not None and 160 <= box[0] <= 180 and 220 <= box[2] <= 240 and box[1] <= 70 and 460 <= box[3] <= 480, box
+    old = bg_removal.foreground_mask(_studio_photo(), "auto").getbbox()
+    assert old[0] <= 1 or old[2] >= 398, "documents the problem the row-wise cut-out solves: the corner model reaches the picture edge"
