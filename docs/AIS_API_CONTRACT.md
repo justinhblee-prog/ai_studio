@@ -261,3 +261,6 @@
 - `AIS_API.video.story`의 `sources`는 **에셋 id 배열**, `length`는 `'auto'` 또는 1~60 정수.
 - **구판 주의**: 설계 창 게시본의 `ais_api_live.js`(23,765 B)에는 `tryon.create`·위 통과 옵션이 없음 → 우체통의 최신 `ais_api_live_20261130.js`로 교체 필요.
 - 로컬에서 사이트 사본 서빙: `python tools/serve_site.py <폴더> [포트=4782]` (127.0.0.1에만 바인드; 서버 CORS가 허용하는 출처와 같은 `127.0.0.1:4782`).
+
+### 편집(`edit`)한 옷의 AI 고지 (엔진 계획 3)
+`GET /v1/generation-jobs/{id}/outputs` 의 각 결과 항목에 작업이 `edit` 를 썼으면 `garment_edit: {kind, garment_item_id, made_by:"own image processing (not AI)"}` 가 붙는다(없으면 필드 없음). 편집은 우리 자체 이미지 처리(AI 아님)라 마크 대상이 아니고, 결과 그림의 AI 고지(`is_ai_generated`·`input_source`)는 그대로. 원본 옷 id 는 `garment_item_id`, 편집본 에셋은 서버가 보낼 때만 만들고 결정적이라 id 를 따로 저장하지 않는다.

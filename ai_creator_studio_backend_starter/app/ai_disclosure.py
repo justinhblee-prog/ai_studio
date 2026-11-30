@@ -57,7 +57,13 @@ def disclose_job_outputs(listing: dict[str, Any], job: dict[str, Any]) -> dict[s
     """Add the disclosure fields to every item of a job's output listing (the job decides, not the item)."""
     flag = is_ai_generated_provider(job.get("provider"))
     source = input_source_of_job(job)
+    payload = job.get("payload") or {}
+    edit = payload.get("edit")
+    garment_edit = ({"kind": edit.get("kind"), "garment_item_id": payload.get("garment_item_id"), "made_by": "own image processing (not AI)"}
+                    if isinstance(edit, dict) and edit.get("kind") else None)       # the garment was recoloured / re-fabricated / patterned before it went to the provider (the original stays untouched)
     for item in listing.get("data", []):
+        if garment_edit:
+            item["garment_edit"] = garment_edit
         item["input_source"] = source
         item["is_ai_generated"] = flag
         item["provider"] = job.get("provider")

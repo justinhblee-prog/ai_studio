@@ -49,3 +49,12 @@ def test_the_disclosure_is_not_a_field_of_any_writable_model():
     from app.lookbook import LookbookDraftInput
     for model in (m.CreateTryOnJob, PhotoDraftInput, LookbookDraftInput):
         assert not [f for f in model.model_fields if "ai_generated" in f or "disclosure" in f], model
+
+
+def test_a_job_with_a_garment_edit_discloses_it_on_every_output():
+    from app.ai_disclosure import disclose_job_outputs
+    job = {"provider": "fashn", "model": "m", "payload": {"garment_item_id": "wli_g1", "edit": {"kind": "color", "value": 255}}}
+    out = disclose_job_outputs({"data": [{"id": "o1"}, {"id": "o2"}]}, job)
+    assert all(i["garment_edit"] == {"kind": "color", "garment_item_id": "wli_g1", "made_by": "own image processing (not AI)"} for i in out["data"])
+    plain = disclose_job_outputs({"data": [{"id": "o1"}]}, {"provider": "fashn", "model": "m", "payload": {"garment_item_id": "wli_g1"}})
+    assert "garment_edit" not in plain["data"][0]
