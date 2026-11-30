@@ -14,6 +14,7 @@
 | `COUPLE.md` | 커플(2인) 착장 파이프라인 — 1단계 (R-ENGINE-16) — `app/couple.py` | 자체 코드(Pillow만, 모델·네트워크 없음). **나란히 선 커플만** 다룬다. API·화면 연결은 아직 없다(모듈·시험까지; 화면 계약 `persons:[{side,garments}]`, `m… |
 | `DATA_LIFECYCLE.md` | 데이터 수명주기 — 내보내기·삭제·보관 (R-065) | / 단계 / 어디서 / 상태 / |
 | `EASE_MAP.md` | 여유·압력 맵 — S/M/L 비교 (M4 · 레인 2) | `app/ease_map.py` + `scripts/ease_sheet.py` — 같은 몸에 옷 S·M·L을 입혔을 때 **어디가 끼고 어디가 헐렁한지**를 숫자와 색 지도로 본다(순수 파이썬, 모… |
+| `ENGINE_MATRIX.md` | 엔진 시험표 (성별·체형 3 × 자세 3 × 옷 방식) — 2026-11-30 첫 측정 | `scripts/engine_matrix.py`가 만든 표(미리보기 품질, 이 PC Docker, 숫자만 — 눈으로 본 판단 아님). 침투 = 옷 꼭짓점이 몸 표면 안쪽으로 1mm 넘게 들어간 비율… |
 | `ERROR_CODES.md` | 오류 코드 → 안내 문구 표 (자동 생성 — 직접 고치지 않음) | 버전 `2026-11-17.1`. 원본은 `ai_creator_studio_backend_starter/app/error_catalog.py`, 같은 내용을 `GET /v1/error-catalog… |
 | `EVENTS_DESIGN.md` | 이벤트·웹훅 설계 초안 (B-18, 초안 — 아무것도 연결되지 않음) | 코드: `ai_creator_studio_backend_starter/app/events.py`, 시험: `tests/test_events.py`. 발송·구독 저장·비밀 관리는 **아직 없음**(결… |
 | `FEATURE_SCOPE_STATUS.md` | AI CREATOR STUDIO — Current Feature Scope | **As of BUILD-00151.** This is the current product-scope reference. Older BUILD-00093/00096 notes describe the… |
