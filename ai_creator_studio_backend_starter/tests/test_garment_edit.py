@@ -78,3 +78,26 @@ def test_a_picture_without_a_garment_is_refused():
     with pytest.raises(GarmentEditError) as exc:
         apply(Image.new("RGB", (W, H), BG).point(lambda v: v), "fabric", "cotton")       # nothing differs from the background corners
     assert exc.value.code == "EDIT_NO_GARMENT_MASK"
+
+
+def test_an_image_pattern_tiles_the_picture_over_the_garment_and_keeps_the_folds():
+    pic = Image.new("RGB", (40, 40), (20, 160, 40))
+    ImageDraw.Draw(pic).rectangle([0, 0, 19, 19], fill=(240, 220, 20))
+    out = apply(tee(), "pattern", {"image": "ast_x", "scale": 0.05}, pattern_image=pic)
+    inside = out.crop((95, 170, 205, 340))
+    g, r = mean(out, (110, 200, 190, 320))[1], mean(out, (110, 200, 190, 320))[0]
+    assert g > 100 and r > 60, "the picture's green and yellow are on the garment"
+    left, right = mean(out, (90, 200, 120, 320)), mean(out, (180, 200, 210, 320))
+    assert left != right, "the folds still show through"
+    assert mean(out, (0, 0, 15, 15)) == mean(tee(), (0, 0, 15, 15)), "background untouched"
+    assert len(set(inside.convert("L").tobytes())) > 20
+
+
+def test_an_image_pattern_value_is_checked_and_needs_the_picture():
+    for bad in ({"image": 5}, {"image": "x"}, {"image": "ast_x", "name": "dot"}, {"image": "ast_x", "scale": 0.9}):
+        with pytest.raises(GarmentEditError) as exc:
+            apply(tee(), "pattern", bad, pattern_image=Image.new("RGB", (8, 8)))
+        assert exc.value.code == "EDIT_VALUE_INVALID", bad
+    with pytest.raises(GarmentEditError) as exc:
+        apply(tee(), "pattern", {"image": "ast_x"})
+    assert exc.value.code == "EDIT_VALUE_INVALID", "the picture itself was not given"

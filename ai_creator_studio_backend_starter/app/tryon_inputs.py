@@ -56,6 +56,30 @@ def sign(asset_id: str, version_id: str, *, base: str) -> tuple[str, int]:
     return f"{base}/v1/assets/{asset_id}/versions/{version_id}/preview?expires={expires}&signature={_version_signature(asset_id, version_id, expires)}", expires
 
 
+def _pattern_picture(workspace_id: str, asset_id: str, actor_id: str):
+    """(picture, its checksum) of an uploaded image used as a pattern. Allowed only for an image of THIS workspace whose upload rights were confirmed, that shows no person and is not under review."""
+    import hashlib
+    import io
+    from PIL import Image
+    from app import takedown
+    try:
+        asset = store.get_asset(asset_id, workspace_id)
+        confirmation = store.get_rights_confirmation(asset_id, workspace_id) if asset else None
+    except KeyError:
+        asset = None
+    if asset is None or not str(asset["media_type"]).startswith("image/") or not takedown.visible_to(asset_id, actor_id):
+        raise TryOnInputError("TRYON_INPUT_NOT_FOUND", "pattern picture not found", 404)
+    if confirmation is None or confirmation["depicts_person"]:
+        raise TryOnInputError("EDIT_PATTERN_RIGHTS_REQUIRED", "the pattern picture needs a confirmed upload right and must not show a person")
+    path = store.storage_path(asset_id)
+    raw = path.read_bytes() if path else None
+    if raw is None:
+        raise TryOnInputError("TRYON_INPUT_GONE", "the pattern picture is missing", 409)
+    pic = Image.open(io.BytesIO(raw))
+    pic.thumbnail((512, 512))
+    return pic.convert("RGB"), hashlib.sha256(raw).hexdigest()
+
+
 def _edited(found: dict[str, str], workspace_id: str, edit: dict[str, Any], actor_id: str | None) -> dict[str, str]:
     """Request H: the garment picture with its colour / fabric / pattern changed, as a NEW derived asset (the original is untouched). The asset id comes from the source version + the edit, so
     the same request always gives the same asset (made once, then reused). Same item kind and origin as the original."""
@@ -75,10 +99,13 @@ def _edited(found: dict[str, str], workspace_id: str, edit: dict[str, Any], acto
         raw = path.read_bytes() if path is not None and path.is_file() else None
         if raw is None or hashlib.sha256(raw).hexdigest() != record["checksum_sha256"]:
             raise TryOnInputError("TRYON_INPUT_GONE", "the garment picture is missing or changed", 409)
+        pattern_image, pattern_key = None, ""
+        if kind == "pattern" and "image" in value:
+            pattern_image, pattern_key = _pattern_picture(workspace_id, value["image"], actor_id)
         out = io.BytesIO()
-        garment_edit.apply(Image.open(io.BytesIO(raw)), kind, value).save(out, "PNG")
+        garment_edit.apply(Image.open(io.BytesIO(raw)), kind, value, pattern_image).save(out, "PNG")
         content = out.getvalue()
-        digest = hashlib.sha256(f"{found['version_id']}|{json.dumps({'kind': kind, 'value': value}, sort_keys=True)}".encode()).hexdigest()[:24]
+        digest = hashlib.sha256(f"{found['version_id']}|{json.dumps({'kind': kind, 'value': value}, sort_keys=True)}|{pattern_key}".encode()).hexdigest()[:24]
         saved = store.save_derived_image_asset(asset_id="ast_edit_" + digest, owner_id=actor_id, workspace_id=workspace_id, source_asset_id=found["asset_id"],
             source_version_id=found["version_id"], source_checksum_sha256=record["checksum_sha256"], filename=f"garment-{kind}.png", content=content,
             validated=validate_image_upload(f"garment-{kind}.png", content, max_bytes=config.ASSET_MAX_UPLOAD_BYTES), run_id="phr_edit" + digest,

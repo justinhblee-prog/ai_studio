@@ -121,3 +121,39 @@ def test_an_edit_needs_a_library_garment_not_an_address(env):
     m = item("model", (1, 2, 3), "m")
     r = job({"model_item_id": m["item_id"], "garment_image_url": "https://example.com/g.jpg", "edit": {"kind": "color", "value": 0xFF0000}})
     assert r.status_code == 422 and r.json()["detail"]["code"] == "EDIT_NEEDS_LIBRARY_GARMENT", r.text
+
+
+def upload_picture(colour, *, ws="wa", who="a", extra=None):
+    out = io.BytesIO()
+    Image.new("RGB", (48, 48), colour).save(out, "PNG")
+    data = {"workspace_id": ws, "rights_confirmed": "true", **(extra or {})}
+    r = client.post("/v1/assets/images", headers=auth(who), data=data, files={"file": ("pattern.png", out.getvalue(), "image/png")})
+    assert r.status_code == 201, r.text
+    return r.json()["asset_id"]
+
+
+def test_an_uploaded_picture_can_be_the_pattern(env, monkeypatch):
+    m, g = item("model", (1, 2, 3), "m"), garment()
+    green = upload_picture((20, 170, 40))
+    created, seen = dispatched(monkeypatch, {"model_item_id": m["item_id"], "garment_item_id": g["item_id"], "edit": {"kind": "pattern", "value": {"image": green, "scale": 0.05}}})
+    assert created["edit"]["value"]["image"] == green
+    got = served(seen["garment_image_url"])
+    r, gr, b = mean(got, (110, 200, 190, 320))
+    assert gr > r + 40 and gr > b + 40, "the provider got a GREEN-patterned garment"
+    red = upload_picture((200, 30, 30))
+    _, other = dispatched(monkeypatch, {"model_item_id": m["item_id"], "garment_item_id": g["item_id"], "edit": {"kind": "pattern", "value": {"image": red, "scale": 0.05}}})
+    assert urlparse(other["garment_image_url"]).path != urlparse(seen["garment_image_url"]).path, "another picture gives another derived garment"
+
+
+def test_a_pattern_picture_must_have_confirmed_rights_and_show_no_person(env):
+    m, g = item("model", (1, 2, 3), "m"), garment()
+    body = lambda picture: {"model_item_id": m["item_id"], "garment_item_id": g["item_id"], "edit": {"kind": "pattern", "value": {"image": picture}}}      # noqa: E731
+    person = upload_picture((90, 60, 40), extra={"depicts_person": "true", "likeness_consent": "true"})
+    r = job(body(person))
+    assert r.status_code == 422 and r.json()["detail"]["code"] == "EDIT_PATTERN_RIGHTS_REQUIRED", r.text
+    missing = job(body("ast_doesnotexist"))
+    assert missing.status_code == 404 and missing.json()["detail"]["code"] == "TRYON_INPUT_NOT_FOUND", missing.text
+    foreign = upload_picture((1, 2, 3), ws="wb", who="b")
+    other_ws = job(body(foreign))
+    assert other_ws.status_code == 404, "another workspace's picture does not exist here"
+    assert job({**body(person), "edit": {"kind": "pattern", "value": {"image": 7}}}).status_code == 422
