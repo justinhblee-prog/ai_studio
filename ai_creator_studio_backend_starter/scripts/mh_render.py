@@ -519,9 +519,9 @@ def main() -> int:
         if jeans_pattern_ok:
             hip = _blender(rig.heads[rig.index["upperleg01.L"]])
             hip_z = joint_y("upperleg01.L") * TO_M - floor_z
-            # trousers ease: men get up to 3 cm more as the hip measure goes 95 -> 101 cm (thicker thighs); a woman at +8 cm got flared waist corners, so women stay at +5 cm
+            # trousers ease: men get up to 3 cm more as the hip measure goes 95 -> 101 cm (thicker thighs); a hip-waist gap above 25 cm makes +5 cm flare the waist corners (measured: 175 cm woman hips 104/waist 77 flares from +5, clean at +3.5), so the ease drops by up to 1.5 cm as the gap goes 25 -> 27.5 cm
             lm = dict(waist_z=waist * TO_M - floor_z, hip_z=hip_z, crotch_z=hip_z - 0.07, hem_z=(ankle + 0.25) * TO_M - floor_z, ankle_cx=abs(_blender(rig.heads[rig.index["foot.L"]])[0]), y=hip[1],
-                      hip_hw=info["measured"]["hips_cm"] / 400 + 0.05 + (0.03 * min(1.0, max(0.0, (info["measured"]["hips_cm"] - 95) / 6)) if sex == "male" else 0.0), waist_hw=info["measured"]["waist_cm"] / 400 + 0.015)
+                      hip_hw=info["measured"]["hips_cm"] / 400 + (0.05 - 0.015 * min(1.0, max(0.0, (info["measured"]["hips_cm"] - info["measured"]["waist_cm"] - 25) / 2.5))) + (0.03 * min(1.0, max(0.0, (info["measured"]["hips_cm"] - 95) / 6)) if sex == "male" else 0.0), waist_hw=info["measured"]["waist_cm"] / 400 + 0.015)
             jeans_ob = _pattern_jeans(body, lm, look["bottom"] if look.get("bottom") is not None else None, bottom_pat)
         if pattern_ok:
             spine = [_blender(rig.heads[rig.index["spine03"]])]
