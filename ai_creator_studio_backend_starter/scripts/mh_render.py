@@ -518,7 +518,7 @@ def main() -> int:
             hip = _blender(rig.heads[rig.index["upperleg01.L"]])
             hip_z = joint_y("upperleg01.L") * TO_M - floor_z
             lm = dict(waist_z=waist * TO_M - floor_z, hip_z=hip_z, crotch_z=hip_z - 0.07, hem_z=(ankle + 0.25) * TO_M - floor_z, ankle_cx=abs(_blender(rig.heads[rig.index["foot.L"]])[0]), y=hip[1],
-                      hip_hw=info["measured"]["hips_cm"] / 400 + 0.05, waist_hw=info["measured"]["waist_cm"] / 400 + 0.015)
+                      hip_hw=info["measured"]["hips_cm"] / 400 + 0.05 + (0.03 * min(1.0, max(0.0, (info["measured"]["hips_cm"] - 95) / 6)) if sex == "male" else 0.0)    # men: thicker thighs need more ease; a woman at +8 cm got flared waist corners, waist_hw=info["measured"]["waist_cm"] / 400 + 0.015)
             jeans_ob = _pattern_jeans(body, lm, look["bottom"] if look.get("bottom") is not None else None, bottom_pat)
         if pattern_ok:
             spine = [_blender(rig.heads[rig.index["spine03"]])]
