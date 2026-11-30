@@ -49,3 +49,6 @@ Tee width follows the measured chest (a broad male chest, 117 cm, left the shoul
 Side view: the flat front and back panels start closer to each other towards the shoulders (taper 0.5), which removed the wing-like flaps at the shoulder tops seen from 90 degrees (on a 176 cm man they were large). Small tips can remain; from the front the shoulders look a little squarer.
 
 Trousers ease: 5 cm per panel; men get up to 3 cm more as the hip measure goes from 95 to 101 cm (checked: 182 cm man - the inseam gap is now a thin strip, 176 cm man - closed). A woman at 8 cm ease got flared waist corners, so women stay at 5 cm.
+
+### 바지 패턴 미리보기 (엔진 계획 2)
+`quality:"preview"` 에서도 `bottom_mode:"pattern"`(두 장 판을 꿰맨 천 시뮬 바지, 서 있는 자세 한정)이 동작한다(전에는 wrap 로 대체). 측정(2026-12-01, Docker): 여성 63 s · 남성 67 s(티 래핑 포함), 몸 침투 0.5%·2.3 cm / 1.2%·4.0 cm, 구멍 없음. CI blender 잡 selftest 7/7 에 이 사례 포함.
