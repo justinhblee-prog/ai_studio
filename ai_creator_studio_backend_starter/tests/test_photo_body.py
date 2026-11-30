@@ -113,3 +113,16 @@ def test_a_studio_photo_with_a_lighter_floor_is_no_longer_refused_as_clipped():
     from tests.test_bg_removal import _studio_photo
     r = photo_body.estimate(_studio_photo(), sex="female", height_cm=170)
     assert r["estimated"] is True and r["measurements"]["height_cm"] == 170.0
+
+
+def test_a_photo_with_the_arms_against_the_whole_torso_gets_the_typical_body_not_a_wrong_measurement():
+    """Library photos: arms hang against the torso, so chest/waist/hips widths are nearly equal. The old result was chest 100+ cm and a waist wider than the chest."""
+    img = Image.new("RGB", (400, 700), (214, 214, 210))
+    d = ImageDraw.Draw(img)
+    d.rectangle((150, 80, 250, 120), fill=(120, 90, 80))                 # head
+    d.rectangle((120, 130, 280, 420), fill=(30, 30, 35))                 # torso + arms: one block of the same width from the chest to the hips
+    d.rectangle((150, 420, 195, 660), fill=(30, 30, 35))
+    d.rectangle((205, 420, 250, 660), fill=(30, 30, 35))
+    r = photo_body.estimate(img, sex="female", height_cm=170)
+    assert r["from_prior"] is True and r["measurements"]["chest_cm"] == 88.0 and r["measurements"]["waist_cm"] < r["measurements"]["chest_cm"]
+    assert any("PRIOR" in w for w in r["warnings"])
