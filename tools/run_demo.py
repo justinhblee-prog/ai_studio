@@ -36,6 +36,8 @@ sh("docker", "run", "-d", "--name", "ais-engine-demo", "-p", "127.0.0.1:8800:800
    "-e", "RENDER3D_ENABLED=true", "-e", "RENDER3D_DAILY_LIMIT=500", "-e", "RATE_GENERATE_USER_PER_MINUTE=120",
    "-e", f"ASSET_API_TOKENS={token}:demo-user", "-e", f"ASSET_SIGNING_SECRET={secrets.token_urlsafe(32)}",   # signing secret: random, in memory only
    "-e", "PUBLIC_API_BASE_URL=" + API, "ais-engine:main")
+for mod in ("app.worker", "app.poll_worker", "app.output_asset_link_worker"):                  # the job workers (try-on dispatch, polling, output links)
+    sh("docker", "exec", "-d", "ais-engine-demo", "python", "-m", mod)
 for _ in range(60):
     try:
         urllib.request.urlopen(API + "/health", timeout=2).read()
