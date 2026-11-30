@@ -47,3 +47,5 @@ Tee width follows the measured chest (a broad male chest, 117 cm, left the shoul
 
 `quality: "preview" | "final"` (default `"final"`, Blender engine): **preview** = a quicker, rougher cut - pattern tee with 70 cloth frames, a coarser cloth grid (0.02) and cloth quality 5, 8 Cycles samples, the short cap instead of strand hair, trousers as the wrap even when `bottom_mode: "pattern"`. Measured 2026-11-30 (female 162 cm, pattern tee + wrap trousers, strand hair asked, 2 angles): preview 26 s, final 81 s, same drape (hem 0.558 of body height). The picture size is the same in both. Not covered: a preview of the pattern trousers (they need cloth quality 20, about 3 minutes, so they stay a wrap in a preview).
 Known flaw in both modes: seen from the side (90 degrees) the pattern tee's sleeves stand out sideways like wings.
+
+Trousers ease: 5 cm per panel; men get up to 3 cm more as the hip measure goes from 95 to 101 cm (checked: 182 cm man - the inseam gap is now a thin strip, 176 cm man - closed). A woman at 8 cm ease got flared waist corners, so women stay at 5 cm.
