@@ -243,6 +243,7 @@ XS_BASE = 0.835                             # panel width factor for the prototy
 PATTERN_POSES = {"standing", "walking", "hand_on_hip"}
 PAT_SP, PAT_YF, PAT_YB, SIM_FRAMES = 0.013, -0.19, 0.125, 130
 TEE_CLOTH_QUALITY = 10
+FLOOR_R = 60.0                      # the floor is huge so it reaches the horizon: the far floor falls dark with distance from the lamps and the wall below fades to the same dark
 QUALITY = {                                    # answer 87 / appendix F: "preview" = a quicker, rougher cut (measured 2026-11-30: pattern tee 71 s -> 24 s, same drape, finer wrinkles missing)
     "final": dict(frames=130, grid=0.013, tee_quality=10, samples=None, hair_strands=True, trousers_pattern=True),
     "preview": dict(frames=70, grid=0.02, tee_quality=5, samples=8, hair_strands=False, trousers_pattern=False),   # trousers need quality 20 (about 3 min) to stay closed: wrap in a preview
@@ -558,7 +559,7 @@ def main() -> int:
         cut["hair_strands"] = _strands(hair, body, bpy.data.objects.get("tee"), look["hair"] if look.get("hair") is not None and look["hair"] >= 0 else None, int(job.get("hair_strands", 6000)))
 
     floor = bpy.data.objects.new("floor", bpy.data.meshes.new("floor"))
-    floor.data.from_pydata([(-6, -6, 0), (6, -6, 0), (6, 6, 0), (-6, 6, 0)], [], [(0, 1, 2, 3)])
+    floor.data.from_pydata([(-FLOOR_R, -FLOOR_R, 0), (FLOOR_R, -FLOOR_R, 0), (FLOOR_R, FLOOR_R, 0), (-FLOOR_R, FLOOR_R, 0)], [], [(0, 1, 2, 3)])
     floor.data.materials.append(_material("floor", (0.48, 0.47, 0.50), 0.9))
     sc.collection.objects.link(floor)
     world = bpy.data.worlds.new("w")
@@ -566,6 +567,14 @@ def main() -> int:
     world.use_nodes = True
     world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.78, 0.77, 0.8, 1)
     world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.3
+    # the wall fades to the floor's own brightness at the horizon, so there is no visible edge where the floor ends (a flat grey wall met the bright floor in a hard line)
+    wn = world.node_tree.nodes
+    wtc, wsep, wmap = wn.new("ShaderNodeTexCoord"), wn.new("ShaderNodeSeparateXYZ"), wn.new("ShaderNodeMapRange")
+    wmap.inputs["From Min"].default_value, wmap.inputs["From Max"].default_value = 0.0, 0.6
+    wmap.inputs["To Min"].default_value, wmap.inputs["To Max"].default_value = 0.17, 0.5
+    world.node_tree.links.new(wtc.outputs["Generated"], wsep.inputs["Vector"])
+    world.node_tree.links.new(wsep.outputs["Z"], wmap.inputs["Value"])
+    world.node_tree.links.new(wmap.outputs["Result"], world.node_tree.nodes["Background"].inputs["Strength"])
     pivot = bpy.data.objects.new("pivot", None)
     sc.collection.objects.link(pivot)
     centre_z = height * 0.55
