@@ -21,6 +21,9 @@ from app import bg_removal, render3d_scene
 from app.render3d_soft import Triangle
 
 MAX_OVERLAP_SHARE = 0.04          # PROPOSAL: overlap pixels / the smaller person's pixels above which the picture is refused
+MAX_CLOSE_SHARE = 0.40            # answer 87: with COUPLE_ALLOW_CLOSE the limit is this instead (people standing close or touching): no quality guarantee
+CLOSE_FEATHER = 6.0               # a wider blend at the border when the people overlap
+CLOSE_WARNING = "두 사람이 붙어 서 있어 경계 부분이 자연스럽지 않을 수 있어요(품질을 보장하지 않습니다). 서로 떨어져 선 사진이 가장 잘 나와요."
 BAND_SHARE = 0.04                 # half-width of the overlap band, as a share of the picture width
 MIN_PERSON_SHARE = 0.03           # a side with less foreground than this share of the picture is "no person"
 FEATHER = 2.0
@@ -73,37 +76,40 @@ def split_people(img: Image.Image) -> dict:
     return {"cut_x": cut, "people": people, "overlap_px": overlap, "overlap_share": share, "picture": (w, h)}
 
 
-def check_overlap(result: dict) -> None:
-    if result["overlap_share"] > MAX_OVERLAP_SHARE:
+def check_overlap(result: dict, allow_close: bool = False) -> None:
+    limit = MAX_CLOSE_SHARE if allow_close else MAX_OVERLAP_SHARE
+    if result["overlap_share"] > limit:
         raise CoupleError("COUPLE_OVERLAP_TOO_LARGE", f"the two people overlap too much ({result['overlap_px']} px, {result['overlap_share']:.1%} of the smaller person)")
 
 
-def cut_out(img: Image.Image, person: Person, margin: int = 4) -> tuple[Image.Image, tuple[int, int]]:
+def cut_out(img: Image.Image, person: Person, margin: int = 4, feather: float = FEATHER) -> tuple[Image.Image, tuple[int, int]]:
     """RGBA crop of one person (the other side's pixels transparent) and its top-left corner in the picture."""
     x0, y0, x1, y1 = person.box
     x0, y0, x1, y1 = max(0, x0 - margin), max(0, y0 - margin), min(img.width, x1 + margin), min(img.height, y1 + margin)
     out = img.convert("RGBA").crop((x0, y0, x1, y1))
-    out.putalpha(person.mask.crop((x0, y0, x1, y1)).filter(ImageFilter.GaussianBlur(FEATHER)))
+    out.putalpha(person.mask.crop((x0, y0, x1, y1)).filter(ImageFilter.GaussianBlur(feather)))
     return out, (x0, y0)
 
 
 Runner = Callable[[Image.Image, str], Image.Image]
 
 
-def run_couple(img: Image.Image, runner: Runner, *, enforce_overlap: bool = True) -> dict:
-    """Split, refuse a too-large overlap, run ``runner(person_rgba_crop, side)`` for each person (same size back) and composite. Returns the picture and the QC numbers."""
+def run_couple(img: Image.Image, runner: Runner, *, enforce_overlap: bool = True, allow_close: bool = False) -> dict:
+    """Split, refuse a too-large overlap, run ``runner(person_rgba_crop, side)`` for each person (same size back) and composite. Returns the picture and the QC numbers.
+    ``allow_close`` raises the limit to MAX_CLOSE_SHARE; a picture above the normal limit is then marked ``close_pose`` with a wider blend and a Korean warning."""
     split = split_people(img)
     if enforce_overlap:
-        check_overlap(split)
+        check_overlap(split, allow_close)
+    close = split["overlap_share"] > MAX_OVERLAP_SHARE
     out = img.convert("RGB").copy()
     for p in split["people"]:
-        crop, (x0, y0) = cut_out(img, p)
+        crop, (x0, y0) = cut_out(img, p, feather=CLOSE_FEATHER if close else FEATHER)
         done = runner(crop, p.side).convert("RGBA")
         if done.size != crop.size:
             raise CoupleError("COUPLE_RUNNER_SIZE", "the per-person runner must return a picture of the same size")
         done.putalpha(crop.getchannel("A"))
         out.paste(done.convert("RGB"), (x0, y0), done.getchannel("A"))
-    return {"image": out, "cut_x": split["cut_x"], "overlap_px": split["overlap_px"], "overlap_share": split["overlap_share"],
+    return {"image": out, "cut_x": split["cut_x"], "overlap_px": split["overlap_px"], "overlap_share": split["overlap_share"], "close_pose": close, "warnings": [CLOSE_WARNING] if close else [],
             "people": [{"side": p.side, "box": list(p.box), "area_px": p.area} for p in split["people"]]}
 
 

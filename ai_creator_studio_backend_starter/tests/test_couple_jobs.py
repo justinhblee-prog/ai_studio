@@ -94,3 +94,15 @@ def test_request_checks_roles_and_scope(opened):
     assert client.get(f"{BASE}/{jid}", headers=auth("c")).status_code == 200            # a viewer reads
     assert client.get(f"/v1/workspaces/wb/couple-tryon/{jid}", headers=auth("b")).status_code == 404
     assert len(client.get(BASE, headers=auth("a")).json()["items"]) == 1
+
+
+def test_the_close_flag_lets_a_touching_couple_through_with_a_warning(opened, monkeypatch):
+    aid = upload(couple_photo(gap=-60))                                             # the two mannequins touch: overlap share about 5 %
+    body = {"asset_id": aid, "slots": {"a": ["top"], "b": ["bottom"]}}
+    refused = wait(client.post(BASE, headers=auth("a"), json=body).json()["job_id"])
+    assert refused["status"] == "failed" and refused["error_code"] == "COUPLE_OVERLAP_TOO_LARGE", "default: refused as before"
+    monkeypatch.setattr(config, "COUPLE_ALLOW_CLOSE", True)
+    done = wait(client.post(BASE, headers=auth("a"), json=body).json()["job_id"])
+    assert done["status"] == "succeeded", done
+    qc = done["qc"]
+    assert qc["close_pose"] is True and qc["max_overlap_share"] == 0.40 and "보장하지 않" in qc["warnings"][0]

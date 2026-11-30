@@ -84,3 +84,31 @@ def test_two_mannequins_side_by_side_render_from_five_angles_with_their_own_garm
     assert ImageChops.difference(shots[0], shots[2]).getbbox() is not None
     bg = shots[0].getpixel((2, 2))
     assert sum(1 for v in shots[0].getdata() if v != bg) > 2000
+
+
+def test_close_couples_are_refused_by_default_and_accepted_with_the_flag_marked_close_pose():
+    close = picture(30, bridge=60)                                                   # overlap share about 10 %: above the normal 4 % limit, under the 40 % one
+    with pytest.raises(couple.CoupleError):
+        couple.run_couple(close, tint)
+    out = couple.run_couple(close, tint, allow_close=True)
+    assert out["close_pose"] is True and 0.04 < out["overlap_share"] <= 0.40
+    assert out["warnings"] and "붙어" in out["warnings"][0], "the Korean warning says there is no quality guarantee"
+    assert "보장하지 않" in out["warnings"][0]
+    apart = couple.run_couple(picture(30), tint, allow_close=True)
+    assert apart["close_pose"] is False and apart["warnings"] == [], "a couple that stands apart is not marked"
+    assert couple.run_couple(picture(30), tint)["close_pose"] is False and couple.run_couple(picture(30), tint)["warnings"] == []
+
+
+def test_even_with_the_flag_a_heavy_overlap_is_refused():
+    with pytest.raises(couple.CoupleError) as err:
+        couple.run_couple(picture(-40), tint, allow_close=True)                      # share 180 %
+    assert err.value.code == "COUPLE_OVERLAP_TOO_LARGE"
+
+
+def test_a_close_pose_gets_a_wider_blend_than_a_normal_one():
+    assert couple.CLOSE_FEATHER > couple.FEATHER
+    img = picture(30, bridge=60)
+    split = couple.split_people(img)
+    narrow, _ = couple.cut_out(img, split["people"][0])
+    wide, _ = couple.cut_out(img, split["people"][0], feather=couple.CLOSE_FEATHER)
+    assert wide.getchannel("A").tobytes() != narrow.getchannel("A").tobytes()
