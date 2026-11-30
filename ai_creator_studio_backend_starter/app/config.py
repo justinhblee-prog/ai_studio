@@ -66,6 +66,7 @@ ASSIST_INTERPRETER_MODE = os.getenv("ASSIST_INTERPRETER_MODE", "rules").strip().
 ASSIST_PER_MINUTE = int(os.getenv("ASSIST_PER_MINUTE", "30"))            # per user, every interpreter
 ASSIST_LLM_DAILY_LIMIT = int(os.getenv("ASSIST_LLM_DAILY_LIMIT", "200"))  # per workspace, only external (llm) interpretations
 VIDEO_DAILY_LIMIT = int(os.getenv("VIDEO_DAILY_LIMIT", "20"))   # R-050: video jobs per workspace per 24h (proposal; also bounds mock storage)
+COUPLE_ALLOW_CLOSE = env_flag(os.getenv("COUPLE_ALLOW_CLOSE"))   # answer 87: couples standing close or touching are accepted up to 40 % overlap (no quality guarantee); default OFF = the 4 % limit
 RENDER3D_ENABLED = env_flag(os.getenv("RENDER3D_ENABLED"))   # R-ENGINE-10: the own3d 3D render job (mock); default OFF = every route answers 409 RENDER3D_CLOSED
 RENDER3D_DAILY_LIMIT = int(os.getenv("RENDER3D_DAILY_LIMIT", "20"))   # render jobs per workspace per 24h (proposal)
 BLENDER_PYTHON = os.getenv("BLENDER_PYTHON", "")     # E-0b: Python 3.11 with bpy (+ numpy, pydantic, Pillow) that renders the MakeHuman + Blender engine; empty = that engine is off

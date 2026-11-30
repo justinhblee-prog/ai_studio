@@ -130,8 +130,9 @@ def run_job(job_id: str, workspace_id: str, user_id: str, request: dict[str, Any
             photo = im.convert("RGB")
         slots = effective_slots(request["slots"], request.get("match"))
         runner = mannequin_runner({"a": request["sexes"]["a"], "b": request["sexes"]["b"]}, slots, request.get("match"))
-        out = couple.run_couple(photo, runner)
-        qc = {"overlap_px": out["overlap_px"], "overlap_share": round(out["overlap_share"], 4), "max_overlap_share": couple.MAX_OVERLAP_SHARE, "cut_x": out["cut_x"], "people": out["people"]}
+        out = couple.run_couple(photo, runner, allow_close=config.COUPLE_ALLOW_CLOSE)
+        qc = {"overlap_px": out["overlap_px"], "overlap_share": round(out["overlap_share"], 4), "max_overlap_share": couple.MAX_CLOSE_SHARE if config.COUPLE_ALLOW_CLOSE else couple.MAX_OVERLAP_SHARE, "cut_x": out["cut_x"],
+              "close_pose": out["close_pose"], "warnings": out["warnings"], "people": out["people"]}
         buf = io.BytesIO()
         out["image"].save(buf, format="PNG")
         data = buf.getvalue()
