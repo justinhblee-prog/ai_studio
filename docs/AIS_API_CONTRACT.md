@@ -253,3 +253,11 @@
 - `POST /v1/generation-jobs` 로 만들고, `wait`(기본 true)면 `GET /v1/generation-jobs/{id}` 를 끝날 때까지 폴링. `wait:false` 면 만든 작업만 돌려줌. `edit` 는 위 절의 형식 그대로(라이브러리 옷 `garmentItemId` 에만).
 - 서버가 안 닿거나 설정·로그인이 없으면 조용히 `null`(화면은 로컬 동작 유지). 서버 거절(422 `EDIT_*`, 404 `TRYON_INPUT_NOT_FOUND` 등)과 작업 실패는 `{code,message}` 로 던짐.
 - 제공자는 지금 모의(mock)뿐. 실제 제공자는 미확인.
+
+### 홈페이지 호출 입력 모양 점검 (요청 90 ③) — `ais_api_live.js` 기준
+- `AIS_API.studio3d.render({... , quality?, hairStyle?, topMode?, bottomMode?, fabric?, look?})` — **이번에 통과 옵션 추가**(그 전에는 이 값들이 서버로 가지 않았음): `quality` `'preview'|'final'` · `hairStyle` `'cap'|'strands'` · `topMode`/`bottomMode` `'wrap'|'pattern'` · `fabric` `'cotton'|'linen'|'denim'|'knit'|'silk'`. `look`은 `{skin,hair,top,bottom}`(0xRRGGBB 정수) + 무늬 `top_pattern`/`bottom_pattern`(**문자열** `'stripe'|'check'|'dot'`, 객체 아님) + `pattern_colour`(정수). Blender 엔진 한정(`RENDER3D`/`BLENDER_PYTHON` 켜진 서버), 잘못된 값은 422.
+- `AIS_API.tryon.create`의 `modelItemId`/`garmentItemId`는 **라이브러리 항목 id(`item_id`)** — `AIS_API.library.list/add`가 돌려주는 `id`가 그 값. 에셋 id(`asset_id`)와 다름. `edit`는 `garmentItemId`와 함께일 때만.
+- `AIS_API.tryon.couple`의 `photo`는 에셋 id(문자열) 또는 File/Blob(+`rightsConfirmed:true`), `slots:{a:[kind],b:[kind]}`.
+- `AIS_API.video.story`의 `sources`는 **에셋 id 배열**, `length`는 `'auto'` 또는 1~60 정수.
+- **구판 주의**: 설계 창 게시본의 `ais_api_live.js`(23,765 B)에는 `tryon.create`·위 통과 옵션이 없음 → 우체통의 최신 `ais_api_live_20261130.js`로 교체 필요.
+- 로컬에서 사이트 사본 서빙: `python tools/serve_site.py <폴더> [포트=4782]` (127.0.0.1에만 바인드; 서버 CORS가 허용하는 출처와 같은 `127.0.0.1:4782`).
