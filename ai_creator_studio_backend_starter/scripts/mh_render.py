@@ -239,10 +239,19 @@ FABRICS = {          # cloth settings (mass kg, tension/compression, shear, bend
 }
 PAT = dict(zn=0.715, nw=0.075, S=(0.19, 0.66), C1=(0.305, 0.60), C2=(0.295, 0.47), A=(0.225, 0.50), H=(0.265, 0.08))     # prototype metres, half a tee (x from the centre line, z up)
 import os  # noqa: E402
-PIN_UNTIL = int(os.environ.get('PINF', '95'))
 XS_BASE = 0.835                             # panel width factor for the prototype's own chest (88.7 cm), scaled by this body's chest below; panel width factor: the prototype's panels are wider than this body's torso, which bunched the cloth (E-0b 3b candidate c won over: longer settling, neckline-only pin)
 PATTERN_POSES = {"standing", "walking", "hand_on_hip"}
-PAT_SP, PAT_YF, PAT_YB, SIM_FRAMES = 0.013, -0.19, 0.125, int(os.environ.get('SIMF', '130'))
+PAT_SP, PAT_YF, PAT_YB, SIM_FRAMES = 0.013, -0.19, 0.125, 130
+TEE_CLOTH_QUALITY = 10
+QUALITY = {                                    # answer 87 / appendix F: "preview" = a quicker, rougher cut (measured 2026-11-30: pattern tee 71 s -> 24 s, same drape, finer wrinkles missing)
+    "final": dict(frames=130, grid=0.013, tee_quality=10, samples=None, hair_strands=True, trousers_pattern=True),
+    "preview": dict(frames=70, grid=0.02, tee_quality=5, samples=8, hair_strands=False, trousers_pattern=False),   # trousers need quality 20 (about 3 min) to stay closed: wrap in a preview
+}
+
+
+def _t(frame: int) -> int:
+    """A keyframe timed for the 130-frame simulation, moved to this run's frame count."""
+    return max(2, round(frame * SIM_FRAMES / 130))
 
 
 def _dense(p, q):
@@ -310,7 +319,7 @@ def _pattern_tee(body, jeans, fabric: str, scale: float, neck_z: float, centre_y
     bpy.context.scene.collection.objects.link(tee)
     cl = tee.modifiers.new("cloth", "CLOTH")
     cs = cl.settings
-    cs.quality, cs.mass = 10, P["mass"]
+    cs.quality, cs.mass = TEE_CLOTH_QUALITY, P["mass"]
     cs.tension_stiffness = cs.compression_stiffness = P["tension"]
     cs.shear_stiffness, cs.bending_stiffness = P["shear"], P["bending"]
     cs.tension_damping = cs.compression_damping = cs.shear_damping = 6
@@ -322,9 +331,9 @@ def _pattern_tee(body, jeans, fabric: str, scale: float, neck_z: float, centre_y
     pin.add([i for i, v in enumerate(verts) if v[2] > neck_z + (0.64 - PAT["zn"]) * scale], 1.0, "REPLACE")
     cs.vertex_group_mass = "shoulder_pin"
     cs.pin_stiffness = 1.0
-    cs.keyframe_insert("pin_stiffness", frame=PIN_UNTIL)
+    cs.keyframe_insert("pin_stiffness", frame=_t(95))
     cs.pin_stiffness = 0.0
-    cs.keyframe_insert("pin_stiffness", frame=PIN_UNTIL + 15)
+    cs.keyframe_insert("pin_stiffness", frame=_t(110))
     body.modifiers.new("col", "COLLISION")
     body.collision.thickness_outer, body.collision.cloth_friction = 0.004, 20
     if jeans is not None:
@@ -332,9 +341,9 @@ def _pattern_tee(body, jeans, fabric: str, scale: float, neck_z: float, centre_y
     ew = cs.effector_weights
     ew.gravity = 0.0
     ew.keyframe_insert("gravity", frame=1)
-    ew.keyframe_insert("gravity", frame=45)
+    ew.keyframe_insert("gravity", frame=_t(45))
     ew.gravity = 1.0
-    ew.keyframe_insert("gravity", frame=90)
+    ew.keyframe_insert("gravity", frame=_t(90))
     tee.data.materials.append(_material("cotton", _linear(look_top) if look_top is not None else (0.80, 0.79, 0.77), P["rough"], 0, P["bump"], P["scale"], P["sheen"], pattern))
     thick = tee.modifiers.new("thick", "SOLIDIFY")
     thick.thickness = 0.0025
@@ -386,18 +395,18 @@ def _pattern_jeans(body, lm: dict, look_bottom, pattern=None):
     pin.add([i for i, v in enumerate(verts) if v[2] > lm["waist_z"] - 0.03], 1.0, "REPLACE")
     cs.vertex_group_mass = "waist_pin"
     cs.pin_stiffness = 1.0
-    cs.keyframe_insert("pin_stiffness", frame=95)
+    cs.keyframe_insert("pin_stiffness", frame=_t(95))
     cs.pin_stiffness = 0.0
-    cs.keyframe_insert("pin_stiffness", frame=110)
+    cs.keyframe_insert("pin_stiffness", frame=_t(110))
     if not any(m.type == "COLLISION" for m in body.modifiers):
         body.modifiers.new("col", "COLLISION")
         body.collision.thickness_outer, body.collision.cloth_friction = 0.004, 20
     ew = cs.effector_weights
     ew.gravity = 0.0
     ew.keyframe_insert("gravity", frame=1)
-    ew.keyframe_insert("gravity", frame=45)
+    ew.keyframe_insert("gravity", frame=_t(45))
     ew.gravity = 1.0
-    ew.keyframe_insert("gravity", frame=90)
+    ew.keyframe_insert("gravity", frame=_t(90))
     ob.data.materials.append(_material("denim", _linear(look_bottom) if look_bottom is not None else (0.012, 0.013, 0.018), 0.7, 0, 0.0, pattern=pattern))
     thick = ob.modifiers.new("thick", "SOLIDIFY")
     thick.thickness = 0.003
@@ -421,8 +430,11 @@ def build_body(data: mh_body.BodyData, sex: str, measurements: dict | None):
 
 
 def main() -> int:
+    global PAT_SP, SIM_FRAMES, TEE_CLOTH_QUALITY
     job = json.load(sys.stdin)
     t_start = time.time()
+    preset = QUALITY[job.get("quality") or "final"]
+    SIM_FRAMES, PAT_SP, TEE_CLOTH_QUALITY = preset["frames"], preset["grid"], preset["tee_quality"]
     data = mh_body.BodyData.load()
     look = job.get("look") or {}
     sex, kinds, angles = job["sex"], set(job.get("garments") or []), [int(a) for a in job["angles"]]
@@ -467,7 +479,7 @@ def main() -> int:
 
     shoulders = [rig.heads[rig.index[b]] for b in ("upperarm01.L", "upperarm01.R")]
     cut: dict[str, int] = {}                                                            # faces cut per garment: a regression check on the cutting rules (scripts/blender_selftest.py)
-    jeans_pattern_ok = "bottom" in kinds and job.get("bottom_mode") == "pattern" and (job.get("pose") or "standing") == "standing"      # trousers: standing only (the flat legs cannot follow a stride or a seat)
+    jeans_pattern_ok = "bottom" in kinds and job.get("bottom_mode") == "pattern" and preset["trousers_pattern"] and (job.get("pose") or "standing") == "standing"      # trousers: standing only (the flat legs cannot follow a stride or a seat)
     pattern_wanted = "top" in kinds and job.get("top_mode") == "pattern"
     pattern_ok = pattern_wanted and (job.get("pose") or "standing") in PATTERN_POSES           # the poses it was checked on (picture, 2026-11-30): arms_raised leaves the sleeves rolled on the shoulders and sitting tears through the body, so those use the wrap
     fabric = job.get("fabric") or "cotton"
@@ -518,7 +530,7 @@ def main() -> int:
                 cut[key] = len(ob.data.polygons)
                 zs = [v.co[2] for v in ob.evaluated_get(dg).to_mesh().vertices]
                 cut[key + "_hem_frac"], cut[key + "_top_frac"] = round(min(zs) / height, 3), round(max(zs) / height, 3)
-    if job.get("hair_style") == "strands":
+    if job.get("hair_style") == "strands" and preset["hair_strands"]:
         hair.data.materials.clear()
         hair.data.materials.append(_material("scalp", (0.02, 0.012, 0.009), 0.6))                       # a dark base so no skin shows between the strands
         cut["hair_strands"] = _strands(hair, body, bpy.data.objects.get("tee"), look["hair"] if look.get("hair") is not None and look["hair"] >= 0 else None, int(job.get("hair_strands", 6000)))
@@ -549,7 +561,7 @@ def main() -> int:
     cam.location, cam.parent = (0, -5.0, centre_z), pivot
     cam.rotation_euler = (math.radians(88.5), 0, 0)
     sc.render.engine, sc.cycles.device = "CYCLES", "CPU"
-    sc.cycles.samples, sc.cycles.use_denoising = int(job.get("samples", 24)), True
+    sc.cycles.samples, sc.cycles.use_denoising = (int(job.get("samples", 24)) if preset["samples"] is None else min(int(job.get("samples", 24)), preset["samples"])), True
     sc.render.resolution_x, sc.render.resolution_y = (int(v) for v in job["size"])
     sc.view_settings.view_transform, sc.view_settings.look, sc.view_settings.exposure = "AgX", "AgX - Base Contrast", -0.4
     times = {}
@@ -559,7 +571,7 @@ def main() -> int:
         t = time.time()
         bpy.ops.render.render(write_still=True)
         times[a] = round(time.time() - t, 1)
-    print(json.dumps({"ok": True, "body": info, "garment_faces": cut, "top_mode": "pattern" if pattern_ok else "wrap", "bottom_mode": "pattern" if jeans_pattern_ok else "wrap", "render_s": times, "total_s": round(time.time() - t_start, 1)}))
+    print(json.dumps({"ok": True, "body": info, "garment_faces": cut, "quality": job.get("quality") or "final", "top_mode": "pattern" if pattern_ok else "wrap", "bottom_mode": "pattern" if jeans_pattern_ok else "wrap", "render_s": times, "total_s": round(time.time() - t_start, 1)}))
     return 0
 
 
