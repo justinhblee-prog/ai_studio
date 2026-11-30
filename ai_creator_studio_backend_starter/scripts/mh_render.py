@@ -284,10 +284,13 @@ def _triangulate(poly: np.ndarray, box):
     return [(v[0], v[1]) for v in vs], tris, where
 
 
+NZ = -0.03        # the neck corner of the pattern panels sits 3 cm BELOW the neck base: the rim above the shoulder seam fell as two floating white pads beside the neck (0.012 before); now a clean wide neckline
+
+
 def _panel(scoop: float):
     """(flat panel as (x, z) points, triangles, seam point indices of this panel): outline of a whole tee front or back with a grid of inner points, triangulated."""
     segs = [_dense((0, PAT["H"][1]), PAT["H"]), _dense(PAT["H"], PAT["A"]), _dense(PAT["A"], PAT["C2"]), _dense(PAT["C2"], PAT["C1"]), _dense(PAT["C1"], PAT["S"]),
-            _dense(PAT["S"], (PAT["nw"], PAT["zn"] + 0.012)), _dense((PAT["nw"], PAT["zn"] + 0.012), (0, PAT["zn"] - scoop))[:9]]
+            _dense(PAT["S"], (PAT["nw"], PAT["zn"] + NZ)), _dense((PAT["nw"], PAT["zn"] + NZ), (0, PAT["zn"] - scoop))[:9]]
     half, last = [], {}
     for k, sg in enumerate(segs):
         half += sg if k == 0 else sg[1:]
