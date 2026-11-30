@@ -84,6 +84,45 @@ def run_hair_case(root: Path) -> list[str]:
     return problems
 
 
+PATTERN_BODIES = [
+    {"sex": "female", "measurements": None},
+    {"sex": "male", "measurements": {"height_cm": 176, "chest_cm": 98, "waist_cm": 82, "hips_cm": 97}},
+]
+
+
+def run_pattern_case(root: Path) -> list[str]:
+    """``top_mode: "pattern"`` (two flat panels sewn and draped, preview quality): the cloth settles on the body. Measured on the first working version (preview): tee 3523 faces, hem 0.53-0.55, top 0.86-0.87 of the body height.
+    A shoulder 'wing' or a collapsed tee moves these by more than the ranges; the picture must differ from the wrap tee at 90 degrees."""
+    problems: list[str] = []
+    for i, body in enumerate(PATTERN_BODIES):
+        wrap, pat = root / f"pat{i}_wrap", root / f"pat{i}_pattern"
+        for out in (wrap, pat):
+            out.mkdir(parents=True, exist_ok=True)
+        base = {**body, "garments": ["top"], "pose": "standing", "angles": [90], "size": [216, 384], "samples": 4, "quality": "preview"}
+        for mode, out in (("wrap", wrap), ("pattern", pat)):
+            job = {**base, "top_mode": mode, "out_dir": str(out)}
+            proc = subprocess.run([sys.executable, str(SCRIPT)], input=json.dumps(job), capture_output=True, text=True, timeout=900, check=False)
+            if proc.returncode != 0:
+                return problems + [f"{body['sex']} {mode}: exit {proc.returncode}: {proc.stderr[-300:]}"]
+            if mode == "pattern":
+                info = json.loads(proc.stdout.strip().splitlines()[-1])
+                g = info["garment_faces"]
+                if info.get("top_mode") != "pattern":
+                    problems.append(f"{body['sex']}: top_mode came back {info.get('top_mode')}")
+                if not 3000 <= g.get("tee", 0) <= 4200:
+                    problems.append(f"{body['sex']}: tee faces {g.get('tee')} outside 3000-4200")
+                if not 0.45 <= g.get("tee_hem_frac", 0) <= 0.65:
+                    problems.append(f"{body['sex']}: tee hem {g.get('tee_hem_frac')} outside 0.45-0.65")
+                if not 0.80 <= g.get("tee_top_frac", 0) <= 0.92:
+                    problems.append(f"{body['sex']}: tee top {g.get('tee_top_frac')} outside 0.80-0.92")
+        a, b = Image.open(wrap / "a090.png").convert("L"), Image.open(pat / "a090.png").convert("L")
+        if b.getextrema()[1] - b.getextrema()[0] < 40:
+            problems.append(f"{body['sex']}: pattern picture is blank")
+        if sum(abs(x - y) for x, y in zip(a.getdata(), b.getdata())) / (a.width * a.height) < 0.5:
+            problems.append(f"{body['sex']}: pattern tee looks the same as the wrap tee")
+    return problems
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--keep", help="folder to keep the pictures in (default: a temporary one)")
@@ -102,7 +141,10 @@ def main() -> int:
     problems = run_hair_case(root)
     failed += bool(problems)
     print(("FAIL " if problems else "PASS ") + "strand hair" + ("" if not problems else ": " + "; ".join(problems)))
-    print(f"SELFTEST {len(CASES) + 2 - failed}/{len(CASES) + 2} blender cases passed")
+    problems = run_pattern_case(root)
+    failed += bool(problems)
+    print(("FAIL " if problems else "PASS ") + "pattern tee" + ("" if not problems else ": " + "; ".join(problems)))
+    print(f"SELFTEST {len(CASES) + 3 - failed}/{len(CASES) + 3} blender cases passed")
     return 1 if failed else 0
 
 
