@@ -123,6 +123,24 @@ def run_pattern_case(root: Path) -> list[str]:
     return problems
 
 
+def run_pants_case(root: Path) -> list[str]:
+    """``bottom_mode: "pattern"`` at preview quality (two sewn leg panels, about a minute): it is really used (no wrap fallback), the cloth closed on the body: penetration measured on the first working run
+    was 0.5 % / 2.3 cm (woman) and 1.2 % / 4.0 cm (man)."""
+    out = root / "pants_preview"
+    out.mkdir(parents=True, exist_ok=True)
+    job = {"sex": "female", "measurements": None, "garments": ["top", "bottom"], "pose": "standing", "angles": [0], "size": [216, 384], "samples": 4, "quality": "preview", "bottom_mode": "pattern", "out_dir": str(out)}
+    proc = subprocess.run([sys.executable, str(SCRIPT)], input=json.dumps(job), capture_output=True, text=True, timeout=900, check=False)
+    if proc.returncode != 0:
+        return [f"exit {proc.returncode}: {proc.stderr[-300:]}"]
+    info = json.loads(proc.stdout.strip().splitlines()[-1])
+    g, problems = info["garment_faces"], []
+    if info.get("bottom_mode") != "pattern":
+        problems.append(f"bottom_mode came back {info.get('bottom_mode')} (the preview fell back to the wrap)")
+    if g.get("jeans_pen_frac", 1) > 0.05 or g.get("jeans_pen_max_cm", 99) > 6.0:
+        problems.append(f"trousers sink into the body: {g.get('jeans_pen_frac')} / {g.get('jeans_pen_max_cm')} cm")
+    return problems
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--keep", help="folder to keep the pictures in (default: a temporary one)")
@@ -144,7 +162,10 @@ def main() -> int:
     problems = run_pattern_case(root)
     failed += bool(problems)
     print(("FAIL " if problems else "PASS ") + "pattern tee" + ("" if not problems else ": " + "; ".join(problems)))
-    print(f"SELFTEST {len(CASES) + 3 - failed}/{len(CASES) + 3} blender cases passed")
+    problems = run_pants_case(root)
+    failed += bool(problems)
+    print(("FAIL " if problems else "PASS ") + "pattern trousers (preview)" + ("" if not problems else ": " + "; ".join(problems)))
+    print(f"SELFTEST {len(CASES) + 4 - failed}/{len(CASES) + 4} blender cases passed")
     return 1 if failed else 0
 
 

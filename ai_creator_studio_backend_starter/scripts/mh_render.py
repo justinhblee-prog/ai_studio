@@ -246,7 +246,7 @@ TEE_CLOTH_QUALITY = 10
 FLOOR_R = 60.0                      # the floor is huge so it reaches the horizon: the far floor falls dark with distance from the lamps and the wall below fades to the same dark
 QUALITY = {                                    # answer 87 / appendix F: "preview" = a quicker, rougher cut (measured 2026-11-30: pattern tee 71 s -> 24 s, same drape, finer wrinkles missing)
     "final": dict(frames=130, grid=0.013, tee_quality=10, samples=None, hair_strands=True, trousers_pattern=True),
-    "preview": dict(frames=70, grid=0.02, tee_quality=5, samples=8, hair_strands=False, trousers_pattern=False),   # trousers need quality 20 (about 3 min) to stay closed: wrap in a preview
+    "preview": dict(frames=70, grid=0.02, tee_quality=5, samples=8, hair_strands=False, trousers_pattern=True),   # trousers keep cloth quality 20 (it closes the thigh holes) and still take about a minute with the coarser grid and 70 frames: measured 63-67 s, penetration <= 4 cm, no holes
 }
 
 
