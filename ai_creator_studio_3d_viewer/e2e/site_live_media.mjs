@@ -23,7 +23,7 @@ const web = createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': MIME[extname(file)] || 'application/octet-stream' }); createReadStream(file).pipe(res);
 }).listen(SITE_PORT, '127.0.0.1');
 
-const stack = await startStack({ apiPort: 8791, webPort: 4791, extraEnv: { RENDER3D_ENABLED: 'true', APP_CORS_ORIGINS: ORIGIN, RENDER3D_DAILY_LIMIT: '50' } });
+const stack = await startStack({ apiPort: 8791, webPort: 4791, extraEnv: { RENDER3D_ENABLED: 'true', APP_CORS_ORIGINS: ORIGIN, RENDER3D_DAILY_LIMIT: '50', RATE_GENERATE_USER_PER_MINUTE: '200' } });
 const results = [];
 let page;
 const run = async (name, fn) => {
