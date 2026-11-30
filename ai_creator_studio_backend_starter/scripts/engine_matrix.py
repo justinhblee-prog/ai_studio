@@ -22,10 +22,10 @@ BODIES = {
     "m176": {"sex": "male", "measurements": {"height_cm": 176, "chest_cm": 98, "waist_cm": 82, "hips_cm": 97}},
 }
 POSES = ["standing", "walking", "sitting"]
-# REGRESSION limits = the first full matrix (2026-11-30, docs/ENGINE_MATRIX.md) plus a margin: today's worst is pattern tee 8.25 cm deep / 7 % of vertices, trousers 3.5 % / 0.6 cm.
+# REGRESSION limits (preview quality, tee cloth quality 8): measured worst 6.3 cm deep (175 cm woman) / 2.9 % of vertices for the pattern tee (was 9.3 cm at cloth quality 5), trousers 3.5 % / 0.6 cm.
 # TARGET (the engine plan's goal, tighten the limits to it as fixes land): tee <= 1.5 cm / 3 %, trousers <= 0.5 cm / 1 %.
-PEN_FRAC_MAX = {"tee": 0.09, "jeans": 0.05}
-PEN_CM_MAX = {"tee": 10.0, "jeans": 1.0}
+PEN_FRAC_MAX = {"tee": 0.05, "jeans": 0.05}
+PEN_CM_MAX = {"tee": 6.5, "jeans": 1.0}
 
 
 def cases(ci: bool):
