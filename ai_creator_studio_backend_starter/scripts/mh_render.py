@@ -464,7 +464,8 @@ def main() -> int:
         eye.data.materials.append(_material("eye", (0.05, 0.035, 0.03), 0.08))
     eye_faces = [i for f in data.quads["helper-l-eye"] for i in f]
     eye_top, eye_z = float(rest[eye_faces][:, 1].max()), float(rest[eye_faces][:, 2].mean())
-    hair_faces = [f for f in data.quads["helper-hair"] if rest[f][:, 1].mean() > eye_top + 0.25 or (rest[f][:, 2].mean() < eye_z - 0.6 and rest[f][:, 1].mean() > eye_top - 0.2)]
+    # the cap: the hairline comes lower on the forehead/sides and the back reaches the nape (bob for women -0.9, shorter for men -0.5); before (0.25 / -0.2) the sides and back looked shaved
+    hair_faces = [f for f in data.quads["helper-hair"] if rest[f][:, 1].mean() > eye_top + 0.05 or (rest[f][:, 2].mean() < eye_z - 0.6 and rest[f][:, 1].mean() > eye_top + (-0.9 if job["sex"] == "female" else -0.5))]
     hair = _object("hair", hair_faces, posed, floor_z)
     _subsurf(hair)
     hair.data.materials.append(_material("hair", _linear(look["hair"]) if look.get("hair") is not None and look["hair"] >= 0 else (0.035, 0.022, 0.016), 0.32, sheen=0.6))
