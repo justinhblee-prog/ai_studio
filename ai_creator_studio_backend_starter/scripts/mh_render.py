@@ -464,6 +464,17 @@ def main() -> int:
         eye.data.materials.append(_material("eye", (0.05, 0.035, 0.03), 0.08))
     eye_faces = [i for f in data.quads["helper-l-eye"] for i in f]
     eye_top, eye_z = float(rest[eye_faces][:, 1].max()), float(rest[eye_faces][:, 2].mean())
+    # face features: the body mesh has no brow or lip faces, so a strip of body faces above each eye (brows) and around the mouth joint (lips) is cut out as a thin skin-hugging layer with its own colour
+    eye_ctr = {g: rest[[i for f in data.quads[g] for i in f]].mean(axis=0) for g in ("helper-l-eye", "helper-r-eye")}
+    mouth = rest[[i for f in data.quads["joint-mouth"] for i in f]].mean(axis=0)
+    BR = {"BW": 0.40, "BLO": 0.10, "BHI": 0.21, "LW": 0.30, "LH": 0.08, "LOFF": -0.22 if sex == "female" else -0.31}          # measured by trial on the default body: the brows sit just above the eyes, the lips just under the nose
+    brow_faces = [f for f in data.quads["body"] if any(abs(rest[f][:, 0].mean() - c[0]) < BR["BW"] and c[1] + BR["BLO"] < rest[f][:, 1].mean() < c[1] + BR["BHI"] and rest[f][:, 2].mean() > c[2] - 0.15 for c in eye_ctr.values())]
+    lip_faces = [f for f in data.quads["body"] if abs(rest[f][:, 0].mean() - mouth[0]) < BR["LW"] and abs(rest[f][:, 1].mean() - (mouth[1] + BR["LOFF"])) < BR["LH"] and rest[f][:, 2].mean() > mouth[2] - 0.3]
+    for name, faces, colour in (("brows", brow_faces, (0.02, 0.014, 0.012)), ("lips", lip_faces, (0.42, 0.13, 0.13))):
+        if faces:
+            ob = _object(name, faces, posed, floor_z)
+            _wrap(ob, body, 0.5, 2, 0.0008, 0.0004)
+            ob.data.materials.append(_material(name, colour, 0.35))
     # the cap: the hairline comes lower on the forehead/sides and the back reaches the nape (bob for women -0.9, shorter for men -0.5); before (0.25 / -0.2) the sides and back looked shaved
     hair_faces = [f for f in data.quads["helper-hair"] if rest[f][:, 1].mean() > eye_top + 0.05 or (rest[f][:, 2].mean() < eye_z - 0.6 and rest[f][:, 1].mean() > eye_top + (-0.9 if job["sex"] == "female" else -0.5))]
     hair = _object("hair", hair_faces, posed, floor_z)
