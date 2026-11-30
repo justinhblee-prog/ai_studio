@@ -7,7 +7,7 @@
          (이 파일은 키·URL·비밀을 갖지 않는다. 부트스트랩이 넣는다. window.AIS_LIVE_CONFIG 가 있으면 첫 호출 때 읽는다.)
    제공 함수(전부 Promise):
      AIS_API.studio3d.poses()                       → [{id,label_ko,label_en}] | null           (M5, GET …/render3d-jobs/poses)
-     AIS_API.studio3d.render({modelId|sex, garments:[kind|{kind}], pose, angles:[0,45,90,180,270], measurements?, bg?, renderer?='photo', look?:{skin,hair,top,bottom}})
+     AIS_API.studio3d.render({modelId|sex, garments:[kind|{kind}], pose, angles:[0,45,90,180,270], measurements?, bg?, renderer?='photo', look?:{skin,hair,top,bottom,top_pattern?,bottom_pattern?:'stripe'|'check'|'dot',pattern_colour?}, quality?, hairStyle?, topMode?, bottomMode?, fabric?})
                                                     → {job_id, images:[{angle,asset_id,url}], qc, ms} | null   (E-03 사진 렌더 job; url 은 이 브라우저의 blob 주소)
      AIS_API.studio3d.fitCheck({sex,kind,measurements?,nominal?}) → §15 응답 | null            (POST …/fit-check)
      AIS_API.studio3d.export({assetId, versionId?, format:'glb'}) → {blob,url,sha256,filename} | null   (§14 E-05)
@@ -92,6 +92,9 @@ var S3={
     var t0=Date.now();
     var body={sex:sexOf(o),garments:kindsOf(o.garments),pose:o.pose||'standing',renderer:o.renderer||'photo',mp4:!!o.mp4,bg:o.bg||'studio',angles:o.angles&&o.angles.length?o.angles:[0,45,90,180,270]};if(o.look)body.look=o.look;
     if(o.measurements)body.measurements=o.measurements;
+    /* 엔진 옵션 통과(없으면 서버 기본값): quality 'preview'|'final', hairStyle 'cap'|'strands', topMode/bottomMode 'wrap'|'pattern', fabric 'cotton'|'linen'|'denim'|'knit'|'silk'. Blender 엔진 한정, 값 오류는 422 코드로 던져짐. */
+    var OPT={quality:'quality',hairStyle:'hair_style',topMode:'top_mode',bottomMode:'bottom_mode',fabric:'fabric'};
+    for(var k in OPT)if(o[k]!=null)body[OPT[k]]=o[k];
     var x=await call('POST',wsUrl('/render3d-jobs'),body);
     if(x.unavailable)return null;
     var done=await poll(wsUrl('/render3d-jobs/'+encodeURIComponent(x.json.job_id)));

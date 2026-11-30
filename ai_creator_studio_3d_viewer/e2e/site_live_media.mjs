@@ -283,6 +283,14 @@ try {
     await assert.rejects(live(m => AIS_API.tryon.create({ modelItemId: m, garmentUrl: 'https://example.com/g.jpg', edit: { kind: 'color', value: 0xff0000 }, wait: false }), mId), /EDIT_NEEDS_LIBRARY_GARMENT/);
   });
 
+  await run('studio3d.render(): the engine options (quality, hairStyle, topMode, bottomMode, fabric) and pattern looks reach the server request body', async () => {
+    let body = null;
+    await page.route(/\/render3d-jobs$/, route => { if (route.request().method() === 'POST') body = route.request().postDataJSON(); route.continue(); });
+    await live(() => AIS_API.studio3d.render({ sex: 'female', garments: ['top'], angles: [0], renderer: 'soft', bg: 'studio', quality: 'preview', hairStyle: 'strands', topMode: 'pattern', bottomMode: 'pattern', fabric: 'denim', look: { top: 0xd01010, top_pattern: 'stripe' } }));
+    await page.unroute(/\/render3d-jobs$/);
+    assert.ok(body && body.quality === 'preview' && body.hair_style === 'strands' && body.top_mode === 'pattern' && body.bottom_mode === 'pattern' && body.fabric === 'denim' && body.look.top_pattern === 'stripe', JSON.stringify(body));
+  });
+
   assert.deepEqual(errors, [], 'no script error on the page');
 } finally {
   await browser.close();
