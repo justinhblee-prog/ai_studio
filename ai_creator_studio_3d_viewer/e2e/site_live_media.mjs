@@ -23,7 +23,7 @@ const web = createServer((req, res) => {
   res.writeHead(200, { 'Content-Type': MIME[extname(file)] || 'application/octet-stream' }); createReadStream(file).pipe(res);
 }).listen(SITE_PORT, '127.0.0.1');
 
-const stack = await startStack({ apiPort: 8791, webPort: 4791, extraEnv: { RENDER3D_ENABLED: 'true', APP_CORS_ORIGINS: ORIGIN, RENDER3D_DAILY_LIMIT: '50' } });
+const stack = await startStack({ apiPort: 8791, webPort: 4791, extraEnv: { RENDER3D_ENABLED: 'true', APP_CORS_ORIGINS: ORIGIN, RENDER3D_DAILY_LIMIT: '50', RATE_GENERATE_USER_PER_MINUTE: '200' } });
 const results = [];
 let page;
 const run = async (name, fn) => {
@@ -258,6 +258,29 @@ try {
     assert.deepEqual(await check('http://127.0.0.1:9', USERS.owner.token, WS), { reachable: false, signedIn: false, workspace: false, flagOpen: false, blender: false, why: 'NETWORK' });
     assert.equal((await page.evaluate(() => { AIS_LIVE.configure(null); return AIS_LIVE.check(); })).why, 'NOCONFIG');
     await as(USERS.owner);
+  });
+
+  // ---------- tryon.create + edit (queue 6, answer 87) ----------
+  const libItem = async (kind, rgb) => {
+    const form = new FormData(); form.append('kind', kind); form.append('name', kind + '-e'); form.append('rights_confirmed', 'true'); form.append('file', new Blob([makePng(120, 160, rgb)], { type: 'image/png' }), kind + '.png');
+    const r = await fetch(`${stack.apiUrl}/v1/workspaces/${WS}/library`, { method: 'POST', headers: auth, body: form });
+    assert.equal(r.status, 201, await r.clone().text());
+    return (await r.json()).item_id;
+  };
+  const mId = await libItem('model', [90, 120, 160]), gId = await libItem('garment', [200, 60, 60]);
+
+  await run('tryon.create(): a job from library items with an edit is created and the edit comes back; not configured answers null', async () => {
+    const r = await live(([m, g]) => AIS_API.tryon.create({ modelItemId: m, garmentItemId: g, edit: { kind: 'fabric', value: 'denim' }, wait: false }), [mId, gId]);
+    assert.ok(r.job_id && r.status && r.edit.kind === 'fabric' && r.edit.value === 'denim', JSON.stringify(r));
+    const plain = await live(([m, g]) => AIS_API.tryon.create({ modelItemId: m, garmentItemId: g, wait: false }), [mId, gId]);
+    assert.equal(plain.edit, null);
+    assert.equal(await page.evaluate(() => { AIS_LIVE.configure(null); return AIS_API.tryon.create({ modelItemId: 'x', garmentItemId: 'y' }); }), null);
+    await as(USERS.owner);
+  });
+
+  await run('tryon.create(): the server refusals reach the screen as codes (bad value, garment sent as an address)', async () => {
+    await assert.rejects(live(([m, g]) => AIS_API.tryon.create({ modelItemId: m, garmentItemId: g, edit: { kind: 'color', value: 'red' }, wait: false }), [mId, gId]), /EDIT_VALUE_INVALID/);
+    await assert.rejects(live(m => AIS_API.tryon.create({ modelItemId: m, garmentUrl: 'https://example.com/g.jpg', edit: { kind: 'color', value: 0xff0000 }, wait: false }), mId), /EDIT_NEEDS_LIBRARY_GARMENT/);
   });
 
   assert.deepEqual(errors, [], 'no script error on the page');

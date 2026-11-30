@@ -247,3 +247,9 @@
 - 작업 응답에 `edit`가 그대로 돌아옴. 오류(422): `EDIT_VALUE_INVALID`(종류·값이 틀림) · `EDIT_NO_GARMENT_MASK`(단순한 배경의 옷 사진이 아님) · `EDIT_NEEDS_LIBRARY_GARMENT`(옷을 주소로 보냄).
 - 단순 배경 옷 사진만 지원.
 - **업로드 이미지를 무늬로**: `pattern` 값을 `{image: "<이미지 에셋 id>", scale?}`로 보내면 그 그림을 옷에 반복해 입힘(옷의 주름·그림자는 유지). 그 이미지는 **같은 작업공간에서 올릴 때 권리 확인(`rights_confirmed`)을 마친, 사람이 나오지 않는(`depicts_person` 아님) 이미지**여야 하고 검수 보류 중이 아니어야 함 — 아니면 422 `EDIT_PATTERN_RIGHTS_REQUIRED`(없거나 다른 작업공간 것이면 404 `TRYON_INPUT_NOT_FOUND`).
+
+### 홈페이지 호출 함수 `AIS_API.tryon.create` (큐 6, 답신 87) — `site/assets/ais_api_live.js`
+`AIS_API.tryon.create({modelItemId|modelUrl, garmentItemId|garmentUrl, category?, mode?, resolution?, outputFormat?, prompt?, edit?:{kind,value}, wait?=true})` → `{job_id, status, edit, output_url, url, error_code, ms}` | `null`.
+- `POST /v1/generation-jobs` 로 만들고, `wait`(기본 true)면 `GET /v1/generation-jobs/{id}` 를 끝날 때까지 폴링. `wait:false` 면 만든 작업만 돌려줌. `edit` 는 위 절의 형식 그대로(라이브러리 옷 `garmentItemId` 에만).
+- 서버가 안 닿거나 설정·로그인이 없으면 조용히 `null`(화면은 로컬 동작 유지). 서버 거절(422 `EDIT_*`, 404 `TRYON_INPUT_NOT_FOUND` 등)과 작업 실패는 `{code,message}` 로 던짐.
+- 제공자는 지금 모의(mock)뿐. 실제 제공자는 미확인.
