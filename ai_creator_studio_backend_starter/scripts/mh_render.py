@@ -305,7 +305,9 @@ def _pattern_tee(body, jeans, fabric: str, scale: float, neck_z: float, centre_y
     (pf, tf, sf), (pb, tb, sb) = _panel(0.075), _panel(0.02)
     nf = len(pf)
     xs = XS_BASE * min(1.4, max(0.85, chest_cm / 88.7))             # wider chests get wider panels (a broad male chest left the shoulders bare at the fixed width)
-    verts = [(x * xs, centre_y + (PAT_YF + 0.03) * scale, neck_z + (z - PAT["zn"]) * scale) for x, z in pf] + [(x * xs, centre_y + (PAT_YB + 0.03) * scale, neck_z + (z - PAT["zn"]) * scale) for x, z in pb]
+    taper = 0.5          # answer 88: flat panels 31 cm apart left the pinned shoulder corners standing out like wings seen from the side; closer at the shoulders (0.5) they drape; 0.8 widened the neckline too much
+    shrink = lambda z: 1 - taper * min(1.0, max(0.0, (z - PAT["A"][1]) / (PAT["S"][1] - PAT["A"][1])))      # the two panels start closer to each other towards the shoulders
+    verts = [(x * xs, centre_y + (PAT_YF + 0.03) * scale * shrink(z), neck_z + (z - PAT["zn"]) * scale) for x, z in pf] + [(x * xs, centre_y + (PAT_YB + 0.03) * scale * shrink(z), neck_z + (z - PAT["zn"]) * scale) for x, z in pb]
     faces = tf + [[i + nf for i in t] for t in tb]
     # the two panels have the same outline points but may be triangulated in different vertex order: a seam joins front point k with the back point at the same place
     index_b = {(round(x, 5), round(z, 5)): i for i, (x, z) in enumerate(pb)}
