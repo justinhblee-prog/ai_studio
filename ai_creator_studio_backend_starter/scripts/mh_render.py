@@ -493,6 +493,8 @@ def main() -> int:
             h = v[:, 1].mean()
             if part == 0:
                 return hem < h < collar
+            if part in (3, 4):                                                    # the hip sides are weighted to the legs: above the trousers' top they still belong to the tee (a skin band showed there)
+                return waist - 0.6 < h < collar
             return part in (1, 2) and h < collar and min(float(np.linalg.norm(v.mean(axis=0) - s)) for s in shoulders) < 1.7      # sleeves: arm faces within 17 cm of a shoulder joint
         tee_faces = faces_where(tee)
         cut["tee"] = len(tee_faces)
