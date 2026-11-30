@@ -57,7 +57,9 @@ function sexOf(o){
   var id=String(o.modelId||'');
   return /^(mf|cw|f|female|woman)/i.test(id)?'female':'male';
 }
-function kindsOf(list){return (list||[]).map(function(g){return typeof g==='string'?{kind:g}:{kind:g.kind}})}
+/* 화면의 옷 모양 이름(tee·pants·coat…)을 서버 종류(top|bottom|skirt|dress|jacket)로 바꾼다. 서버 종류는 그대로 통과, 모르는 모양(신발·가방 등)은 뺀다(신발은 서버가 몸에 기본으로 신김). */
+var SHAPE_KIND={tee:'top',shirt:'top',knit:'top',hoodie:'top',top:'top',jacket:'jacket',coat:'jacket',outer:'jacket',pants:'bottom',shorts:'bottom',bottom:'bottom',skirt:'skirt',dress:'dress'};
+function kindsOf(list){var out=[];(list||[]).forEach(function(g){var k=SHAPE_KIND[typeof g==='string'?g:(g&&g.kind)];if(k&&out.every(function(x){return x.kind!==k}))out.push({kind:k})});return out}
 function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
 async function poll(url){
   var t0=Date.now();
