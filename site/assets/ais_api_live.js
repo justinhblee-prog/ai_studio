@@ -12,6 +12,7 @@
      AIS_API.studio3d.fitCheck({sex,kind,measurements?,nominal?}) → §15 응답 | null            (POST …/fit-check)
      AIS_API.studio3d.export({assetId, versionId?, format:'glb'}) → {blob,url,sha256,filename} | null   (§14 E-05)
      AIS_API.studio3d.bodyFromPhoto({assetId, sex?|modelId, heightCm?}) → {estimated:true, measurements:{height_cm,chest_cm,waist_cm,hips_cm}, warnings[], …} | null   (D-2, POST …/photo-body)
+     AIS_API.studio3d.renderFromPhoto({assetId, sex, heightCm?, garments?, pose?, angles?}) → render() 결과 + {estimate} | null   (사진 → 치수·피부·머리·옷 색 추정 → 3D, 한 번에)
      AIS_API.tryon.couple({photo:assetId|File, rightsConfirmed?, slots:{a:[kind],b:[kind]}, match?, sexes?}) → {job_id,asset_id,url,qc,ms} | null   (D-3, POST …/couple-tryon; 지금은 own3d 모의: 사람 영역을 옷 입힌 마네킹으로 바꿈)
      AIS_API.tryon.create({modelItemId|modelUrl, garmentItemId|garmentUrl, category?, mode?, resolution?, outputFormat?, prompt?, edit?:{kind:'color'|'fabric'|'pattern',value}, wait?=true}) → {job_id,status,edit,output_url,url,error_code,ms} | null   (POST /v1/generation-jobs; edit 은 라이브러리 옷(garmentItemId)에만; 모의 제공자 한정)
      AIS_API.video.story({story, length:'auto'|6|10|15|30|60, sources:[assetId], aspect?, transitions?, captions?}) → {job_id,asset_id,url,cuts,mp4,ms} | null   (D-4, POST …/video/story → MP4)
@@ -140,6 +141,22 @@ var S3={
     if(o.heightCm)body.height_cm=o.heightCm;
     var x=await call('POST',wsUrl('/photo-body'),body);
     return x.unavailable?null:x.json;
+  },
+  /* 사진 한 장 → 3D 인물 한 번에: bodyFromPhoto 로 치수·피부색·머리색·옷 색·머리 길이를 읽고, 그 값을 그대로 render 에 넣는다.
+     renderFromPhoto({assetId, sex, heightCm?, garments?:['top','bottom'], pose?, angles?, ...render 옵션}) → render() 결과 + {estimate} | null. 옷 색은 사진 속 상의·하의 색(look.top/bottom). 항상 "추정". */
+  renderFromPhoto:async function(o){
+    if(!ready())return null;
+    o=o||{};
+    var est=await this.bodyFromPhoto({assetId:o.assetId,sex:o.sex,heightCm:o.heightCm});
+    if(!est)return null;
+    var r={};for(var k in o)r[k]=o[k];
+    r.sex=est.sex;r.measurements=est.measurements;
+    r.look=Object.assign({},est.look||{},o.look||{});
+    if(!r.hairStyle&&est.hair_style_hint)r.hairStyle=est.hair_style_hint;
+    if(!r.garments)r.garments=['top','bottom'];
+    var out=await this.render(r);
+    if(out)out.estimate=est;
+    return out;
   },
   saveToLibrary:async function(images,o){
     if(!ready())return null;

@@ -50,6 +50,63 @@ def _runs(row: list[bool]) -> list[tuple[int, int]]:
     return out
 
 
+SKIN_TONES = (0xF1D9C6, 0xE3B99A, 0xC68E6A, 0x8D5A3B)       # the studio's own four skin tones (the render's look.skin index 0-3)
+
+
+def _median(img: Image.Image, mask: Image.Image, box: tuple[int, int, int, int]) -> tuple[int, int, int] | None:
+    """Median colour of the person's pixels inside ``box`` (the cut-out mask decides which pixels are the person), or None when there are too few."""
+    x0, y0, x1, y1 = (max(0, int(v)) for v in box)
+    if x1 <= x0 or y1 <= y0:
+        return None
+    crop, mk = img.crop((x0, y0, x1, y1)), mask.crop((x0, y0, x1, y1))
+    px = [c for c, m in zip(crop.getdata(), mk.getdata()) if m]
+    if len(px) < 12:
+        return None
+    return tuple(sorted(c[i] for c in px)[len(px) // 2] for i in range(3))  # type: ignore[return-value]
+
+
+def _lit_median(img: Image.Image, mask: Image.Image, box: tuple[float, float, float, float]) -> tuple[int, int, int] | None:
+    """Skin colour of the face: the median of the BRIGHTER half of the person's pixels in the box (the darker half is eyebrows, eyes, hair fringe and shadow)."""
+    x0, y0, x1, y1 = (max(0, int(v)) for v in box)
+    crop, mk = img.crop((x0, y0, x1, y1)), mask.crop((x0, y0, x1, y1))
+    px = sorted((c for c, m in zip(crop.getdata(), mk.getdata()) if m), key=lambda c: c[0] * 3 + c[1] * 6 + c[2])
+    px = px[len(px) // 2:]
+    if len(px) < 12:
+        return None
+    return tuple(sorted(c[i] for c in px)[len(px) // 2] for i in range(3))  # type: ignore[return-value]
+
+
+def _dist(a: tuple[int, int, int], b: int) -> float:
+    return sum((a[i] - ((b >> (16 - 8 * i)) & 255)) ** 2 for i in range(3)) ** 0.5
+
+
+def look_from_photo(img: Image.Image, mask: Image.Image, box: tuple[int, int, int, int], cx: float) -> dict[str, Any]:
+    """Colours read from the photo in the studio's own values: skin tone index (nearest of the four), hair / top / bottom as 0xRRGGBB, and whether the hair is LONG (hair-coloured pixels
+    beside the neck below the chin). Every value is an ESTIMATE from the dressed, lit picture; a missing one is simply absent."""
+    x0, y0, x1, y1 = box
+    H = y1 - y0 + 1
+    out: dict[str, Any] = {}
+    hair = _median(img, mask, (cx - 0.04 * H, y0 + 0.005 * H, cx + 0.04 * H, y0 + 0.04 * H))
+    face = _lit_median(img, mask, (cx - 0.045 * H, y0 + 0.075 * H, cx + 0.045 * H, y0 + 0.115 * H))
+    top = _median(img, mask, (cx - 0.035 * H, y1 - 0.74 * H, cx + 0.035 * H, y1 - 0.66 * H))
+    bottom = _median(img, mask, (cx - 0.07 * H, y1 - 0.40 * H, cx - 0.02 * H, y1 - 0.34 * H))
+    if hair:
+        out["hair"] = (hair[0] << 16) | (hair[1] << 8) | hair[2]
+    if face:
+        out["skin"] = min(range(4), key=lambda i: _dist(face, SKIN_TONES[i]))
+    if top:
+        out["top"] = (top[0] << 16) | (top[1] << 8) | top[2]
+    if bottom:
+        out["bottom"] = (bottom[0] << 16) | (bottom[1] << 8) | bottom[2]
+    if hair:                                                      # long hair: DARK hair-like pixels beside the neck, below the chin (the bright shoulders / shirt start lower)
+        lum_h = hair[0] * 3 + hair[1] * 6 + hair[2]
+        side = [(x, y) for y in range(int(y0 + 0.13 * H), int(y0 + 0.17 * H), 2) for x in range(int(cx - 0.11 * H), int(cx + 0.11 * H), 2) if 0.045 * H < abs(x - cx)]
+        px = img.load()
+        near = sum(1 for x, y in side if 0 <= x < img.width and 0 <= y < img.height and mask.getpixel((x, y)) and px[x, y][0] * 3 + px[x, y][1] * 6 + px[x, y][2] < lum_h * 1.9 + 300)
+        out["hair_long"] = bool(side) and near / len(side) > 0.22
+    return out
+
+
 def estimate(data: bytes | Image.Image, *, sex: str = "female", height_cm: float | None = None) -> dict[str, Any]:
     if sex not in base_models.SEXES:
         raise PhotoBodyError("PHOTO_BODY_SEX", "sex must be male or female")
@@ -81,6 +138,9 @@ def estimate(data: bytes | Image.Image, *, sex: str = "female", height_cm: float
     cx = sum(xs) / len(xs) if xs else (x0 + x1) / 2
     warnings: list[str] = []
     widths: dict[str, float] = {}
+    look = look_from_photo(img, mask, (x0, y0, x1, y1), cx)
+    hair_long = bool(look.pop("hair_long", False))
+    extra = {"look": look, "hair_style_hint": "strands" if (hair_long and sex == "female") else "cap"}       # strands = the long hair style (the only one); a man's long hair is not drawn long yet
     for key, share in ROWS.items():
         y = int(round(y1 - share * height_px))
         row = [bool(px[x, y]) for x in range(w)]
@@ -93,11 +153,20 @@ def estimate(data: bytes | Image.Image, *, sex: str = "female", height_cm: float
             warnings.append(f"{key}: the silhouette is much wider here than just above or below it - arms may touch the body, so this width is probably OVER-estimated")
         widths[key] = width
     trio = [widths[k] for k in ("chest_cm", "waist_cm", "hips_cm")]
-    if max(trio) < 1.12 * min(trio):
-        warnings.append("chest/waist/hips: the three widths are almost equal - the arms hang against the whole torso in this photo, so chest, waist and hips are probably OVER-estimated (the waist most). Use a photo with the arms slightly away from the body, or give the measurements yourself")
+    flat_profile = max(trio) < 1.12 * min(trio)
     h_cm = float(height_cm) if height_cm is not None else DEFAULT_HEIGHT_CM[sex]
     preset = base_models._fit_measurements(base_models.PRESETS[sex], {"height_cm": h_cm})
     out: dict[str, float] = {"height_cm": round(h_cm, 1)}
+    if flat_profile:
+        # the silhouette includes the arms hanging against the whole torso: its widths are (arm + torso) widths and gave a chest of 100+ cm and a waist wider than the chest on every library photo.
+        # They cannot be read, so typical circumferences of an average adult (female 88/70/96, male 98/84/100 cm) are used for the three circumferences (a PRIOR, said so in the warnings) instead of a wrong measurement.
+        for key, value in zip(("chest_cm", "waist_cm", "hips_cm"), TYPICAL_CIRC_CM[sex]):
+            out[key] = float(value)
+        warnings[:] = [w for w in warnings if not w.startswith("chest/waist/hips")]
+        warnings.append("chest/waist/hips: the arms hang against the whole torso in this photo, so the three widths cannot be read. Typical circumferences of an average adult were used (a PRIOR, not a measurement); only the height scale comes from you. A photo with the arms slightly away from the body, or your own measurements, gives a real estimate")
+        return {"estimated": True, "label": "ESTIMATED: the body is a PRIOR (arms hang against the torso), height " + ("given" if height_cm is not None else "default"), "sex": sex, "measurements": out,
+                "silhouette_px": {"height": height_px, "width_at": widths, "axis_x": round(cx, 1)}, "warnings": warnings + ([f"height_cm was not given: the default {h_cm:g} cm for a {sex} body was used (a photo has no scale)"] if height_cm is None else []),
+                "chest_from_prior": True, "from_prior": True, **extra, "assumptions": ["standing, facing the camera, whole body inside the picture", "arms against the torso: circumferences are the preset's"]}
     chest_from_waist = widths["chest_cm"] > ARMS_AT_CHEST * widths["waist_cm"]
     if chest_from_waist:
         base = base_models.preset_circumferences_cm(sex)
@@ -116,7 +185,10 @@ def estimate(data: bytes | Image.Image, *, sex: str = "female", height_cm: float
         warnings.append(f"height_cm was not given: the default {h_cm:g} cm for a {sex} body was used (a photo has no scale)")
     return {"estimated": True, "label": "ESTIMATED from one front photo: dressed silhouette, depth assumed, height " + ("given" if height_cm is not None else "default"),
             "sex": sex, "measurements": out, "silhouette_px": {"height": height_px, "width_at": widths, "axis_x": round(cx, 1)}, "warnings": warnings,
-            "chest_from_prior": chest_from_waist, "assumptions": ["standing, facing the camera, whole body inside the picture", "arms away from the torso at chest and waist", "depth = the preset's depth/width ratio", "the numbers are of the DRESSED person"]}
+            "chest_from_prior": chest_from_waist, **extra, "assumptions": ["standing, facing the camera, whole body inside the picture", "arms away from the torso at chest and waist", "depth = the preset's depth/width ratio", "the numbers are of the DRESSED person"]}
+
+
+TYPICAL_CIRC_CM = {"female": (88.0, 70.0, 96.0), "male": (98.0, 84.0, 100.0)}      # chest / waist / hips of an average adult, the prior when the arms hide the torso widths
 
 
 __all__ = ["estimate", "PhotoBodyError"]
