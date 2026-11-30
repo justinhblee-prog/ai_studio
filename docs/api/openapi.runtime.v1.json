@@ -7527,6 +7527,15 @@
             "title": "Pose",
             "type": "string"
           },
+          "quality": {
+            "default": "final",
+            "enum": [
+              "preview",
+              "final"
+            ],
+            "title": "Quality",
+            "type": "string"
+          },
           "renderer": {
             "default": "soft",
             "enum": [

@@ -81,6 +81,7 @@ class RenderIn(BaseModel):
     mp4: bool = True
     look: Look | None = None                                                                          # E-0b: skin / hair / top / bottom colours (Blender engine)
     hair_style: Literal["cap", "strands"] = "cap"                                                     # E-0b: "cap" = the short cap (preview), "strands" = long strand hair (high quality, slower; Blender engine only)
+    quality: Literal["preview", "final"] = "final"                                                   # E-0b (answer 87): "preview" = a quicker, rougher Blender cut (fewer cloth frames, coarser cloth, 8 samples, cap hair, trousers as wrap); Blender engine only
     top_mode: Literal["wrap", "pattern"] = "wrap"                                                     # E-0b 3b: "pattern" = two sewn panels dropped on the body by cloth simulation (about a minute; standing, walking and hand_on_hip only, other poses use the wrap)
     bottom_mode: Literal["wrap", "pattern"] = "wrap"                                                  # E-0b 3b: "pattern" = trousers from two sewn panels draped by cloth simulation (standing pose only, about 3-4 minutes); default = the wrap
     fabric: Literal["cotton", "linen", "denim", "knit", "silk"] = "cotton"                                      # E-0b 3b: fabric preset (look, and drape when top_mode is "pattern")

@@ -352,3 +352,12 @@ def test_a_pattern_over_the_garment_colours_reaches_the_render_and_is_checked(bl
     assert {k: v for k, v in json.loads(blender.read_text())["look"].items() if v is not None} == look
     for bad in ({"top_pattern": "floral"}, {"bottom_pattern": 3}, {"pattern_colour": -1}):
         assert create({**FAST, "look": bad}).status_code == 422, bad
+
+
+def test_quality_reaches_the_render_and_is_checked(blender):
+    import json
+    poll(create({**FAST, "renderer": "blender", "garments": OUTFIT, "quality": "preview"}).json()["job_id"])
+    assert json.loads(blender.read_text())["quality"] == "preview"
+    poll(create({**FAST, "renderer": "blender", "garments": OUTFIT}).json()["job_id"])
+    assert json.loads(blender.read_text())["quality"] == "final", "no choice = final"
+    assert create({**FAST, "quality": "draft"}).status_code == 422
