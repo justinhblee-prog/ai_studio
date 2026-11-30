@@ -487,7 +487,7 @@ def main() -> int:
     def joint_y(name: str) -> float:
         return float(rig.heads[rig.index[name]][1])
 
-    collar, hem = joint_y("neck01") - 0.37, joint_y("upperleg01.L") - 0.26           # the tee: neck base down to just below the hip joint
+    collar, hem = joint_y("neck01") - 0.10, joint_y("upperleg01.L") - 0.26           # the tee: from just below the neck base (a crew neck; 0.37 left a wide off-the-shoulder neckline) down to just below the hip joint
     waist, ankle = joint_y("spine04") - 0.14, joint_y("foot.L")                       # jeans: waist down to just above the ankle; shoes: below the ankle joint
 
     def faces_where(pred):
