@@ -12,6 +12,7 @@ other, children held in arms, or a very different height are NOT handled; tested
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from typing import Callable
 
@@ -125,4 +126,12 @@ def scene_two(sex_left: str, sex_right: str, kinds_left: list[str], kinds_right:
     return triangles, reports
 
 
-__all__ = ["split_people", "run_couple", "scene_two", "CoupleError", "check_overlap", "cut_out"]
+def framing_height_m(tris: list[Triangle], size: tuple[int, int]) -> float:
+    """The ``height_m`` to hand the 3D renderers so the two-person scene fits the picture from EVERY angle: the renderers scale by height only, which cuts two people standing side by side off at the edges.
+    The scene turns about the vertical axis, so its width never exceeds twice its horizontal radius; the camera is pulled back just far enough for that to fit 94 % of the picture width."""
+    width, height = size
+    radius = max(math.hypot(c[0], c[2]) for t in tris for c in t[0])
+    return max(max(c[1] for t in tris for c in t[0]), 2 * radius * height * 0.92 / (1.04 * 0.94 * width))
+
+
+__all__ = ["split_people", "run_couple", "scene_two", "framing_height_m", "CoupleError", "check_overlap", "cut_out"]
