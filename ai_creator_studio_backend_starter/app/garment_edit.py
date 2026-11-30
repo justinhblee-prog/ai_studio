@@ -113,31 +113,42 @@ def _pattern_mask(name: str, size: tuple[int, int], period: int) -> Image.Image:
     return img
 
 
-def apply(img: Image.Image, kind: str, value: Any) -> Image.Image:
-    """A new RGB picture with the garment edited; the background is untouched. Raises GarmentEditError."""
+VERSION = "garment-edit-1"
+
+
+def check(kind: str, value: Any) -> None:
+    """Raises GarmentEditError(EDIT_VALUE_INVALID) for a kind or value the editor cannot use (no picture needed)."""
     if kind not in ("color", "fabric", "pattern"):
         raise GarmentEditError("EDIT_VALUE_INVALID", f"unknown edit kind {kind!r}")
-    mask = _mask(img)
-    rgb = img.convert("RGB")
-    shade = _shading(rgb, mask)
     if kind == "color":
         if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 0xFFFFFF:
             raise GarmentEditError("EDIT_VALUE_INVALID", "colour must be 0xRRGGBB")
-        new = _tint(shade, _rgb(value))
     elif kind == "fabric":
         if value not in FABRICS:
             raise GarmentEditError("EDIT_VALUE_INVALID", f"fabric must be one of {', '.join(FABRICS)}")
-        tex, strength = _texture(value, rgb.size)
-        grain = ImageChops.blend(Image.new("L", rgb.size, 128), tex, strength)                  # texture around 128
-        new = Image.merge("RGB", [ImageChops.add(ch, grain, 1, -128) for ch in rgb.split()])        # + (texture - 128), clipped
     else:
-        if not isinstance(value, dict) or value.get("name") not in PATTERNS or not isinstance(value.get("colour"), int) or not 0 <= value["colour"] <= 0xFFFFFF:
+        if not isinstance(value, dict) or value.get("name") not in PATTERNS or isinstance(value.get("colour"), bool) or not isinstance(value.get("colour"), int) or not 0 <= value["colour"] <= 0xFFFFFF:
             raise GarmentEditError("EDIT_VALUE_INVALID", "pattern needs name (stripe|check|dot) and colour (0xRRGGBB)")
         scale = value.get("scale", 0.06)
         if isinstance(scale, bool) or not isinstance(scale, (int, float)) or not 0.02 <= scale <= 0.2:
             raise GarmentEditError("EDIT_VALUE_INVALID", "pattern scale must be 0.02 to 0.2")
+
+
+def apply(img: Image.Image, kind: str, value: Any) -> Image.Image:
+    """A new RGB picture with the garment edited; the background is untouched. Raises GarmentEditError."""
+    check(kind, value)
+    mask = _mask(img)
+    rgb = img.convert("RGB")
+    shade = _shading(rgb, mask)
+    if kind == "color":
+        new = _tint(shade, _rgb(value))
+    elif kind == "fabric":
+        tex, strength = _texture(value, rgb.size)
+        grain = ImageChops.blend(Image.new("L", rgb.size, 128), tex, strength)                  # texture around 128
+        new = Image.merge("RGB", [ImageChops.add(ch, grain, 1, -128) for ch in rgb.split()])        # + (texture - 128), clipped
+    else:
         x0, y0, x1, y1 = mask.point(lambda v: 255 if v > 127 else 0).getbbox()
-        period = max(3, round((x1 - x0) * scale))
+        period = max(3, round((x1 - x0) * value.get("scale", 0.06)))
         over = _tint(shade, _rgb(value["colour"]))
         new = Image.composite(over, rgb, _pattern_mask(value["name"], rgb.size, period).filter(ImageFilter.GaussianBlur(0.6)))
     return Image.composite(new, rgb, mask)

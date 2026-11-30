@@ -241,7 +241,7 @@ def get_provider_for_job(job: dict[str, Any]):
 def public_job(job: dict[str, Any]) -> JobResponse:
     data = {k: v for k, v in job.items() if k in JobResponse.model_fields}
     payload = job.get("payload") or {}
-    for key in ("style", "region", "prompt_prefix"):   # R-059: echoed from the stored request
+    for key in ("style", "region", "prompt_prefix", "edit"):   # R-059 / request H: echoed from the stored request
         data[key] = payload.get(key)
     return JobResponse(**data)
 
@@ -306,6 +306,8 @@ async def create_job(body: CreateTryOnJob, idempotency_key: str | None = Header(
     if not (idempotency_key and repository.get_idempotent(body.workspace_id, idempotency_key)):
         rate_limit.check("generate", user_id, body.workspace_id)
     payload = body.model_dump(mode="json")
+    if payload.get("edit") is None:
+        payload.pop("edit", None)      # old requests (and their idempotency hashes) have no such key
     payload_hash = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     if idempotency_key:
         existing = repository.get_idempotent(body.workspace_id, idempotency_key)
@@ -318,7 +320,7 @@ async def create_job(body: CreateTryOnJob, idempotency_key: str | None = Header(
     provider = get_provider()
     from app import tryon_inputs
     try:   # R-046: library items are resolved now only to refuse a bad pick at once; the stored payload keeps just the item ids
-        checked = tryon_inputs.resolve_payload(payload, for_provider=False, user_id=user_id)
+        checked = tryon_inputs.resolve_payload(payload, for_provider=False, user_id=user_id, actor_id=user_id)
     except tryon_inputs.TryOnInputError as exc:
         raise HTTPException(status_code=exc.status, detail={"code": exc.code, "message": str(exc)}) from exc
     try:

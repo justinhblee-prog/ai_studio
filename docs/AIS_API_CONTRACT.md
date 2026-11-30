@@ -240,3 +240,9 @@
 `team.list({owner,workroom,status,since,q,limit,offset})`(관리자·소유자=전체, 편집자=본인 것만) · `team.get(id)`(+`events`·`comments`) · `team.create({workroom,title,thumbAssetId?,due?})` · `team.transition(id,to,note?)`(`changes`·`rejected`는 사유 필수 → `JOB_NOTE_REQUIRED`) · `team.comment(id,body)` · `team.bulk(ids,to,note?)`(항목별 `{id,ok,status,error_code}`) · `team.summary(period='week')`(`credits_used`는 null; 편집자는 403).
 - 서버 변경: 작업 목록·상세에 **`comment_count`** 추가(§18). `ais_api_live.js` 공통: 401만 조용한 null, 403·404는 던짐(§20의 "권한 없음 → null"을 이렇게 정정).
 - 한계: 기존 작업실이 작업을 자동으로 올리지 않는다(화면이 `team.create`를 불러야 함); 화면 HTML에 합쳐지지 않아 e2e는 주입 호출.
+
+## 가상 착용 옷 편집 `edit` (요청 H, 답신 87 결정 1)
+`POST /v1/generation-jobs` 본문에 선택 필드 `edit: {kind, value}`. 값은 `app/garment_edit.py`와 같은 형식: `color` = 0xRRGGBB 정수 · `fabric` = `cotton|linen|denim|knit|silk` · `pattern` = `{name: stripe|check|dot, colour: 0xRRGGBB, scale?: 0.02~0.2}`.
+- **라이브러리에서 고른 옷(`garment_item_id`)에만** 가능. 서버가 외부 제공자로 보내기 직전에 옷 이미지를 고쳐 **새 에셋**(원본 id·편집 값이 이력에 남음, 같은 요청이면 같은 에셋)으로 바꿔 넘김. 원본 에셋·라이브러리 항목은 그대로. `edit`가 없으면 기존 동작 그대로.
+- 작업 응답에 `edit`가 그대로 돌아옴. 오류(422): `EDIT_VALUE_INVALID`(종류·값이 틀림) · `EDIT_NO_GARMENT_MASK`(단순한 배경의 옷 사진이 아님) · `EDIT_NEEDS_LIBRARY_GARMENT`(옷을 주소로 보냄).
+- 1단계는 단순 배경 옷 사진만. 업로드한 이미지를 무늬로 쓰기(`pattern.image`)는 2단계.

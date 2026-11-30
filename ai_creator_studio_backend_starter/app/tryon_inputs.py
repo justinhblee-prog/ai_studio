@@ -56,16 +56,52 @@ def sign(asset_id: str, version_id: str, *, base: str) -> tuple[str, int]:
     return f"{base}/v1/assets/{asset_id}/versions/{version_id}/preview?expires={expires}&signature={_version_signature(asset_id, version_id, expires)}", expires
 
 
-def resolve_payload(payload: dict[str, Any], *, for_provider: bool, user_id: str | None = None) -> dict[str, Any]:
+def _edited(found: dict[str, str], workspace_id: str, edit: dict[str, Any], actor_id: str | None) -> dict[str, str]:
+    """Request H: the garment picture with its colour / fabric / pattern changed, as a NEW derived asset (the original is untouched). The asset id comes from the source version + the edit, so
+    the same request always gives the same asset (made once, then reused). Same item kind and origin as the original."""
+    import hashlib
+    import io
+    import json
+    from PIL import Image
+    from app import garment_edit
+    from app.assets.validation import validate_image_upload
+    if actor_id is None:
+        raise TryOnInputError("TRYON_INPUT_GONE", "an edit needs the job owner", 409)
+    kind, value = edit["kind"], edit.get("value")
+    try:
+        garment_edit.check(kind, value)
+        record = store.get_asset_version_record(found["asset_id"], workspace_id, found["version_id"])
+        path = (config.ASSET_STORAGE_DIR.resolve() / record["storage_key"]) if record else None
+        raw = path.read_bytes() if path is not None and path.is_file() else None
+        if raw is None or hashlib.sha256(raw).hexdigest() != record["checksum_sha256"]:
+            raise TryOnInputError("TRYON_INPUT_GONE", "the garment picture is missing or changed", 409)
+        out = io.BytesIO()
+        garment_edit.apply(Image.open(io.BytesIO(raw)), kind, value).save(out, "PNG")
+        content = out.getvalue()
+        digest = hashlib.sha256(f"{found['version_id']}|{json.dumps({'kind': kind, 'value': value}, sort_keys=True)}".encode()).hexdigest()[:24]
+        saved = store.save_derived_image_asset(asset_id="ast_edit_" + digest, owner_id=actor_id, workspace_id=workspace_id, source_asset_id=found["asset_id"],
+            source_version_id=found["version_id"], source_checksum_sha256=record["checksum_sha256"], filename=f"garment-{kind}.png", content=content,
+            validated=validate_image_upload(f"garment-{kind}.png", content, max_bytes=config.ASSET_MAX_UPLOAD_BYTES), run_id="phr_edit" + digest,
+            operation="GARMENT_EDIT_" + kind.upper(), processor_version=garment_edit.VERSION)
+    except garment_edit.GarmentEditError as exc:
+        raise TryOnInputError(exc.code, str(exc)) from exc
+    return {**found, "asset_id": saved["asset_id"], "version_id": saved["version_id"]}
+
+
+def resolve_payload(payload: dict[str, Any], *, for_provider: bool, user_id: str | None = None, actor_id: str | None = None) -> dict[str, Any]:
     """A COPY of the job payload where every library item id is replaced by a signed address. The stored payload is never changed.
     ``for_provider`` False (validation at creation, mock dispatch) allows the placeholder host; True needs PUBLIC_API_BASE_URL."""
     out = dict(payload)
     workspace_id = payload["workspace_id"]
+    if payload.get("edit") and not payload.get("garment_item_id"):
+        raise TryOnInputError("EDIT_NEEDS_LIBRARY_GARMENT", "colour, fabric or pattern can only be changed on a garment picked from the library")
     for side, (url_key, item_key, kinds) in SIDES.items():
         item_id = payload.get(item_key)
         if not item_id:
             continue
         found = resolve_item(workspace_id, item_id, kinds, user_id)
+        if side == "garment" and payload.get("edit"):
+            found = _edited(found, workspace_id, payload["edit"], actor_id)
         base = config.PUBLIC_API_BASE_URL
         if for_provider and not base.startswith("https://"):
             raise TryOnInputError("TRYON_PUBLIC_URL_MISSING", "PUBLIC_API_BASE_URL (https) is not configured", 503)
