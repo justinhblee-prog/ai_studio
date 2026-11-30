@@ -112,3 +112,21 @@ def test_a_close_pose_gets_a_wider_blend_than_a_normal_one():
     narrow, _ = couple.cut_out(img, split["people"][0])
     wide, _ = couple.cut_out(img, split["people"][0], feather=couple.CLOSE_FEATHER)
     assert wide.getchannel("A").tobytes() != narrow.getchannel("A").tobytes()
+
+
+def test_the_two_person_scene_fits_the_picture_from_every_angle_with_the_wider_camera():
+    """Answer 88: the renderers frame by height only, which cut the pair off at the sides (0 and 90 degrees); ``framing_height_m`` pulls the camera back."""
+    tris, _ = couple.scene_two("female", "male", ["top", "bottom"], ["jacket"])
+    size, bg = (216, 384), (242, 242, 242)
+
+    def touches_the_edge(shot):
+        px = shot.load()
+        return any(px[x, y] != bg for y in range(shot.height) for x in (0, shot.width - 1))
+    angles = (0, 45, 90, 180, 270)
+    old = [render3d_soft.render(tris, a, size, height_m=render3d_soft.height_of(tris), background=bg) for a in angles]
+    assert any(touches_the_edge(s) for s in old), "the old framing really cuts the pair off (so this test can fail)"
+    hm = couple.framing_height_m(tris, size)
+    assert hm > render3d_soft.height_of(tris)
+    new = [render3d_soft.render(tris, a, size, height_m=hm, background=bg) for a in angles]
+    assert not any(touches_the_edge(s) for s in new), "no angle touches the left or right edge any more"
+    assert all(s.getbbox() for s in new)
