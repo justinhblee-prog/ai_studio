@@ -329,8 +329,9 @@ def _pattern_tee(body, jeans, fabric: str, scale: float, neck_z: float, centre_y
     cs.use_sewing_springs, cs.sewing_force_max = True, 6
     cl.collision_settings.distance_min, cl.collision_settings.use_self_collision, cl.collision_settings.self_distance_min = 0.004, True, 0.003
     cl.point_cache.frame_end = SIM_FRAMES
-    pin = tee.vertex_groups.new(name="shoulder_pin")             # the neckline and shoulder seams are held in place while the cloth settles, then let go (without it the tee slides off the shoulders)
-    pin.add([i for i, v in enumerate(verts) if v[2] > neck_z + (0.64 - PAT["zn"]) * scale], 1.0, "REPLACE")
+    pin = tee.vertex_groups.new(name="shoulder_pin")             # (shoulder seams only, 0.64-0.70 m of the prototype: the neck rim above stays free, pinned it stood up as a thin needle at the back of the neck, measured on a 182 cm man)
+    # the neckline and shoulder seams are held in place while the cloth settles, then let go (without it the tee slides off the shoulders)
+    pin.add([i for i, v in enumerate(verts) if neck_z + (0.64 - PAT["zn"]) * scale < v[2] <= neck_z + (0.70 - PAT["zn"]) * scale], 1.0, "REPLACE")
     cs.vertex_group_mass = "shoulder_pin"
     cs.pin_stiffness = 1.0
     cs.keyframe_insert("pin_stiffness", frame=_t(95))
