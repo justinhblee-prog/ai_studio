@@ -6,6 +6,7 @@ shading (folds, shadows) is kept. Not wired into the try-on job yet: the contrac
 kind="color"   value = 0xRRGGBB
 kind="fabric"  value = one of FABRICS (same names as the 3D engine)
 kind="pattern" value = {"name": "stripe"|"check"|"dot", "colour": 0xRRGGBB (second colour), "scale": 0.02..0.2 (period as a share of the garment width, default 0.06)}
+               or {"image": <an image asset id>, "scale": ...}: that picture tiled over the garment (the caller makes sure the picture may be used: rights confirmed, no person); ``apply`` then needs ``pattern_image=``
 shortcut: the garment area is "not like the background corners", so a garment with a plain light background works and a busy photo does not (it raises EDIT_NO_GARMENT_MASK): upgrade with a real segmentation model.
 """
 from __future__ import annotations
@@ -53,6 +54,22 @@ def _shading(rgb: Image.Image, mask: Image.Image) -> Image.Image:
 
 def _tint(shade: Image.Image, colour: tuple[int, int, int]) -> Image.Image:
     return Image.merge("RGB", [shade.point(lambda v, c=c: min(255, round(c * v / 128))) for c in colour])
+
+
+def _tile(pic: Image.Image, size: tuple[int, int], width: int) -> Image.Image:
+    """The picture scaled to ``width`` px wide and repeated to cover ``size``."""
+    pic = pic.convert("RGB")
+    pic = pic.resize((max(2, width), max(2, round(pic.height * max(2, width) / pic.width))), Image.LANCZOS)
+    out = Image.new("RGB", size)
+    for y in range(0, size[1], pic.height):
+        for x in range(0, size[0], pic.width):
+            out.paste(pic, (x, y))
+    return out
+
+
+def _shade_with(colour: Image.Image, shade: Image.Image) -> Image.Image:
+    """``colour`` darkened / lightened by the garment's own folds (shade 128 = unchanged)."""
+    return Image.merge("RGB", [ImageChops.multiply(ch, shade).point(lambda v: min(255, v * 2)) for ch in colour.split()])
 
 
 def _rgb(value: int) -> tuple[int, int, int]:
@@ -113,7 +130,7 @@ def _pattern_mask(name: str, size: tuple[int, int], period: int) -> Image.Image:
     return img
 
 
-VERSION = "garment-edit-1"
+VERSION = "garment-edit-2"
 
 
 def check(kind: str, value: Any) -> None:
@@ -127,14 +144,17 @@ def check(kind: str, value: Any) -> None:
         if value not in FABRICS:
             raise GarmentEditError("EDIT_VALUE_INVALID", f"fabric must be one of {', '.join(FABRICS)}")
     else:
-        if not isinstance(value, dict) or value.get("name") not in PATTERNS or isinstance(value.get("colour"), bool) or not isinstance(value.get("colour"), int) or not 0 <= value["colour"] <= 0xFFFFFF:
-            raise GarmentEditError("EDIT_VALUE_INVALID", "pattern needs name (stripe|check|dot) and colour (0xRRGGBB)")
+        if isinstance(value, dict) and "image" in value:
+            if set(value) - {"image", "scale"} or not isinstance(value["image"], str) or not value["image"].startswith("ast_") or len(value["image"]) > 80:
+                raise GarmentEditError("EDIT_VALUE_INVALID", "an image pattern needs an image asset id (and optionally a scale)")
+        elif not isinstance(value, dict) or value.get("name") not in PATTERNS or isinstance(value.get("colour"), bool) or not isinstance(value.get("colour"), int) or not 0 <= value["colour"] <= 0xFFFFFF:
+            raise GarmentEditError("EDIT_VALUE_INVALID", "pattern needs name (stripe|check|dot) and colour (0xRRGGBB), or an image asset id")
         scale = value.get("scale", 0.06)
         if isinstance(scale, bool) or not isinstance(scale, (int, float)) or not 0.02 <= scale <= 0.2:
             raise GarmentEditError("EDIT_VALUE_INVALID", "pattern scale must be 0.02 to 0.2")
 
 
-def apply(img: Image.Image, kind: str, value: Any) -> Image.Image:
+def apply(img: Image.Image, kind: str, value: Any, pattern_image: Image.Image | None = None) -> Image.Image:
     """A new RGB picture with the garment edited; the background is untouched. Raises GarmentEditError."""
     check(kind, value)
     mask = _mask(img)
@@ -149,6 +169,11 @@ def apply(img: Image.Image, kind: str, value: Any) -> Image.Image:
     else:
         x0, y0, x1, y1 = mask.point(lambda v: 255 if v > 127 else 0).getbbox()
         period = max(3, round((x1 - x0) * value.get("scale", 0.06)))
-        over = _tint(shade, _rgb(value["colour"]))
-        new = Image.composite(over, rgb, _pattern_mask(value["name"], rgb.size, period).filter(ImageFilter.GaussianBlur(0.6)))
+        if "image" in value:
+            if pattern_image is None:
+                raise GarmentEditError("EDIT_VALUE_INVALID", "the pattern picture was not given")
+            new = _shade_with(_tile(pattern_image, rgb.size, period * 4), shade)          # one picture repeat = 4 periods wide
+        else:
+            over = _tint(shade, _rgb(value["colour"]))
+            new = Image.composite(over, rgb, _pattern_mask(value["name"], rgb.size, period).filter(ImageFilter.GaussianBlur(0.6)))
     return Image.composite(new, rgb, mask)

@@ -245,4 +245,5 @@
 `POST /v1/generation-jobs` 본문에 선택 필드 `edit: {kind, value}`. 값은 `app/garment_edit.py`와 같은 형식: `color` = 0xRRGGBB 정수 · `fabric` = `cotton|linen|denim|knit|silk` · `pattern` = `{name: stripe|check|dot, colour: 0xRRGGBB, scale?: 0.02~0.2}`.
 - **라이브러리에서 고른 옷(`garment_item_id`)에만** 가능. 서버가 외부 제공자로 보내기 직전에 옷 이미지를 고쳐 **새 에셋**(원본 id·편집 값이 이력에 남음, 같은 요청이면 같은 에셋)으로 바꿔 넘김. 원본 에셋·라이브러리 항목은 그대로. `edit`가 없으면 기존 동작 그대로.
 - 작업 응답에 `edit`가 그대로 돌아옴. 오류(422): `EDIT_VALUE_INVALID`(종류·값이 틀림) · `EDIT_NO_GARMENT_MASK`(단순한 배경의 옷 사진이 아님) · `EDIT_NEEDS_LIBRARY_GARMENT`(옷을 주소로 보냄).
-- 1단계는 단순 배경 옷 사진만. 업로드한 이미지를 무늬로 쓰기(`pattern.image`)는 2단계.
+- 단순 배경 옷 사진만 지원.
+- **업로드 이미지를 무늬로**: `pattern` 값을 `{image: "<이미지 에셋 id>", scale?}`로 보내면 그 그림을 옷에 반복해 입힘(옷의 주름·그림자는 유지). 그 이미지는 **같은 작업공간에서 올릴 때 권리 확인(`rights_confirmed`)을 마친, 사람이 나오지 않는(`depicts_person` 아님) 이미지**여야 하고 검수 보류 중이 아니어야 함 — 아니면 422 `EDIT_PATTERN_RIGHTS_REQUIRED`(없거나 다른 작업공간 것이면 404 `TRYON_INPUT_NOT_FOUND`).

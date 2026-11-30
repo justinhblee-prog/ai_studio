@@ -62,6 +62,7 @@
 | `DOWNLOAD_MONTHLY_LIMIT` | general | limit | 이번 달 내려받기 한도에 도달했습니다. | The monthly download limit has been reached. |
 | `EDIT_NEEDS_LIBRARY_GARMENT` | general | error | 색·원단·무늬는 내 라이브러리에서 고른 옷에만 바꿀 수 있습니다. | Colour, fabric or pattern can only be changed on a garment picked from your library. |
 | `EDIT_NO_GARMENT_MASK` | general | error | 사진에서 옷 영역을 찾지 못했습니다. 배경이 단순한 옷 사진을 써 주세요. | The garment could not be found in the picture. Use a garment photo with a plain background. |
+| `EDIT_PATTERN_RIGHTS_REQUIRED` | general | error | 무늬로 쓰는 이미지는 올릴 때 권리 확인을 마쳐야 하고 사람이 나오면 안 됩니다. | An image used as a pattern needs a confirmed upload right and must not show a person. |
 | `EDIT_VALUE_INVALID` | general | error | 바꾸려는 색·원단·무늬 값이 올바르지 않습니다. | The colour, fabric or pattern value is not valid. |
 | `EXPORT_FAILED` | export | error | 모델을 내보낼 수 있게 준비하지 못했습니다. | The model could not be prepared for export. |
 | `EXPORT_GONE` | export | limit | 내보내기 파일의 보관 기간이 끝났습니다. 새로 만들어 주세요. | This export has expired. Please create a new one. |
