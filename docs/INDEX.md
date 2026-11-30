@@ -16,6 +16,7 @@
 | `EASE_MAP.md` | 여유·압력 맵 — S/M/L 비교 (M4 · 레인 2) | `app/ease_map.py` + `scripts/ease_sheet.py` — 같은 몸에 옷 S·M·L을 입혔을 때 **어디가 끼고 어디가 헐렁한지**를 숫자와 색 지도로 본다(순수 파이썬, 모… |
 | `ENGINE_LICENSES.md` | 엔진 구성요소 라이선스 표 (G-10) — 2026-12-01 개발 창 조사 | **법률 판단이 아닙니다.** 개발 창이 설치된 패키지·내려받은 자료의 **라이선스 표기를 확인한 기록**입니다. 상용 이용·배포 가능 여부의 최종 판단은 설계/법무(대표님 결정)가 합니다. 원문은… |
 | `ENGINE_MATRIX.md` | 엔진 시험표 (성별·체형 3 × 자세 3 × 옷 방식) — 2026-11-30 첫 측정 | `scripts/engine_matrix.py`가 만든 표(미리보기 품질, 이 PC Docker, 숫자만 — 눈으로 본 판단 아님). 침투 = 옷 꼭짓점이 몸 표면 안쪽으로 1mm 넘게 들어간 비율… |
+| `ENGINE_SPEED.md` | 엔진 속도·해상도 측정표 (G-7·G-8) — 2026-12-01 첫 측정 | 이 PC(Docker Desktop, CPU, GPU 없음)에서 `scripts/mh_render.py`를 직접 돌린 시간(초). 합계 = 장면 준비+옷+그림 전체, 그림 = 렌더만. **GitHu… |
 | `ERROR_CODES.md` | 오류 코드 → 안내 문구 표 (자동 생성 — 직접 고치지 않음) | 버전 `2026-11-17.1`. 원본은 `ai_creator_studio_backend_starter/app/error_catalog.py`, 같은 내용을 `GET /v1/error-catalog… |
 | `EVENTS_DESIGN.md` | 이벤트·웹훅 설계 초안 (B-18, 초안 — 아무것도 연결되지 않음) | 코드: `ai_creator_studio_backend_starter/app/events.py`, 시험: `tests/test_events.py`. 발송·구독 저장·비밀 관리는 **아직 없음**(결… |
 | `FEATURE_SCOPE_STATUS.md` | AI CREATOR STUDIO — Current Feature Scope | **As of BUILD-00151.** This is the current product-scope reference. Older BUILD-00093/00096 notes describe the… |
