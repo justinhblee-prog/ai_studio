@@ -13,6 +13,7 @@
      AIS_API.studio3d.export({assetId, versionId?, format:'glb'}) → {blob,url,sha256,filename} | null   (§14 E-05)
      AIS_API.studio3d.bodyFromPhoto({assetId, sex?|modelId, heightCm?}) → {estimated:true, measurements:{height_cm,chest_cm,waist_cm,hips_cm}, warnings[], …} | null   (D-2, POST …/photo-body)
      AIS_API.tryon.couple({photo:assetId|File, rightsConfirmed?, slots:{a:[kind],b:[kind]}, match?, sexes?}) → {job_id,asset_id,url,qc,ms} | null   (D-3, POST …/couple-tryon; 지금은 own3d 모의: 사람 영역을 옷 입힌 마네킹으로 바꿈)
+     AIS_API.tryon.create({modelItemId|modelUrl, garmentItemId|garmentUrl, category?, mode?, resolution?, outputFormat?, prompt?, edit?:{kind:'color'|'fabric'|'pattern',value}, wait?=true}) → {job_id,status,edit,output_url,url,error_code,ms} | null   (POST /v1/generation-jobs; edit 은 라이브러리 옷(garmentItemId)에만; 모의 제공자 한정)
      AIS_API.video.story({story, length:'auto'|6|10|15|30|60, sources:[assetId], aspect?, transitions?, captions?}) → {job_id,asset_id,url,cuts,mp4,ms} | null   (D-4, POST …/video/story → MP4)
      AIS_API.studio3d.saveToLibrary(images, {name?})→ [library item]                           (POST …/library/attach, kind=render)
      AIS_API.studio3d.toVideo({itemIds, aspect?, duration?, motion?}) → {job_id,status,…} | null (POST …/video-jobs, 라이브러리 항목 → 영상) */
@@ -159,7 +160,37 @@ var S3={
 /* D-3: 커플 착장. photo = 이미 올린 자산 id(문자열) 또는 File/Blob(이 경우 권리 확인 rightsConfirmed:true 필요 — 화면의 체크박스 값을 그대로 넘긴다).
    slots={a:[kind..], b:[kind..]} (a=왼쪽 사람, b=오른쪽 사람), match:'same'|'color'|null, sexes:{a,b}.
    → {job_id, asset_id, url, qc:{overlap_px,overlap_share,people}, ms} | null.  너무 많이 겹치면 {code:'COUPLE_OVERLAP_TOO_LARGE'} 를 던진다(화면 문구는 오류 코드 표). */
+/* 가상 착용(옷 편집 edit 포함). 라이브러리 항목 id 또는 https 주소로 작업을 만든다. wait:false 면 만든 작업만 돌려준다(status 'queued'…).
+   wait 기본 true: 끝날 때까지 기다려 {status:'succeeded', output_url, url(이 브라우저의 blob 주소 | null)}; 실패하면 {code:error_code} 를 던진다.
+   서버가 거절(422 EDIT_VALUE_INVALID·EDIT_NO_GARMENT_MASK·EDIT_NEEDS_LIBRARY_GARMENT·EDIT_PATTERN_RIGHTS_REQUIRED 등)하면 {code,message} 로 던진다. */
 var TRY={
+  create:async function(o){
+    if(!ready())return null;
+    o=o||{};var t0=Date.now();
+    var body={workspace_id:CFG.workspaceId};
+    if(o.modelItemId)body.model_item_id=o.modelItemId;
+    if(o.modelUrl)body.model_image_url=o.modelUrl;
+    if(o.garmentItemId)body.garment_item_id=o.garmentItemId;
+    if(o.garmentUrl)body.garment_image_url=o.garmentUrl;
+    if(o.category)body.category=o.category;
+    if(o.mode)body.mode=o.mode;
+    if(o.resolution)body.resolution=o.resolution;
+    if(o.outputFormat)body.output_format=o.outputFormat;
+    if(o.prompt)body.prompt=o.prompt;
+    if(o.edit)body.edit=o.edit;
+    var x=await call('POST',CFG.base+'/v1/generation-jobs',body);
+    if(x.unavailable)return null;
+    var job=x.json;
+    if(o.wait!==false){
+      var done=await poll(CFG.base+'/v1/generation-jobs/'+encodeURIComponent(job.job_id));
+      if(done.unavailable)return null;
+      job=done.json;
+      if(job.status!=='succeeded')throw fail(job.error_code||'TRYON_FAILED',job.message||'The try-on could not be made');
+    }
+    var url=null;
+    if(job.output_url&&/^data:|^blob:/.test(job.output_url))url=job.output_url;
+    return {job_id:job.job_id,status:job.status,edit:job.edit||null,output_url:job.output_url||null,url:url,error_code:job.error_code||null,ms:Date.now()-t0};
+  },
   couple:async function(o){
     if(!ready())return null;
     o=o||{};var t0=Date.now();
