@@ -48,7 +48,7 @@ class Person:
 def split_people(img: Image.Image) -> dict:
     rgb = img.convert("RGB")
     w, h = rgb.size
-    mask = bg_removal.foreground_mask(rgb, "auto").convert("L").point(lambda v: 255 if v > 127 else 0)
+    mask = bg_removal.person_mask(rgb)
     px = mask.load()
     cols = [sum(1 for y in range(h) if px[x, y]) for x in range(w)]
     total, run, half = sum(cols), 0, 0

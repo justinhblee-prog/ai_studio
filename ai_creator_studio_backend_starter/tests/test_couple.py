@@ -130,3 +130,17 @@ def test_the_two_person_scene_fits_the_picture_from_every_angle_with_the_wider_c
     new = [render3d_soft.render(tris, a, size, height_m=hm, background=bg) for a in angles]
     assert not any(touches_the_edge(s) for s in new), "no angle touches the left or right edge any more"
     assert all(s.getbbox() for s in new)
+
+
+def test_two_people_on_a_studio_floor_are_told_apart_from_the_floor():
+    """A studio photo with a lighter floor: the four-corner cut-out took the floor for people (every real couple photo was refused as one big overlap)."""
+    from PIL import Image, ImageDraw
+    img = Image.new("RGB", (400, 600), (185, 185, 180))
+    d = ImageDraw.Draw(img)
+    d.polygon([(0, 436), (400, 432), (400, 600), (0, 600)], fill=(232, 232, 228))
+    for x0 in (110, 230):
+        d.rectangle((x0, 150, x0 + 60, 470), fill=(30, 30, 35))
+        d.ellipse((x0 + 5, 70, x0 + 55, 140), fill=(120, 90, 80))
+    r = couple.split_people(img)
+    assert len(r["people"]) == 2 and r["overlap_share"] <= couple.MAX_OVERLAP_SHARE, r["overlap_share"]
+    assert all(p.box[0] > 90 and p.box[2] < 310 for p in r["people"]), [p.box for p in r["people"]]

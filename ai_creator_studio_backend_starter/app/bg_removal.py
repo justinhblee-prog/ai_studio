@@ -109,6 +109,17 @@ def foreground_mask(img: Image.Image, method: str = "gradient", tolerance: int |
     return _mask_gradient(rgb, 28 if tolerance is None else tolerance)
 
 
+def person_mask(img: Image.Image) -> Image.Image:
+    """The cut-out used for photos of PEOPLE (body estimate, couple): the row-wise studio model first (wall + floor + horizon), the general ``auto`` cut-out when that one reaches the left/right
+    picture edge (the side margins are not clean background). 255 = foreground."""
+    w = img.width
+    mask = foreground_mask_rows(img).convert("L").point(lambda v: 255 if v > 127 else 0)
+    box = mask.getbbox()
+    if box is None or box[0] <= 1 or box[2] >= w - 2:
+        mask = foreground_mask(img, "auto").convert("L").point(lambda v: 255 if v > 127 else 0)
+    return mask
+
+
 def remove_background(img: Image.Image, method: str = "gradient", tolerance: int | None = None, feather: float = 0.8) -> Image.Image:
     mask = foreground_mask(img, method, tolerance)
     if feather > 0:

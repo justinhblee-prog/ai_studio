@@ -63,12 +63,8 @@ def estimate(data: bytes | Image.Image, *, sex: str = "female", height_cm: float
     if max(img.size) > MAX_SIDE:
         img.thumbnail((MAX_SIDE, MAX_SIDE), Image.LANCZOS)
     w, h = img.size
-    # a studio photo (wall + floor + horizon + shadows) is cut by each row's own side margins; the four-corner model took the lighter floor for the person (PHOTO_BODY_CLIPPED on every library photo)
-    mask = bg_removal.foreground_mask_rows(img).convert("L").point(lambda v: 255 if v > 127 else 0)
+    mask = bg_removal.person_mask(img)               # a studio photo (wall + floor + horizon + shadows) is cut by each row's own side margins; the four-corner model took the lighter floor for the person
     box = mask.getbbox()
-    if box is None or box[0] <= 1 or box[2] >= w - 2:                      # side margins are not clean (the person reaches them): the general cut-out decides
-        mask = bg_removal.foreground_mask(img, "auto").convert("L").point(lambda v: 255 if v > 127 else 0)
-        box = mask.getbbox()
     if box is None or sum(1 for v in mask.getdata() if v) < MIN_PERSON_SHARE * w * h:
         raise PhotoBodyError("PHOTO_BODY_NOT_FOUND", "no person was found in the picture")
     x0, y0, x1, y1 = box
