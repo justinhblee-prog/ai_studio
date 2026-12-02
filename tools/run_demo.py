@@ -13,6 +13,7 @@ Stop with Ctrl+C (the container keeps running; ``docker rm -f ais-engine-demo`` 
 import functools
 import http.server
 import json
+import os
 import secrets
 import subprocess
 import sys
@@ -21,6 +22,15 @@ import urllib.request
 from pathlib import Path
 
 API, PAGE_PORT, WS = "http://127.0.0.1:8800", 4782, "ws-demo"
+PROVIDER = os.environ.get("AIS_DEMO_PROVIDER", "mock").strip().lower()   # mock (default) | local_vton = the PC engine, see tools/local_vton_service.py
+EXTRA = []
+if PROVIDER == "local_vton":
+    EXTRA = ["--add-host", "host.docker.internal:host-gateway",
+             "-e", "LOCAL_VTON_BASE_URL=" + os.environ.get("AIS_LOCAL_VTON_URL", "http://host.docker.internal:8900")]
+    if os.environ.get("AIS_LOCAL_VTON_TOKEN"):
+        EXTRA += ["-e", "LOCAL_VTON_TOKEN=" + os.environ["AIS_LOCAL_VTON_TOKEN"]]
+elif PROVIDER != "mock":
+    sys.exit("AIS_DEMO_PROVIDER must be mock or local_vton")
 folder = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "site").resolve()
 token = secrets.token_urlsafe(24)
 
@@ -32,7 +42,7 @@ def sh(*a, check=True):
 sh("docker", "stop", "ais-engine", check=False)
 sh("docker", "rm", "-f", "ais-engine-demo", check=False)
 sh("docker", "run", "-d", "--name", "ais-engine-demo", "-p", "127.0.0.1:8800:8000", "-v", "ais_demo_data:/data",
-   "-e", "PROVIDER_MODE=mock", "-e", f"APP_CORS_ORIGINS=http://localhost:{PAGE_PORT},http://127.0.0.1:{PAGE_PORT}",
+   "-e", f"PROVIDER_MODE={PROVIDER}", *EXTRA, "-e", f"APP_CORS_ORIGINS=http://localhost:{PAGE_PORT},http://127.0.0.1:{PAGE_PORT}",
    "-e", "RENDER3D_ENABLED=true", "-e", "RENDER3D_DAILY_LIMIT=500", "-e", "RATE_GENERATE_USER_PER_MINUTE=120",
    "-e", f"ASSET_API_TOKENS={token}:demo-user", "-e", f"ASSET_SIGNING_SECRET={secrets.token_urlsafe(32)}",   # signing secret: random, in memory only
    "-e", "PUBLIC_API_BASE_URL=" + API, "ais-engine:main")

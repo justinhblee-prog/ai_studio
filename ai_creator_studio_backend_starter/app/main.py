@@ -16,6 +16,7 @@ from app.deep_health import run_deep_health
 from app.schemas import CreateTryOnJob, JobResponse, EngineInfo, ReconcileProviderSubmission, RetryPollTaskRequest, CancelGenerationJobRequest
 from app.providers.mock import MockProvider
 from app.providers.fashn import FashnProvider
+from app.providers.local_vton import LocalVtonProvider
 from app.provider_registry import list_capabilities, resolve_manual, resolve_routing, ProviderPolicyError
 from app.output_store import save_provider_output, get_stored_output, OutputStoreError
 from app.job_state import InvalidJobTransition
@@ -207,17 +208,25 @@ idempotency: dict[str, str] = {}      # compatibility shim; not authoritative
 get_job_repository().initialize()
 config.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
+def _model_for(provider_id: str) -> str:
+    if provider_id == "mock":
+        return "mock-tryon"
+    if provider_id == "local_vton":
+        return "fashn-vton-1.5"
+    return config.FASHN_MODEL
+
+
 def get_provider():
     provider_id = config.PROVIDER_MODE
-    model_id = "mock-tryon" if provider_id == "mock" else config.FASHN_MODEL
+    model_id = _model_for(provider_id)
     try:
-        # Mock remains available for flow verification only. Real providers are
-        # blocked until their capability reaches production eligibility.
-        if provider_id == "mock":
+        # Mock and the local PC engine are available for flow verification / demos only ("test" purpose, never production):
+        # neither makes a paid call. Real providers are blocked until their capability reaches production eligibility.
+        if provider_id in ("mock", "local_vton"):
             if config.PROVIDER_ROUTING_MODE != "MANUAL":
                 resolve_routing(config.PROVIDER_ROUTING_MODE, provider_id, model_id)
             resolve_manual(provider_id, model_id, purpose="test")
-            return MockProvider()
+            return MockProvider() if provider_id == "mock" else LocalVtonProvider()
         resolve_routing(config.PROVIDER_ROUTING_MODE, provider_id, model_id)
         if provider_id == "fashn":
             return FashnProvider()
@@ -232,7 +241,7 @@ def get_provider():
 def get_provider_for_job(job: dict[str, Any]):
     """Resolve the exact provider/model persisted on the Job; never silently reroute."""
     selected_provider = config.PROVIDER_MODE
-    selected_model = "mock-tryon" if selected_provider == "mock" else config.FASHN_MODEL
+    selected_model = _model_for(selected_provider)
     if job.get("provider") != selected_provider or job.get("model") != selected_model:
         raise RuntimeError("Worker provider/model configuration does not match the persisted Job.")
     return get_provider()
@@ -293,6 +302,8 @@ async def list_models():
     return [
         EngineInfo(provider="mock", model="mock-tryon", mode="demo", configured=True,
                    note="Flow test only; does not generate an image."),
+        EngineInfo(provider="local_vton", model="fashn-vton-1.5", mode="async", configured=bool(config.LOCAL_VTON_BASE_URL),
+                   note="Self-hosted on the operator's PC; demo only, library pictures only."),
         EngineInfo(provider="fashn", model="tryon-v1.6", mode="async", configured=configured,
                    note="Lower-latency virtual try-on; model-controlled output resolution."),
         EngineInfo(provider="fashn", model="tryon-max", mode="async", configured=configured,
@@ -329,7 +340,7 @@ async def create_job(body: CreateTryOnJob, idempotency_key: str | None = Header(
             validator(checked)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail={"code": "VALIDATION_ERROR", "message": str(exc)}) from exc
-    if provider.name != "mock" and config.EXTERNAL_NOTICE_REQUIRED:
+    if provider.name not in ("mock", "local_vton") and config.EXTERNAL_NOTICE_REQUIRED:
         from app.external_notice import acknowledged
         if not acknowledged(body.workspace_id, user_id, provider.name):
             from app.provider_registry import data_policy

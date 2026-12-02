@@ -13,6 +13,9 @@ MAX_OUTPUT_BYTES = int(os.getenv("MAX_OUTPUT_BYTES", str(25 * 1024 * 1024)))
 FASHN_OUTPUT_HOSTS = tuple(
     host.strip().lower() for host in os.getenv("FASHN_OUTPUT_HOSTS", "cdn.fashn.ai,media.fashn.ai").split(",") if host.strip()
 )
+# Local PC engine (tools/local_vton_service.py, PROVIDER_MODE=local_vton): demo / PoC only. Empty base address = the provider is not configured.
+LOCAL_VTON_BASE_URL = os.getenv("LOCAL_VTON_BASE_URL", "").strip().rstrip("/")   # e.g. http://host.docker.internal:8900
+LOCAL_VTON_TOKEN = os.getenv("LOCAL_VTON_TOKEN", "")                              # optional shared secret sent as X-Local-Token
 ASSET_STORAGE_DIR = Path(os.getenv("ASSET_STORAGE_DIR", "./private_assets")).resolve()
 ASSET_DATABASE_PATH = Path(os.getenv("ASSET_DATABASE_PATH", "./assets.sqlite3")).resolve()
 GENERATION_DATABASE_PATH = Path(os.getenv("GENERATION_DATABASE_PATH")).resolve() if os.getenv("GENERATION_DATABASE_PATH") else None

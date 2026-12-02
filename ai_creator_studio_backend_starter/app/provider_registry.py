@@ -40,6 +40,12 @@ _RECORDS = (
         "DOCUMENTED", "PENDING_CONTRACT_TEST", True, True, False, True, "NOT_DOCUMENTED", False,
         ("https://docs.fashn.ai/api-overview/api-fundamentals",),
         "Official API docs reviewed; live/sandbox contract, rights and usage evidence pending."),
+    # Local PC engine (tools/local_vton_service.py): self-hosted FASHN VTON v1.5 (Apache-2.0 code) for the local demo. No paid call, no third party, but NEVER production eligible:
+    # the rights review of the human-parser weights and of the model's training data is open, and it runs on one operator PC.
+    CapabilityRecord("local_vton", "fashn-vton-1.5", "TRY_ON_IMAGE", "try-on.v1", "image-manifest.v1",
+        "LOCAL_ONLY", "ACTIVE", True, True, False, False, "NONE", False,
+        ("repository:tests/test_local_vton_provider.py", "https://github.com/fashn-AI/fashn-vton-1.5"),
+        "Self-hosted FASHN VTON v1.5 on the operator's own PC; demo / PoC only. Library pictures only, no garment edits, tops/bottoms/one-pieces."),
     # R-ENGINE-01 (reply 65): the in-house 3D fitting engine as a CLOSED SLOT. Nothing dispatches to it: no adapter exists, it is never production eligible, and its data handling is
     # deliberately left UNRECORDED (see data_policy) until a hosting decision exists. Evidence is the track-A work in the repository (app/garment_fit.py), not a live contract test.
     CapabilityRecord("own3d", "fitted-shell-v0", "TRY_ON_IMAGE", "try-on.v1", "image-manifest.v1",
@@ -71,6 +77,14 @@ PROVIDER_DATA_POLICY = {
         "request_log_deletion": "request records are not deleted automatically and there is no deletion API: ask the provider by e-mail",
         "source": "https://docs.fashn.ai/ (read 2026-11-15)",
         "terms_check_required": True,
+    },
+    "local_vton": {
+        "trains_on_customer_content": False,          # runs on the operator's own PC; nothing is sent to a third party
+        "input_retention": "pictures are held in the engine process memory only (last 50 jobs); nothing is written by the engine",
+        "output_retention": "the picture is copied into the private output store; the engine keeps it in memory until restart",
+        "request_log_deletion": "restart the engine process",
+        "source": "repository:tools/local_vton_service.py",
+        "terms_check_required": True,                 # human-parser weights and training-data rights still to be reviewed
     },
 }
 
