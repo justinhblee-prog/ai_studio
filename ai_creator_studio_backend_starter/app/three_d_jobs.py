@@ -18,6 +18,7 @@ from app import config, takedown
 from app.assets import store
 from app.assets.routes import current_user, require_role
 from app.assets.validation import AssetValidationError, validate_gltf_upload
+from app.providers.base import ProviderAdapterError
 
 router = APIRouter(prefix="/v1/workspaces/{workspace_id}/three-d-jobs", tags=["three-d-jobs"])
 EVENT = "asset.three_d_output"
@@ -73,7 +74,8 @@ async def create_job(workspace_id: str, body: JobIn, user_id: str = Depends(curr
     require_role(workspace_id, user_id, {"owner", "admin", "editor"})
     from app import rate_limit
     rate_limit.check("generate", user_id, workspace_id)
-    if config.PROVIDER_MODE != "mock":
+    local_engine = config.PROVIDER_MODE == "local_vton" and bool(config.LOCAL_I23D_BASE_URL)   # demo only: the operator's own PC, no third party
+    if config.PROVIDER_MODE != "mock" and not local_engine:
         raise HTTPException(status_code=409, detail={"code": "THREED_PROVIDER_NOT_CONNECTED", "message": "3D generation by an external AI service is not connected yet."})
     from app.tryon_inputs import _item
     row = _item(workspace_id, body.input_item_id)
@@ -93,17 +95,27 @@ async def create_job(workspace_id: str, body: JobIn, user_id: str = Depends(curr
     data = path.read_bytes()
     if len(data) > MAX_INPUT_BYTES:
         raise HTTPException(status_code=422, detail={"code": "THREED_INPUT_KIND", "message": "the picture is too large for 3D conversion"})
-    from app.providers.mock3d import MockImageTo3D
-    provider = MockImageTo3D()
+    if local_engine:
+        from app.providers.local_i23d import LocalImageTo3D
+        provider = LocalImageTo3D()
+    else:
+        from app.providers.mock3d import MockImageTo3D
+        provider = MockImageTo3D()
     job_id, now, status, error, output_asset_id, item_id = "t3d_" + uuid.uuid4().hex, _now(), "failed", "GLB_INVALID", None, None
-    glb = await provider.convert(data)
+    glb = None
+    try:
+        glb = await provider.convert(data)
+    except ProviderAdapterError as exc:        # the local engine is off, busy or answered nonsense: a failed job with a safe code, never a crash
+        error = exc.code
+    validated = None
     try:                                       # the result is checked exactly like an uploaded model before it is delivered
         validated = validate_gltf_upload(f"{job_id[-6:]}.glb", glb, max_bytes=config.WORKSPACE_LIBRARY_MAX_3D_BYTES)
     except AssetValidationError:
         validated = None
     if validated is not None:
         saved = store.save_asset(owner_id=user_id, workspace_id=workspace_id, filename=f"model-{job_id[-6:]}.glb", content=glb, validated=validated, provenance_event=EVENT,
-                                 provenance_extra={"job_id": job_id, "mode": "mock", "is_ai_generated": False, "source_asset_id": row["asset_id"], "is_reconstruction": False})
+                                 provenance_extra={"job_id": job_id, "mode": "local" if local_engine else "mock", "is_ai_generated": bool(local_engine), "source_asset_id": row["asset_id"],
+                                                  "is_reconstruction": bool(local_engine), "engine": provider.model if local_engine else None})
         output_asset_id, status, error = saved["asset_id"], "succeeded", None
         from app import workspace_library
         outcome = workspace_library.file_item(workspace_id, output_asset_id, user_id, "3d", f"3D {job_id[-6:]}", {"service": "3d", "source_asset_ids": [row["asset_id"]]})
@@ -114,7 +126,7 @@ async def create_job(workspace_id: str, body: JobIn, user_id: str = Depends(curr
     with store._connect() as db:
         _init(db)
         db.execute("""INSERT INTO three_d_jobs(job_id, workspace_id, owner_id, status, provider, input_item_id, input_asset_id, instruction, output_asset_id, library_item_id, error_code,
-            created_at, finished_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""", (job_id, workspace_id, user_id, status, "mock3d", body.input_item_id, row["asset_id"], (body.prompt or "").strip() or None,
+            created_at, finished_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""", (job_id, workspace_id, user_id, status, provider.name, body.input_item_id, row["asset_id"], (body.prompt or "").strip() or None,
                                                                          output_asset_id, item_id, error, now, _now()))
         return _public(db.execute("SELECT * FROM three_d_jobs WHERE job_id=?", (job_id,)).fetchone())
 

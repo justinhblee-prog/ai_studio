@@ -29,6 +29,10 @@ if PROVIDER == "local_vton":
              "-e", "LOCAL_VTON_BASE_URL=" + os.environ.get("AIS_LOCAL_VTON_URL", "http://host.docker.internal:8900")]
     if os.environ.get("AIS_LOCAL_VTON_TOKEN"):
         EXTRA += ["-e", "LOCAL_VTON_TOKEN=" + os.environ["AIS_LOCAL_VTON_TOKEN"]]
+    if os.environ.get("AIS_LOCAL_I23D_URL"):   # picture -> 3D (tools/local_i23d_service.py); without it lane 5 stays on the mock
+        EXTRA += ["-e", "LOCAL_I23D_BASE_URL=" + os.environ["AIS_LOCAL_I23D_URL"]]
+        if os.environ.get("AIS_LOCAL_I23D_TOKEN"):
+            EXTRA += ["-e", "LOCAL_I23D_TOKEN=" + os.environ["AIS_LOCAL_I23D_TOKEN"]]
 elif PROVIDER != "mock":
     sys.exit("AIS_DEMO_PROVIDER must be mock or local_vton")
 folder = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "site").resolve()

@@ -16,6 +16,10 @@ FASHN_OUTPUT_HOSTS = tuple(
 # Local PC engine (tools/local_vton_service.py, PROVIDER_MODE=local_vton): demo / PoC only. Empty base address = the provider is not configured.
 LOCAL_VTON_BASE_URL = os.getenv("LOCAL_VTON_BASE_URL", "").strip().rstrip("/")   # e.g. http://host.docker.internal:8900
 LOCAL_VTON_TOKEN = os.getenv("LOCAL_VTON_TOKEN", "")                              # optional shared secret sent as X-Local-Token
+# Local PC picture -> 3D engine (tools/local_i23d_service.py, TripoSR): demo / PoC only, used by lane 5 (three_d_jobs) when PROVIDER_MODE=local_vton.
+LOCAL_I23D_BASE_URL = os.getenv("LOCAL_I23D_BASE_URL", "").strip().rstrip("/")   # e.g. http://host.docker.internal:8901
+LOCAL_I23D_TOKEN = os.getenv("LOCAL_I23D_TOKEN", "")
+LOCAL_I23D_TIMEOUT_SECONDS = float(os.getenv("LOCAL_I23D_TIMEOUT_SECONDS", "300"))   # one conversion takes about 10-70 s on the PC GPU (first call loads the cut-out model)
 ASSET_STORAGE_DIR = Path(os.getenv("ASSET_STORAGE_DIR", "./private_assets")).resolve()
 ASSET_DATABASE_PATH = Path(os.getenv("ASSET_DATABASE_PATH", "./assets.sqlite3")).resolve()
 GENERATION_DATABASE_PATH = Path(os.getenv("GENERATION_DATABASE_PATH")).resolve() if os.getenv("GENERATION_DATABASE_PATH") else None
