@@ -92,7 +92,7 @@
 
 var $=function(i){return document.getElementById(i)};
 if(!AIS.gate())return;
-function msg(s){$('msg').textContent=s||''}
+function msg(s){$('msg').textContent=s||'';var t=document.getElementById('aisToast');if(!t){t=document.createElement('div');t.id='aisToast';t.setAttribute('role','alert');t.style.cssText='position:fixed;left:50%;top:84px;transform:translateX(-50%);z-index:99999;max-width:90vw;padding:12px 18px;border-radius:12px;background:#1b1530;color:#fff;font-size:15px;box-shadow:0 8px 28px rgba(0,0,0,.35);display:none';document.body.appendChild(t)}clearTimeout(t._h);if(s){t.textContent=s;t.style.display='block';t._h=setTimeout(function(){t.style.display='none'},7000)}else t.style.display='none'}
 function noapi(){msg('이 동작은 서버(AI 모델·계정)가 연결되면 사용할 수 있습니다. 지금은 화면과 입력 확인까지 동작합니다.')}
 function engOK(id){return AIS.connected(id)}
 
