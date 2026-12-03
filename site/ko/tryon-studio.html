@@ -133,6 +133,18 @@ LP=AISLIB.mount($('lpmount'),{kinds:['model','garment','prop','bg','pose'],multi
 sel=LP.sel;sumUpdate();
 function rs(){persist();var n={draft:'작성 중',req:'검수 요청됨',ok:'승인됨',chg:'변경 요청됨',rej:'반려됨'};$('rst').textContent=n[status];$('rst').className='pill '+(status==='ok'?'ok':'wait')}rs();
 function jl(){var u=$('jobs');u.innerHTML='';jobs.forEach(function(j){var li=document.createElement('li');var im=document.createElement('img');im.src=j.img;im.alt='';im.style.width='72px';li.appendChild(im);u.appendChild(li)})}
+/* 로컬 데모 전용: 서버가 AIS_LIVE_CONFIG 로 연결돼 있으면 시착을 PC 엔진(FASHN VTON v1.5)으로 만든다. 화면의 모델·의류 사진(이 브라우저의 라이브러리)을 서버 라이브러리에 올린 뒤 작업을 만든다. */
+(function(){var _run=AIS.run;AIS.run=function(t,p){if(t!=='tryon'||!window.AIS_LIVE_CONFIG||AIS.api())return _run.apply(AIS,arguments);return liveTryon(p)}})();
+function liveTryon(p){var C=window.AIS_LIVE_CONFIG,H={'Authorization':'Bearer '+C.token},B=C.base,W='/v1/workspaces/'+encodeURIComponent(C.workspaceId);
+ function js(r){return r.json().then(function(j){if(!r.ok)throw j.detail||j;return j})}
+ function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+ function up(dataUrl,kind,name,person){return fetch(dataUrl).then(function(r){return r.blob()}).then(function(b){var fd=new FormData();fd.append('kind',kind);fd.append('name',name);fd.append('file',b,name+'.png');fd.append('rights_confirmed','true');fd.append('depicts_person',person?'true':'false');if(person)fd.append('likeness_consent','true');return fetch(B+W+'/library',{method:'POST',headers:H,body:fd}).then(js)})}
+ function fail(e){var c=e&&(e.error_code||e.code)||'';setTimeout(function(){msg('시착에 실패했습니다'+(c?' ('+c+')':'')+'. PC의 시착 엔진(8900)이 켜져 있는지 확인해 주세요.')},0);return {image:null}}
+ var cat=({tops:1,bottoms:1,'one-pieces':1,outerwear:1,auto:1})[p.category]?p.category:'auto';
+ return Promise.all([up(p.model,'model','tryon-model',true),up(p.garment,'garment','tryon-garment',false)]).then(function(its){
+  return fetch(B+'/v1/generation-jobs',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},H),body:JSON.stringify({workspace_id:C.workspaceId,model_item_id:its[0].item_id,garment_item_id:its[1].item_id,category:cat})}).then(js)}).then(function(job){
+  function poll(n){return fetch(B+'/v1/generation-jobs/'+encodeURIComponent(job.job_id),{headers:H}).then(js).then(function(j){if(j.status==='succeeded')return j;if(j.status==='failed'||j.status==='cancelled')throw j;if(n>150)throw {code:'TIMEOUT'};return sleep(2000).then(function(){return poll(n+1)})})}
+  return poll(0)}).then(function(j){return fetch(B+'/v1/generation-jobs/'+encodeURIComponent(j.job_id)+'/output',{headers:H})}).then(function(r){if(!r.ok)throw {code:'OUTPUT'};return r.blob()}).then(function(b){return new Promise(function(ok){var fr=new FileReader();fr.onload=function(){ok({image:fr.result})};fr.readAsDataURL(b)})}).catch(fail)}
 $('go').onclick=function(){
  var _n=ids("garment").length+ids("prop").length;if(wm==="single"&&_n>1)return msg("단품 착용은 의류 1점만 가능합니다. 여러 점은 코디 착용을 고르세요.");if(_n>10)return msg("코디 착용은 최대 10점까지입니다.");
  if(!M||!G)return msg('모델 사진과 의류 사진을 모두 골라 주세요.');
