@@ -73,12 +73,38 @@ CONFIG = ("<script>window.AIS_LIVE_CONFIG=" + json.dumps({"base": API, "workspac
           + ";try{if(!localStorage.getItem('ais_session'))localStorage.setItem('ais_session'," + json.dumps(DEMO_USER) + ")}catch(e){}</script>").encode()
 LIVE = (Path(__file__).resolve().parent.parent / "site" / "assets" / "ais_api_live.js")
 
+# The site copy names its default library pictures /_blob/<hash>; those files are not in the copy (see site/README.md). AIS_DEMO_IMAGES = the operator's own folder
+# ("1. AI Studio": images/library/model-*.png and gen/garments_*/gar_*.png): the default models and garments are then answered with these real pictures (demo only:
+# one picture stands in for several default entries of the same kind; a name in the library does not describe the picture).
+BLOB_MAP: dict[str, Path] = {}
+_IMG_ROOT = os.environ.get("AIS_DEMO_IMAGES", "").strip()
+if _IMG_ROOT:
+    import re
+    _root = Path(_IMG_ROOT)
+    _models = sorted(_root.glob("images/library/model-*.png"))
+    _kinds = {"tops": sorted(_root.glob("gen/garments_*/gar_tops_*.png")), "bottoms": sorted(_root.glob("gen/garments_*/gar_bottoms_*.png")),
+              "dress": sorted(_root.glob("gen/garments_*/gar_dresses_*.png"))}
+    _shape = {"tee": "tops", "shirt": "tops", "knit": "tops", "hoodie": "tops", "jacket": "tops", "coat": "tops", "pants": "bottoms", "skirt": "bottoms", "shorts": "bottoms", "dress": "dress"}
+    _libjs = (folder / "assets" / "lib.js").read_text(encoding="utf-8", errors="replace") if (folder / "assets" / "lib.js").is_file() else ""
+    _n = {"model": 0, "tops": 0, "bottoms": 0, "dress": 0}
+    if _models:
+        for _m in re.finditer(r"kind:'model'[^\n]*?src:'/_blob/([0-9a-f]{32})'[^\n]*?full:'/_blob/([0-9a-f]{32})'", _libjs):
+            _pic = _models[_n["model"] % len(_models)]
+            _n["model"] += 1
+            BLOB_MAP[_m.group(1)] = BLOB_MAP[_m.group(2)] = _pic
+    for _g in re.finditer(r"\['(\w+)','[^']*','[^']*','[^']*','#[0-9a-fA-F]{6}','[^']*','([0-9a-f]{32})'\]", _libjs):
+        _k = _shape.get(_g.group(1))
+        if _k and _kinds[_k]:
+            BLOB_MAP[_g.group(2)] = _kinds[_k][_n[_k] % len(_kinds[_k])]
+            _n[_k] += 1
+    print(f"library pictures: {len(BLOB_MAP)} default entries answered from {_root} (models {len(_models)}, tops {len(_kinds['tops'])}, bottoms {len(_kinds['bottoms'])}, dresses {len(_kinds['dress'])})", flush=True)
+
 
 class H(http.server.SimpleHTTPRequestHandler):
     def translate_path(self, path):
         p = path.split("?")[0]
         if p.startswith("/_blob/"):
-            return str(LIVE)
+            return str(BLOB_MAP.get(p[len("/_blob/"):], LIVE))
         return super().translate_path(path)
 
     def end_headers(self):
