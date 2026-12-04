@@ -34,6 +34,7 @@ _token = ""
 _mc_resolution = 256
 _device = "cuda:0"
 _busy = threading.Lock()
+_last_alpha = None
 
 
 def _auth(token):
@@ -56,6 +57,8 @@ def _prepare(raw: bytes) -> Image.Image:
     image = remove_background(image, _rembg_session)
     image = resize_foreground(image, FOREGROUND_RATIO)
     arr = np.array(image).astype(np.float32) / 255.0
+    global _last_alpha
+    _last_alpha = arr[:, :, 3].copy()
     arr = arr[:, :, :3] * arr[:, :, 3:4] + (1 - arr[:, :, 3:4]) * 0.5
     return Image.fromarray((arr * 255.0).astype(np.uint8))
 
@@ -90,6 +93,45 @@ def _orient_up(mesh):
     return mesh
 
 
+def _paint_from_photo(mesh, photo):
+    """Colour every vertex from the photo seen from the front (orthographic x/y match, mirror chosen by silhouette overlap).
+    The back side gets the same colours, a little darker. TripoSR's predicted colours on full-body pictures are washed out."""
+    import numpy as np
+    a = _last_alpha
+    if a is None:
+        return mesh
+    m = a > 0.5
+    ys, xs = np.where(m)
+    if len(ys) < 100:
+        return mesh
+    cx0, cx1, ry0, ry1 = xs.min(), xs.max(), ys.min(), ys.max()
+    v = np.asarray(mesh.vertices)
+    lo, hi = v.min(axis=0), v.max(axis=0)
+    u = (v[:, 0] - lo[0]) / max(hi[0] - lo[0], 1e-9)       # 0..1 left->right
+    w = (v[:, 1] - lo[1]) / max(hi[1] - lo[1], 1e-9)       # 0..1 bottom->top
+    def occupancy(flip):
+        uu = 1 - u if flip else u
+        gx = np.clip((uu * 63).astype(int), 0, 63); gy = np.clip(((1 - w) * 127).astype(int), 0, 127)
+        g = np.zeros((128, 64), bool); g[gy, gx] = True
+        return g
+    sub = Image.fromarray((m[ry0:ry1 + 1, cx0:cx1 + 1] * 255).astype("uint8")).resize((64, 128))
+    ref = np.asarray(sub) > 127
+    def iou(g):
+        return (g & ref).sum() / max((g | ref).sum(), 1)
+    flip = iou(occupancy(True)) > iou(occupancy(False))
+    uu = 1 - u if flip else u
+    px = np.clip((cx0 + uu * (cx1 - cx0)).astype(int), 0, photo.width - 1)
+    py = np.clip((ry1 - w * (ry1 - ry0)).astype(int), 0, photo.height - 1)
+    rgb = np.asarray(photo.convert("RGB"))[py, px].astype(np.float32) / 255.0
+    n = np.asarray(mesh.vertex_normals)
+    shade = np.where(n[:, 2] < -0.2, 0.8, 1.0)[:, None] if not flip else np.where(n[:, 2] > 0.2, 0.8, 1.0)[:, None]
+    lin = np.power(np.clip(rgb * shade, 0, 1), 2.2)           # glTF vertex colours are linear
+    out = np.concatenate([(lin * 255).astype("uint8"), np.full((len(v), 1), 255, "uint8")], axis=1)
+    mesh = mesh.copy()
+    mesh.visual.vertex_colors = out
+    return mesh
+
+
 def _with_material(glb: bytes) -> bytes:
     """trimesh writes vertex colours without a material; viewers then assume a fully metallic one and draw it black."""
     import json, struct
@@ -117,12 +159,13 @@ def convert(image: UploadFile = File(...), x_local_token: str | None = Header(de
     try:
         import torch
         prepared = _prepare(raw)
+        prepared_src = prepared
         with torch.no_grad():
             scene_codes = _model([prepared], device=_device)
         meshes = _model.extract_mesh(scene_codes, True, resolution=_mc_resolution)
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "mesh.glb")
-            _orient_up(meshes[0]).export(path)
+            _paint_from_photo(_orient_up(meshes[0]), prepared_src).export(path)
             with open(path, "rb") as handle:
                 data = _with_material(handle.read())
         return Response(data, media_type="model/gltf-binary")
