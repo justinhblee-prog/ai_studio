@@ -64,6 +64,35 @@ def _load(upload: UploadFile, name: str) -> Image.Image:
         raise HTTPException(422, f"{name}: cannot read image")
 
 
+
+def _prep_garment(img: Image.Image) -> Image.Image:
+    """Make whatever garment picture was given easier for the engine: crop to the garment, pad to 3:4, upscale small pictures."""
+    try:
+        import numpy as np
+        a = np.asarray(img.convert("RGB")).astype("int16")
+        h, w = a.shape[:2]
+        k = max(2, min(h, w) // 40)
+        corners = np.concatenate([a[:k, :k].reshape(-1, 3), a[:k, -k:].reshape(-1, 3), a[-k:, :k].reshape(-1, 3), a[-k:, -k:].reshape(-1, 3)])
+        bg = np.median(corners, axis=0)
+        diff = np.abs(a - bg).sum(axis=2) > 40
+        ys, xs = np.where(diff)
+        if len(ys) > 50:
+            y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+            if (y1 - y0) * (x1 - x0) > 0.02 * h * w:
+                m = int(0.06 * max(y1 - y0, x1 - x0))
+                img = img.crop((max(0, x0 - m), max(0, y0 - m), min(w, x1 + m), min(h, y1 + m)))
+        cw, ch = img.size
+        tw, th = (cw, int(round(cw * 4 / 3))) if ch / cw < 4 / 3 else (int(round(ch * 3 / 4)), ch)
+        canvas = Image.new("RGB", (tw, th), tuple(int(v) for v in bg))
+        canvas.paste(img, ((tw - cw) // 2, (th - ch) // 2))
+        if th < 1024:
+            s = 1024 / th
+            canvas = canvas.resize((int(tw * s), 1024), Image.LANCZOS)
+        return canvas
+    except Exception:
+        return img
+
+
 def _set(job_id, **fields):
     with _lock:
         if job_id in _jobs:
@@ -79,10 +108,16 @@ def _evict():
 
 def _worker():
     while True:
-        job_id, person, garment, category = _queue.get()
+        job_id, person, garment, category, opts = _queue.get()
         _set(job_id, status="running")
         try:
-            result = _pipeline(person_image=person, garment_image=garment, category=category, garment_photo_type=os.environ.get("VTON_GARMENT_TYPE", "flat-lay"))
+            if os.environ.get("VTON_PREP", "1") == "1" and not opts.get("noprep"):
+                garment = _prep_garment(garment)
+            kw = dict(garment_photo_type=opts.get("gtype") or os.environ.get("VTON_GARMENT_TYPE", "flat-lay"),
+                      num_timesteps=int(opts.get("steps") or os.environ.get("VTON_STEPS", "30")),
+                      guidance_scale=float(opts.get("guidance") or os.environ.get("VTON_GUIDANCE", "1.5")),
+                      segmentation_free=(opts.get("segfree") or os.environ.get("VTON_SEGFREE", "1")) in ("1", "true", True))
+            result = _pipeline(person_image=person, garment_image=garment, category=category, **kw)
             buf = io.BytesIO()
             result.images[0].save(buf, format="PNG")
             with _lock:
@@ -101,6 +136,7 @@ def health():
 
 @app.post("/jobs")
 def create_job(person: UploadFile = File(...), garment: UploadFile = File(...), category: str = Form(...),
+               steps: str = Form(""), guidance: str = Form(""), segfree: str = Form(""), gtype: str = Form(""), noprep: str = Form(""),
                x_local_token: str | None = Header(default=None)):
     _auth(x_local_token)
     if category not in CATEGORIES:
@@ -110,7 +146,7 @@ def create_job(person: UploadFile = File(...), garment: UploadFile = File(...), 
     with _lock:
         _jobs[job_id] = {"status": "queued", "error": None}
     try:
-        _queue.put_nowait((job_id, p, g, category))
+        _queue.put_nowait((job_id, p, g, category, {"steps": steps, "guidance": guidance, "segfree": segfree, "gtype": gtype, "noprep": noprep}))
     except queue.Full:
         with _lock:
             _jobs.pop(job_id, None)
