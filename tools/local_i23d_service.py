@@ -65,6 +65,47 @@ def health():
     return {"ok": True, "model_loaded": _model is not None}
 
 
+def _orient_up(mesh):
+    """TripoSR meshes of tall subjects come out with the long axis sideways: stand the long axis up (+Y) and put the wider end (shoulders) on top."""
+    import numpy as np
+    import trimesh
+    v = np.asarray(mesh.vertices)
+    ext = v.max(axis=0) - v.min(axis=0)
+    ax = int(np.argmax(ext))
+    if ax == 1 or ext[ax] < 1.25 * max(ext[i] for i in range(3) if i != ax):
+        return mesh                      # already upright, or not a tall subject
+    t = (v[:, ax] - v[:, ax].min()) / max(ext[ax], 1e-9)
+    others = [i for i in range(3) if i != ax]
+    def width(sel):
+        p = v[sel][:, others]
+        return float((p.max(axis=0) - p.min(axis=0)).sum()) if len(p) else 0.0
+    head_high = width(t > 0.75) >= width(t < 0.25)      # wider end = upper body
+    m = np.eye(4)
+    if ax == 0:                                           # x -> y
+        m[:2, :2] = [[0, -1], [1, 0]] if head_high else [[0, 1], [-1, 0]]
+    else:                                                 # z -> y
+        m[1:3, 1:3] = [[0, 1], [-1, 0]] if head_high else [[0, -1], [1, 0]]
+    mesh = mesh.copy()
+    mesh.apply_transform(m)
+    return mesh
+
+
+def _with_material(glb: bytes) -> bytes:
+    """trimesh writes vertex colours without a material; viewers then assume a fully metallic one and draw it black."""
+    import json, struct
+    n = struct.unpack("<I", glb[12:16])[0]
+    j = json.loads(glb[20:20 + n])
+    j["materials"] = [{"pbrMetallicRoughness": {"baseColorFactor": [1, 1, 1, 1], "metallicFactor": 0.0, "roughnessFactor": 0.85}, "doubleSided": True}]
+    for me in j.get("meshes", []):
+        for pr in me.get("primitives", []):
+            pr["material"] = 0
+    js = json.dumps(j, separators=(",", ":")).encode()
+    js += b" " * ((4 - len(js) % 4) % 4)
+    rest = glb[20 + n:]
+    out = glb[:12] + struct.pack("<I", len(js)) + glb[16:20] + js + rest
+    return out[:8] + struct.pack("<I", len(out)) + out[12:]
+
+
 @app.post("/convert")
 def convert(image: UploadFile = File(...), x_local_token: str | None = Header(default=None)):
     _auth(x_local_token)
@@ -81,9 +122,9 @@ def convert(image: UploadFile = File(...), x_local_token: str | None = Header(de
         meshes = _model.extract_mesh(scene_codes, True, resolution=_mc_resolution)
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "mesh.glb")
-            meshes[0].export(path)
+            _orient_up(meshes[0]).export(path)
             with open(path, "rb") as handle:
-                data = handle.read()
+                data = _with_material(handle.read())
         return Response(data, media_type="model/gltf-binary")
     except HTTPException:
         raise
