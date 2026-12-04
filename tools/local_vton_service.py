@@ -116,6 +116,7 @@ def _worker():
             kw = dict(garment_photo_type=opts.get("gtype") or os.environ.get("VTON_GARMENT_TYPE", "flat-lay"),
                       num_timesteps=int(opts.get("steps") or os.environ.get("VTON_STEPS", "30")),
                       guidance_scale=float(opts.get("guidance") or os.environ.get("VTON_GUIDANCE", "1.5")),
+                      seed=int(opts.get("seed") or os.environ.get("VTON_SEED", "42")),
                       segmentation_free=(opts.get("segfree") or os.environ.get("VTON_SEGFREE", "1")) in ("1", "true", True))
             result = _pipeline(person_image=person, garment_image=garment, category=category, **kw)
             buf = io.BytesIO()
@@ -136,7 +137,7 @@ def health():
 
 @app.post("/jobs")
 def create_job(person: UploadFile = File(...), garment: UploadFile = File(...), category: str = Form(...),
-               steps: str = Form(""), guidance: str = Form(""), segfree: str = Form(""), gtype: str = Form(""), noprep: str = Form(""),
+               steps: str = Form(""), guidance: str = Form(""), segfree: str = Form(""), gtype: str = Form(""), noprep: str = Form(""), seed: str = Form(""),
                x_local_token: str | None = Header(default=None)):
     _auth(x_local_token)
     if category not in CATEGORIES:
@@ -146,7 +147,7 @@ def create_job(person: UploadFile = File(...), garment: UploadFile = File(...), 
     with _lock:
         _jobs[job_id] = {"status": "queued", "error": None}
     try:
-        _queue.put_nowait((job_id, p, g, category, {"steps": steps, "guidance": guidance, "segfree": segfree, "gtype": gtype, "noprep": noprep}))
+        _queue.put_nowait((job_id, p, g, category, {"steps": steps, "guidance": guidance, "segfree": segfree, "gtype": gtype, "noprep": noprep, "seed": seed}))
     except queue.Full:
         with _lock:
             _jobs.pop(job_id, None)

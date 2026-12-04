@@ -123,9 +123,32 @@ def _paint_from_photo(mesh, photo):
     px = np.clip((cx0 + uu * (cx1 - cx0)).astype(int), 0, photo.width - 1)
     py = np.clip((ry1 - w * (ry1 - ry0)).astype(int), 0, photo.height - 1)
     rgb = np.asarray(photo.convert("RGB"))[py, px].astype(np.float32) / 255.0
+    # Only surfaces that face the camera take the photo's pixels. Sides and back get the colour of that height (a face or a
+    # logo must not be copied onto the back of the head, and sideways stretching would only smear the picture).
+    arr = np.asarray(photo.convert("RGB")).astype(np.float32) / 255.0
+    H = ry1 - ry0 + 1
+    rows = np.zeros((H, 3), np.float32)
+    last = np.array([0.5, 0.5, 0.5], np.float32)
+    for k in range(H):
+        yy = ry0 + k
+        sel = m[yy, cx0:cx1 + 1]
+        pix = arr[yy, cx0:cx1 + 1][sel]
+        if len(pix):
+            if k < 0.14 * H:                                       # head rows: hair, not the face
+                lum = pix.sum(axis=1)
+                pix = pix[np.argsort(lum)[:max(1, int(0.4 * len(pix)))]]
+            last = pix.mean(axis=0)
+        rows[k] = last
+    ker = np.ones(11, np.float32) / 11.0
+    padded = np.pad(rows, ((5, 5), (0, 0)), mode="edge")
+    rows = np.stack([np.convolve(padded[:, c], ker, mode="valid") for c in range(3)], axis=1)
+    ri = np.clip(py - ry0, 0, H - 1)
+    rowc = rows[ri]
     n = np.asarray(mesh.vertex_normals)
-    shade = np.where(n[:, 2] < -0.2, 0.8, 1.0)[:, None] if not flip else np.where(n[:, 2] > 0.2, 0.8, 1.0)[:, None]
-    lin = np.power(np.clip(rgb * shade, 0, 1), 2.2)           # glTF vertex colours are linear
+    nf = -n[:, 2] if flip else n[:, 2]                      # component toward the camera that took the photo
+    wf = np.clip((nf - 0.25) / 0.5, 0, 1)[:, None]
+    mixed = wf * rgb + (1 - wf) * rowc * 0.85
+    lin = np.power(np.clip(mixed, 0, 1), 2.2)               # glTF vertex colours are linear
     out = np.concatenate([(lin * 255).astype("uint8"), np.full((len(v), 1), 255, "uint8")], axis=1)
     mesh = mesh.copy()
     mesh.visual.vertex_colors = out
