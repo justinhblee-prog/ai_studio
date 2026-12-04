@@ -82,7 +82,7 @@ def _worker():
         job_id, person, garment, category = _queue.get()
         _set(job_id, status="running")
         try:
-            result = _pipeline(person_image=person, garment_image=garment, category=category)
+            result = _pipeline(person_image=person, garment_image=garment, category=category, garment_photo_type=os.environ.get("VTON_GARMENT_TYPE", "flat-lay"))
             buf = io.BytesIO()
             result.images[0].save(buf, format="PNG")
             with _lock:
