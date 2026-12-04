@@ -100,6 +100,55 @@ if _IMG_ROOT:
     print(f"library pictures: {len(BLOB_MAP)} default entries answered from {_root} (models {len(_models)}, tops {len(_kinds['tops'])}, bottoms {len(_kinds['bottoms'])}, dresses {len(_kinds['dress'])})", flush=True)
 
 
+# Local demo only: one GPU (8 GB) cannot hold the try-on engine and the 3D engine at once, so the page asks this server to swap them (AIS_ENGINE_SWITCH=1).
+ENGINE_SWITCH = os.environ.get("AIS_ENGINE_SWITCH", "") == "1"
+_ENG = {
+    "vton": {"port": 8900, "match": "local_vton_service", "dir": os.environ.get("AIS_VTON_DIR", str(Path.home() / "fashn-vton-1.5")),
+             "py": None, "script": "local_vton_service.py"},
+    "i23d": {"port": 8901, "match": "local_i23d_service", "dir": os.environ.get("AIS_I23D_DIR", r"C:\dev\ais_local\i23d\TripoSR"),
+             "py": None, "script": "local_i23d_service.py"},
+}
+_eng_lock = __import__("threading").Lock()
+
+
+def _healthy(port):
+    try:
+        import urllib.request
+        return urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=2).status == 200
+    except Exception:
+        return False
+
+
+def switch_engine(which):
+    import subprocess, time
+    if not ENGINE_SWITCH or which not in _ENG:
+        return False, "switch disabled"
+    with _eng_lock:
+        e, other = _ENG[which], _ENG["i23d" if which == "vton" else "vton"]
+        if _healthy(e["port"]) and not _healthy(other["port"]):
+            return True, "already running"
+        subprocess.run(["powershell", "-NoProfile", "-Command",
+                        "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Where-Object {$_.CommandLine -match '" + other["match"] + "'} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"],
+                       capture_output=True, timeout=30)
+        time.sleep(3)
+        if not _healthy(e["port"]):
+            d = Path(e["dir"])
+            py = d / ".venv" / "Scripts" / "python.exe"
+            if not py.is_file():
+                py = d.parent / "venv" / "Scripts" / "python.exe"
+            if not py.is_file():
+                return False, "python not found"
+            out = open(d / "svc_out.log", "ab")
+            err = open(d / "svc_err.log", "ab")
+            subprocess.Popen([str(py), e["script"]], cwd=str(d), stdout=out, stderr=err, stdin=subprocess.DEVNULL,
+                             creationflags=0x08000000 | 0x00000008)
+        for _ in range(90):
+            if _healthy(e["port"]):
+                return True, "started"
+            time.sleep(2)
+        return False, "engine did not become ready"
+
+
 class H(http.server.SimpleHTTPRequestHandler):
     def translate_path(self, path):
         p = path.split("?")[0]
@@ -112,6 +161,17 @@ class H(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_GET(self):
+        if self.path.startswith("/__engine/"):
+            ok, info = (False, "forbidden")
+            if self.headers.get("X-Ais-Demo") == "1":
+                ok, info = switch_engine(self.path.split("?")[0].split("/")[2])
+            body = json.dumps({"ok": ok, "info": info}).encode()
+            self.send_response(200 if ok else 503)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         p = self.translate_path(self.path)
         if p.endswith(".html") and Path(p).is_file():
             raw = Path(p).read_bytes()
