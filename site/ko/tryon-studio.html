@@ -145,7 +145,7 @@ function liveTryon(p){msg('\uC2DC\uCC29 \uC774\uBBF8\uC9C0\uB97C \uB9CC\uB4DC\uB
   return fetch(B+'/v1/generation-jobs',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},H),body:JSON.stringify({workspace_id:C.workspaceId,model_item_id:its[0].item_id,garment_item_id:its[1].item_id,category:cat})}).then(js)}).then(function(job){
   function poll(n){return fetch(B+'/v1/generation-jobs/'+encodeURIComponent(job.job_id),{headers:H}).then(js).then(function(j){if(j.status==='succeeded')return j;if(j.status==='failed'||j.status==='cancelled')throw j;if(n>150)throw {code:'TIMEOUT'};return sleep(2000).then(function(){return poll(n+1)})})}
   return poll(0)}).then(function(j){return fetch(B+'/v1/generation-jobs/'+encodeURIComponent(j.job_id)+'/output',{headers:H})}).then(function(r){if(!r.ok)throw {code:'OUTPUT'};return r.blob()}).then(function(b){return new Promise(function(ok){var fr=new FileReader();fr.onload=function(){ok({image:fr.result})};fr.readAsDataURL(b)})}).catch(fail)}
-$('go').onclick=function(){
+$('go').onclick=function(){var _t=Date.now();if(window.__goT&&_t-window.__goT<5000)return;window.__goT=_t;
  var _n=ids("garment").length+ids("prop").length;if(wm==="single"&&_n>1)return msg("단품 착용은 의류 1점만 가능합니다. 여러 점은 코디 착용을 고르세요.");if(_n>10)return msg("코디 착용은 최대 10점까지입니다.");
  if(!M||!G)return msg('모델 사진과 의류 사진을 모두 골라 주세요.');
  if(!fromLib&&!$('rights').checked)return msg('사용 권리 확인에 체크해 주세요.');
