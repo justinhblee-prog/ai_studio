@@ -129,7 +129,7 @@ def switch_engine(which):
             return True, "already running"
         subprocess.run(["powershell", "-NoProfile", "-Command",
                         "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Where-Object {$_.CommandLine -match '" + other["match"] + "'} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"],
-                       capture_output=True, timeout=30)
+                       capture_output=True, timeout=30, creationflags=0x08000000)
         time.sleep(3)
         if not _healthy(e["port"]):
             d = Path(e["dir"])
