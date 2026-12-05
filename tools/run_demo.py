@@ -105,7 +105,7 @@ ENGINE_SWITCH = os.environ.get("AIS_ENGINE_SWITCH", "") == "1"
 _ENG = {
     "vton": {"port": 8900, "match": "local_vton_service", "dir": os.environ.get("AIS_VTON_DIR", str(Path.home() / "fashn-vton-1.5")),
              "py": None, "script": "local_vton_service.py"},
-    "i23d": {"port": 8901, "match": "local_i23d_service", "dir": os.environ.get("AIS_I23D_DIR", r"C:\dev\ais_local\i23d\TripoSR"),
+    "i23d": {"port": 8901, "match": "local_i23d_service", "dir": os.environ.get("AIS_I23D_DIR", r"C:\dev\ais_local\sf3d"),
              "py": None, "script": "local_i23d_service.py"},
 }
 _eng_lock = __import__("threading").Lock()
@@ -134,6 +134,8 @@ def switch_engine(which):
         if not _healthy(e["port"]):
             d = Path(e["dir"])
             py = d / ".venv" / "Scripts" / "python.exe"
+            if not py.is_file():
+                py = d / "venv" / "Scripts" / "python.exe"
             if not py.is_file():
                 py = d.parent / "venv" / "Scripts" / "python.exe"
             if not py.is_file():
