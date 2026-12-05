@@ -1,0 +1,78 @@
+# 로컬 엔진 데모 작업 기록 (2026-12-03 ~ 12-05)
+
+브랜치 `local-vton-provider` (GitHub: justinhblee-prog/ai_studio). 작업 폴더 `C:\dev\ai_studio_wt\local_vton`.
+목적: 라이브러리 UI의 "입혀 보기"와 "사진으로 3D"를 이 PC(RTX 3070 Ti 8GB)의 실제 엔진에 연결해 데모한다. **데모 전용**이며 운영(프로덕션) 경로가 아니다.
+
+## 1. 구성
+
+| 부분 | 내용 | 위치 |
+|---|---|---|
+| 시착 엔진 | FASHN VTON v1.5 (로컬, 포트 8900) | `C:\Users\justo\fashn-vton-1.5`, 서비스 코드 `tools/local_vton_service.py` |
+| 3D 엔진 | **Stable Fast 3D** (로컬, 포트 8901) | `C:\dev\ais_local\sf3d`, 서비스 코드 `tools/local_i23d_service.py` |
+| 서버 | 엔진 컨테이너 `ais-engine-demo` (포트 8800), 공급자 `local_vton`, `local_i23d` | `app/providers/local_vton.py`, `local_i23d.py` |
+| 데모 서버 | 페이지 서버 (포트 4782) + 엔진 전환 | `tools/run_demo.py` |
+| 화면 | 입혀 보기, 3D Studio (한국어 페이지만) | `site/ko/tryon-studio.html`, `site/ko/studio-3d.html` |
+
+GPU가 8GB라서 **시착 엔진과 3D 엔진을 동시에 올리지 않는다.** 데모 서버가 `/__engine/vton`, `/__engine/i23d`로 하나씩 켜고 끈다.
+
+## 2. 데모 서버 켜는 법 (PowerShell)
+
+```powershell
+cd C:\dev\ai_studio_wt\local_vton
+$env:AIS_DEMO_PROVIDER='local_vton'
+$env:AIS_LOCAL_I23D_URL='http://host.docker.internal:8901'
+$env:AIS_DEMO_IMAGES='C:\Users\justo\OneDrive\Documents\0. Project\1. AI Studio'
+$env:AIS_ENGINE_SWITCH='1'
+python tools\run_demo.py        # 페이지: http://127.0.0.1:4782/ko/tryon-studio.html
+```
+
+엔진은 화면에서 필요할 때 자동으로 전환된다. 수동으로 켜려면 시착은 `fashn-vton-1.5\.venv\Scripts\python.exe local_vton_service.py`, 3D는 `sf3d\venv\Scripts\python.exe local_i23d_service.py`.
+
+## 3. 사용 흐름
+
+1. 입혀 보기에서 모델과 의류를 고르고 권리 확인을 체크한 뒤 보라색 버튼을 누른다. 5초 안의 재클릭은 무시된다.
+2. 결과가 나오면 "시착 완료" 문구와 왼쪽 아래 **"3D로 만들기"** 버튼이 뜬다.
+3. 버튼을 누르면 3D Studio로 넘어가 결과 이미지로 3D를 만든다. 끝나면 "3D 완료" 문구가 뜬다.
+
+## 4. 한 일
+
+- 시착: 안내 문구가 닫힌 패널 안에 있어 안 보이던 문제를 화면 위 토스트로 해결. 진행·완료 안내, 중복 클릭 방지 추가.
+- 시착 품질: 옷 사진을 `flat-lay`로 처리, 옷 사진 자동 정리(배경 여백 자르기, 3:4 비율, 확대) 추가. 작업별 조정 항목(steps, guidance, segfree, seed 등)을 서비스에 열어 둠.
+- 3D: 시착 결과 → 3D 자동 연결, 엔진 자동 전환(창이 뜨지 않게 처리).
+- 3D 엔진 교체: TripoSR → Stable Fast 3D. TripoSR은 누워서 나오고(축 문제), 재질이 없어 검게 보이고, 뒷면에 얼굴이 복사되고, 얼굴·손·팔이 뭉개졌다. SF3D는 서 있고, 질감이 있고, 뒷면이 자연스럽다.
+- 이미지: v77 소스 빌드의 카탈로그 이미지(webp) 175개를 `site/img`에 추가.
+- 기존 TripoSR 폴더와 모델 캐시(약 1.6GB) 삭제.
+
+## 5. 확인 결과
+
+| 항목 | 결과 |
+|---|---|
+| 시착 (로컬 엔진, 빨간 티) | 몸에 입혀지나 납작하고 박스형. 단색 도형 같은 옷 사진은 질감이 없어 핏이 부자연스러움 |
+| 3D (SF3D, 같은 사진) | 앞·옆·뒤 렌더링으로 확인. 약 17초(첫 실행), 켜진 뒤 2~3초, GPU 약 6.2GB |
+| 서버 전체 흐름 | 업로드 → 3D 작업 → 검증 → 내보내기 성공 (2.5초, 434KB, 질감 포함) |
+| 엔진 전환 | 시착 ↔ 3D 양방향 확인 (약 25~50초) |
+
+**아직 확인하지 못한 것:** 브라우저에서 버튼을 눌러 보는 전체 화면 흐름, 영문 페이지(`site/en`), 전체 테스트 스위트(221개 파일), 옷 30벌 일괄 시착.
+
+## 6. 결정과 한계
+
+- **유료 클라우드 시착(FASHN v1.6, Try-On Max)은 보류.** 건당 약 $0.075~0.375. 사진이 외부로 전송되고 모델 사진 3장의 사용 권리가 미확인이라 먼저 정리가 필요하다.
+- 로컬 시착(v1.5)은 해상도가 낮고(약 576×864) 핏이 약해 **시연용으로만** 쓴다.
+- SF3D는 Stability AI 커뮤니티 라이선스: 연 매출 1백만 달러 미만 무료, 초과 시 기업 계약. 사진 한 장으로 추정하므로 손가락·보이지 않는 면은 부정확하다.
+- 3D 후보 조사: Hunyuan3D는 EU·영국·**한국에서 사용 허가 범위 밖**, TRELLIS 2·LHM(14GB~)·PSHuman(40GB~)은 8GB GPU로는 어려움.
+- 데모 이미지: 기본 라이브러리의 의류 36개는 실제 사진 4장을 돌려 쓴다(이름과 사진이 맞지 않음). 실제 이미지 102장(`LIBRARY_IMAGE_SPEC.md`)이 필요하다.
+
+## 7. 남은 일
+
+1. 브라우저에서 시착 → 3D 전체 흐름 확인 (사용자 확인 대기).
+2. 영문 페이지에 같은 연결 반영.
+3. 전체 테스트 스위트 확정, 30벌 일괄 시착.
+4. 모델 사진 3장의 사용 권리 확인(데모 전용 유지).
+5. 시착 품질: 질감 있는 실제 상품 사진으로 비교, 필요하면 클라우드 엔진 비교(유료).
+6. 서비스용 GPU(24GB 이상 임대 등) 검토 — 사람 전용 3D 모델(LHM 등)을 쓰려면 필요.
+
+## 8. 설치 내역 (이 PC)
+
+- Visual Studio Build Tools 2022 (C++): SF3D의 C++ 부품(`texture_baker`, `uv_unwrapper`) 빌드용.
+- `sf3d\venv`: torch 2.6.0+cu124와 SF3D 요구 패키지. 질감 부품은 CUDA 도구가 없어 CPU로 빌드했고, 설치된 `texture_baker/baker.py`를 CPU 호출 후 GPU로 되돌리게 고쳤다(`site-packages` 안의 수정이라 환경을 다시 만들면 다시 필요).
+- 모델 파일: `sf3d\weights` (접근 신청이 필요 없는 `cocktailpeanut/sf3d` 사본).
