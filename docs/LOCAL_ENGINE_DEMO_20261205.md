@@ -8,7 +8,7 @@
 | 부분 | 내용 | 위치 |
 |---|---|---|
 | 시착 엔진 | FASHN VTON v1.5 (로컬, 포트 8900) | `C:\Users\justo\fashn-vton-1.5`, 서비스 코드 `tools/local_vton_service.py` |
-| 3D 엔진 | **Stable Fast 3D** (로컬, 포트 8901) | `C:\dev\ais_local\sf3d`, 서비스 코드 `tools/local_i23d_service.py` |
+| 3D 엔진 | **TRELLIS.2 4B** (로컬, 포트 8901) — 12-06에 Stable Fast 3D에서 교체 | `C:\dev\ais_local\trellis2`, 서비스 코드 `tools/local_i23d_service.py` (SF3D 버전은 `tools/local_i23d_service_sf3d.py`) |
 | 서버 | 엔진 컨테이너 `ais-engine-demo` (포트 8800), 공급자 `local_vton`, `local_i23d` | `app/providers/local_vton.py`, `local_i23d.py` |
 | 데모 서버 | 페이지 서버 (포트 4782) + 엔진 전환 | `tools/run_demo.py` |
 | 화면 | 입혀 보기, 3D Studio (한국어 페이지만) | `site/ko/tryon-studio.html`, `site/ko/studio-3d.html` |
@@ -78,3 +78,41 @@ python tools\run_demo.py        # 페이지: http://127.0.0.1:4782/ko/tryon-stud
 - Visual Studio Build Tools 2022 (C++): SF3D의 C++ 부품(`texture_baker`, `uv_unwrapper`) 빌드용.
 - `sf3d\venv`: torch 2.6.0+cu124와 SF3D 요구 패키지. 질감 부품은 CUDA 도구가 없어 CPU로 빌드했고, 설치된 `texture_baker/baker.py`를 CPU 호출 후 GPU로 되돌리게 고쳤다(`site-packages` 안의 수정이라 환경을 다시 만들면 다시 필요).
 - 모델 파일: `sf3d\weights` (접근 신청이 필요 없는 `cocktailpeanut/sf3d` 사본).
+
+## 9. 3D 엔진 교체: Stable Fast 3D → TRELLIS.2 (2026-12-06)
+
+### 비교 (같은 빨간 티 시착 이미지)
+
+| 엔진 | 정점 수 | 시간 | GPU 메모리 | 평가 |
+|---|---|---|---|---|
+| Stable Fast 3D | 약 5천 | 약 44초 | 약 6.2GB | 저폴리곤. 뒷면은 괜찮고 옆면은 납작 |
+| SPAR3D (SF3D 후속) | 약 5천 | 39초 | 6.8GB (`--low-vram-mode`) | SF3D와 큰 차이 없음. 옆면에서 팔이 앞으로 튀어나옴. 채택 안 함 |
+| **TRELLIS.2** | 약 16만(서비스 기본은 6만 면으로 축소) | 직접 실행 112초, 서비스(모델 로딩 후) 약 50초 | 생성 단계 3.2GB | 머리카락·주름·신발·손이 확실히 좋음. 채택 |
+
+비교 이미지: `C:\dev\ais_local\cmp\v_compare3.png` (맨 아래 줄이 TRELLIS.2, 보는 방향이 앞뒤 반대라 오른쪽이 정면).
+이전 엔진들의 "얼굴이 양쪽에 있는 괴물" 문제는 TRELLIS.2에서 없다.
+
+### 설치와 구성
+
+- 코드: 커뮤니티 포크 `IgorAherne/TRELLIS.2-stableprojectorz` (Windows용 사전 빌드 패키지 포함, MIT). 설치 위치 `C:\dev\ais_local\trellis2` (Python 3.11 venv, torch 2.8 + CUDA 12.8, `install.py`로 설치·검증).
+- 모델: Hugging Face `microsoft/TRELLIS.2-4B`를 처음 실행할 때 자동으로 받는다. 보조 모델(dinov3, RMBG-2.0)은 포크의 GitHub 릴리스에서 받는다. 토큰 불필요.
+- 서비스: `local_i23d_service.py` (포트 8901, `/health`, `/convert`, 형식은 SF3D 때와 같음). 환경변수 `I23D_FACES`(기본 60000), `I23D_TEXTURE_SIZE`(2048), `I23D_PIPELINE`(1024_cascade), `I23D_SEED`(42).
+- 8GB GPU: 생성 단계 최대 3.2GB. 후처리에서는 모델을 CPU로 내려서 메모리를 확보한다.
+- 포크의 Windows 호환 패치(`pipeline_worker._apply_patches`, flex_gemm의 triton 대체)를 그대로 호출한다. 이것 없이는 GLB 변환에서 `kernels.triton` 오류가 난다.
+- `run_demo.py`: 3D 엔진 기본 경로를 `trellis2`로, 엔진 대기 한도를 360초로 늘렸다 (모델 로딩 약 70초).
+- SPAR3D 시험 환경은 `C:\dev\ais_local\spar3d`에 남아 있다. 가중치는 Hugging Face 승인(gated)이 필요하고, `setuptools<81`, `flet==0.24.1`, `run.py`의 `reduction_count_type` 기본값 패치가 필요했다.
+
+### 브라우저 검증
+
+- 시착 66~106초(엔진 교체 포함), "시착 완료" 문구와 3D 버튼 정상.
+- 3D: 첫 회 239초 (엔진 교체와 모델 로딩 약 140초 + 변환), "3D 완료" 문구, 화면에 정면으로 표시, 페이지 오류 없음. 엔진이 이미 켜져 있으면 변환만 약 50~90초.
+- 서버 단독 경로(`e2e_3d.py`): 업로드→작업→GLB 내보내기 58초, GLB 약 9.4MB.
+- 검증을 겹쳐서 여러 개 동시에 돌리면 엔진 전환이 엇갈려 3D가 안 뜨는 것처럼 보인다. 한 번에 하나만 돌릴 것.
+
+### 주의와 남은 일
+
+- **라이선스**: TRELLIS.2 코드와 가중치는 MIT. 그러나 텍스처 굽기에 쓰는 `nvdiffrast`는 NVIDIA 소스 코드 라이선스(비상업용)다. 데모·내부 평가에는 무방하지만 유료 서비스 전에는 NVIDIA에 상용 사용을 확인하거나 대체 경로를 찾아야 한다.
+- 기본 라이브러리의 옷 이미지는 여러 벌이 한 장에 든 시트라서 시착과 3D 결과가 지저분하다(3D가 그대로 반영). 단품 사진으로 교체 필요.
+- GLB가 약 9.4MB(텍스처 2048). 웹 배포용으로는 `I23D_TEXTURE_SIZE`/`I23D_FACES`를 줄여야 한다.
+- 처음 3D를 만들 때 약 4분 걸린다는 안내 문구가 필요하다.
+- SF3D 환경(`sf3d`)과 SPAR3D 환경은 아직 지우지 않았다.

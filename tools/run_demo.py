@@ -105,7 +105,7 @@ ENGINE_SWITCH = os.environ.get("AIS_ENGINE_SWITCH", "") == "1"
 _ENG = {
     "vton": {"port": 8900, "match": "local_vton_service", "dir": os.environ.get("AIS_VTON_DIR", str(Path.home() / "fashn-vton-1.5")),
              "py": None, "script": "local_vton_service.py"},
-    "i23d": {"port": 8901, "match": "local_i23d_service", "dir": os.environ.get("AIS_I23D_DIR", r"C:\dev\ais_local\sf3d"),
+    "i23d": {"port": 8901, "match": "local_i23d_service", "dir": os.environ.get("AIS_I23D_DIR", r"C:\dev\ais_local\trellis2"),
              "py": None, "script": "local_i23d_service.py"},
 }
 _eng_lock = __import__("threading").Lock()
@@ -144,7 +144,7 @@ def switch_engine(which):
             err = open(d / "svc_err.log", "ab")
             subprocess.Popen([str(py), e["script"]], cwd=str(d), stdout=out, stderr=err, stdin=subprocess.DEVNULL,
                              creationflags=0x08000000 | 0x00000008)
-        for _ in range(90):
+        for _ in range(180):
             if _healthy(e["port"]):
                 return True, "started"
             time.sleep(2)
