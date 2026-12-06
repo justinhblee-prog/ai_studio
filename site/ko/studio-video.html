@@ -15,6 +15,7 @@
 <script>(function(){var R=document.documentElement,t=null;function g(){var v=null;try{v=localStorage.getItem("theme")}catch(e){}if(v!=="dark"&&v!=="light"){var m=/(?:^|;)aisTheme=(dark|light)/.exec(window.name||"");v=m?m[1]:null}return v}function w(v){try{localStorage.setItem("theme",v)}catch(e){}window.name=(window.name||"").replace(/(?:^|;)aisTheme=(dark|light)/,"")+";aisTheme="+v}var q=/[?&]th=(dark|light)/.exec(location.search);t=q?q[1]:g();if(q)w(t);if(t===null){t="light";w(t)}window.__aisTheme=t;R.setAttribute("data-theme",t);try{new MutationObserver(function(){var v=window.__aisTheme;if(v&&R.getAttribute("data-theme")!==v)R.setAttribute("data-theme",v)}).observe(R,{attributes:true,attributeFilter:["data-theme"]})}catch(e){}window.addEventListener("pageshow",function(){var v=g();if(v){window.__aisTheme=v;R.setAttribute("data-theme",v)}});window.addEventListener("storage",function(e){if(e.key==="theme"&&(e.newValue==="dark"||e.newValue==="light")){window.__aisTheme=e.newValue;R.setAttribute("data-theme",e.newValue)}})})()</script>
 <script src="../assets/ais.js"></script>
 <script src="../assets/lib.js"></script>
+<script src="../assets/catalog.js"></script>
 </head>
 <body data-app="1"><script>/*v149 깜빡임 방지*/try{if(localStorage.getItem('ais_session'))document.body.classList.add('wide','fs','fs-pending')}catch(e){}setTimeout(function(){document.body.classList.remove('fs-pending')},2500);</script>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -151,7 +152,7 @@ var ov=$('out');if(ov){$('vstage').appendChild(ov)}}go()})();</script>
 if(st.__fan)return;st.__fan=1;var h=document.createElement('div');h.id='lpvid';document.body.appendChild(h);var seen={};
 try{var lp=AISLIB.mount(h,{kinds:['model','render','garment','prop','bg','pose'],multi:{},rightsEl:rt,onUploadBlocked:function(){if(typeof msg==='function')msg('먼저 사진 사용 허락 칸에 체크해 주세요.')},onChange:function(sl){Object.keys(sl).forEach(function(k){(sl[k]||[]).forEach(function(id){if(seen[id])return;seen[id]=1;var it=AISLIB.get(id);if(!it)return;if(__vhas('lib:'+it.id))return;__vtogL(it)})});
 /*해제된 항목은 목록에서도 제거*/var now={};Object.keys(sl).forEach(function(k){(sl[k]||[]).forEach(function(id){now[id]=1})});Object.keys(seen).forEach(function(id){if(seen[id]&&!now[id]){seen[id]=0;var it=AISLIB.get(id);if(it&&__vhas('lib:'+it.id))__vtogL(it)}})}});
-AISLIB.picker(st,{lp:h._lp||lp,slots:['model','top','bot','dress','prop','bg','pose','render'],rightsEl:rt})}catch(e){console.warn('fanvid',e)}}go(0)})();
+AISLIB.picker(st,{lp:h._lp||lp,style:true,slots:['model','top','bot','dress','prop','bg','pose','render'],rightsEl:rt})}catch(e){console.warn('fanvid',e)}}go(0)})();
 </script>
 </body>
 </html>

@@ -15,6 +15,7 @@
 <script>(function(){var R=document.documentElement,t=null;function g(){var v=null;try{v=localStorage.getItem("theme")}catch(e){}if(v!=="dark"&&v!=="light"){var m=/(?:^|;)aisTheme=(dark|light)/.exec(window.name||"");v=m?m[1]:null}return v}function w(v){try{localStorage.setItem("theme",v)}catch(e){}window.name=(window.name||"").replace(/(?:^|;)aisTheme=(dark|light)/,"")+";aisTheme="+v}var q=/[?&]th=(dark|light)/.exec(location.search);t=q?q[1]:g();if(q)w(t);if(t===null){t="light";w(t)}window.__aisTheme=t;R.setAttribute("data-theme",t);try{new MutationObserver(function(){var v=window.__aisTheme;if(v&&R.getAttribute("data-theme")!==v)R.setAttribute("data-theme",v)}).observe(R,{attributes:true,attributeFilter:["data-theme"]})}catch(e){}window.addEventListener("pageshow",function(){var v=g();if(v){window.__aisTheme=v;R.setAttribute("data-theme",v)}});window.addEventListener("storage",function(e){if(e.key==="theme"&&(e.newValue==="dark"||e.newValue==="light")){window.__aisTheme=e.newValue;R.setAttribute("data-theme",e.newValue)}})})()</script>
 <script src="../assets/ais.js"></script>
 <script src="../assets/lib.js"></script>
+<script src="../assets/catalog.js"></script>
 </head>
 <body data-app="1"><script>/*v149 깜빡임 방지*/try{if(localStorage.getItem('ais_session'))document.body.classList.add('wide','fs','fs-pending')}catch(e){}setTimeout(function(){document.body.classList.remove('fs-pending')},2500);</script>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -475,7 +476,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <style id="fan-photo-css">#stage.pk-stage .pk-rail.pk-fan{left:auto!important;right:46px!important}</style>
 <script id="fan-photo-js">
 (function(){function go(n){var st=document.getElementById('stage'),lp=document.getElementById('lpph');if(!st||!lp||!lp._lp||!window.AISLIB||!AISLIB.picker){if(n<40)return setTimeout(function(){go(n+1)},250);return}
-if(st.__fan)return;st.__fan=1;try{AISLIB.picker(st,{lp:lp._lp,slots:['model','top','bot','dress','prop','bg','pose','render'],rightsEl:document.getElementById('rights')})}catch(e){console.warn('fanph',e)}}go(0)})();
+if(st.__fan)return;st.__fan=1;try{AISLIB.picker(st,{lp:lp._lp,style:true,slots:['model','top','bot','dress','prop','bg','pose','render'],rightsEl:document.getElementById('rights')})}catch(e){console.warn('fanph',e)}}go(0)})();
 </script>
 </body>
 </html>
