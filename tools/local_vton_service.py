@@ -99,6 +99,37 @@ def _set(job_id, **fields):
             _jobs[job_id].update(fields)
 
 
+# Put the original pixels back everywhere except the garment area. The model draws the whole picture again, so the face, hair, hands, legs,
+# shoes and background drift a little from the photo; only the clothing (and the arms or legs it uncovers) should come from the model.
+# It also brings the full resolution of the photo back (the model answers at 576 x 768).
+_COVER_EXTRA = {"tops": ["arms"], "bottoms": ["legs"], "one-pieces": ["arms", "legs"]}
+
+
+def _restore(person: Image.Image, result: Image.Image, category: str) -> Image.Image:
+    import numpy as np
+    import cv2
+    from fashn_human_parser import BODY_COVERAGE_TO_LABELS, CATEGORY_TO_BODY_COVERAGE, LABELS_TO_IDS
+    hp = _pipeline.hp_model
+    w, h = person.size
+    res = result.resize((w, h), Image.LANCZOS)
+    names = list(BODY_COVERAGE_TO_LABELS[CATEGORY_TO_BODY_COVERAGE[category]]) + _COVER_EXTRA[category]
+    ids = [LABELS_TO_IDS[n] for n in names]
+
+    def parse(img):
+        seg = np.asarray(hp.predict(img))
+        if seg.shape != (h, w):
+            seg = cv2.resize(seg.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST)
+        return np.isin(seg, ids)
+
+    mask = parse(person) | parse(result)
+    k = max(3, int(round(min(w, h) / 160)))
+    mask = cv2.dilate(mask.astype(np.uint8), np.ones((k, k), np.uint8)).astype(np.float32)
+    sigma = max(1.5, min(w, h) / 400)
+    mask = cv2.GaussianBlur(mask, (0, 0), sigma)[..., None]
+    out = np.asarray(res).astype(np.float32) * mask + np.asarray(person).astype(np.float32) * (1.0 - mask)
+    return Image.fromarray(np.clip(out + 0.5, 0, 255).astype(np.uint8))
+
+
 def _evict():
     with _lock:
         while len(_jobs) > KEEP_JOBS:
@@ -119,8 +150,14 @@ def _worker():
                       seed=int(opts.get("seed") or os.environ.get("VTON_SEED", "42")),
                       segmentation_free=(opts.get("segfree") or os.environ.get("VTON_SEGFREE", "1")) in ("1", "true", True))
             result = _pipeline(person_image=person, garment_image=garment, category=category, **kw)
+            out_img = result.images[0]
+            if (opts.get("restore") or os.environ.get("VTON_RESTORE", "1")) in ("1", "true"):
+                try:
+                    out_img = _restore(person, out_img, category)
+                except Exception:   # never lose the result because of the extra step
+                    pass
             buf = io.BytesIO()
-            result.images[0].save(buf, format="PNG")
+            out_img.save(buf, format="PNG")
             with _lock:
                 _results[job_id] = buf.getvalue()
             _set(job_id, status="succeeded")
@@ -137,7 +174,7 @@ def health():
 
 @app.post("/jobs")
 def create_job(person: UploadFile = File(...), garment: UploadFile = File(...), category: str = Form(...),
-               steps: str = Form(""), guidance: str = Form(""), segfree: str = Form(""), gtype: str = Form(""), noprep: str = Form(""), seed: str = Form(""),
+               steps: str = Form(""), guidance: str = Form(""), segfree: str = Form(""), gtype: str = Form(""), noprep: str = Form(""), seed: str = Form(""), restore: str = Form(""),
                x_local_token: str | None = Header(default=None)):
     _auth(x_local_token)
     if category not in CATEGORIES:
@@ -147,7 +184,7 @@ def create_job(person: UploadFile = File(...), garment: UploadFile = File(...), 
     with _lock:
         _jobs[job_id] = {"status": "queued", "error": None}
     try:
-        _queue.put_nowait((job_id, p, g, category, {"steps": steps, "guidance": guidance, "segfree": segfree, "gtype": gtype, "noprep": noprep, "seed": seed}))
+        _queue.put_nowait((job_id, p, g, category, {"steps": steps, "guidance": guidance, "segfree": segfree, "gtype": gtype, "noprep": noprep, "seed": seed, "restore": restore}))
     except queue.Full:
         with _lock:
             _jobs.pop(job_id, None)
