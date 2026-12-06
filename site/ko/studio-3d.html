@@ -377,6 +377,7 @@ $('engClr').onclick=function(){try{localStorage.removeItem(K)}catch(e){}window.A
 #stage3>.sd-dock .sd-shut{width:auto;height:46px;padding:0 26px;border-radius:999px;border-width:0;gap:10px;font:700 15px var(--f-body);position:static;transform:none}
 #stage3>.sd-dock .sd-shut svg{width:20px;height:20px}
 #stage3>.sd-dock .sd-res{width:42px;height:42px;position:static}
+#stage3 .fz-hist{bottom:76px!important;max-width:calc(100% - 200px)}
 #stage3 .fz-dials{flex-direction:column;right:12px;bottom:78px;transform:scale(.8);transform-origin:right bottom}
 </style>
 <script id="dock-below-js">(function(){var n=0,iv=setInterval(function(){var d=document.querySelector("#stage3>.sd-dock");if(d||++n>60){clearInterval(iv);if(d){window.dispatchEvent(new Event("resize"));setTimeout(function(){window.dispatchEvent(new Event("resize"))},400)}}},150)})()</script><script src="../assets/ws-full.js"></script>
