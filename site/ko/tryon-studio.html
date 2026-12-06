@@ -371,7 +371,7 @@ pop.querySelectorAll('.wp-m [data-m]').forEach(function(b){b.onclick=function(){
 pop.querySelectorAll('[data-e]').forEach(function(b){b.onclick=function(){sel=b.dataset.e;if(api)api.set(sel==='a'?A:B,false);draw()}});
 pop.querySelectorAll('[data-d]').forEach(function(b){b.onclick=function(){dr=b.dataset.d;commit()}});
 draw();pop.querySelector('[data-x]').onclick=close;pop.querySelector('[data-r]').onclick=function(){delete IC[n];refresh();close()};
-var b=chip.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;var left=Math.max(8,Math.min(innerWidth-w-8,b.left));var top=b.top-h-8;if(top<8)top=Math.min(innerHeight-h-8,b.bottom+8);pop.style.left=left+'px';pop.style.top=top+'px'}
+var b=chip.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;var left=Math.max(8,Math.min(innerWidth-w-8,b.left));var top=b.top-h-8;if(top<8)top=Math.min(innerHeight-h-8,b.bottom+8);top=Math.max(8,Math.min(top,innerHeight-Math.min(h,innerHeight-16)-8));pop.style.left=left+'px';pop.style.top=top+'px'}
 document.addEventListener('click',function(e){var c=e.target.closest&&e.target.closest('.wear-c');if(c){e.stopPropagation();open(c);return}if(pop&&!e.target.closest('.wear-pop'))close()},true);addEventListener('keydown',function(e){if(e.key==='Escape')close()})})()</script>
 
 <script src="../assets/ws-wheel.js"></script>
