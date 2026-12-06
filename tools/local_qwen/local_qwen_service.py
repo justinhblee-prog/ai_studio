@@ -83,7 +83,7 @@ def _set(job_id, **f):
             _jobs[job_id].update(f)
 
 
-def _restore(person: Image.Image, result: Image.Image, category: str, slots: str = "") -> Image.Image:
+def _restore(person: Image.Image, result: Image.Image, category: str, slots: str = "", props: str = "") -> Image.Image:
     """Original pixels everywhere except the garment area, plus low-frequency colour harmonisation (same as restore_q2.py)."""
     import cv2
     import numpy as np
@@ -96,6 +96,8 @@ def _restore(person: Image.Image, result: Image.Image, category: str, slots: str
     if category == "outfit" and sl:   # only replace the kinds of garment the user actually picked; keep the rest of the person untouched
         cats = [c for c, k in (("tops", "top"), ("bottoms", "bot"), ("one-pieces", "dress")) if k in sl]
         extra_keys = (["arms", "hands"] if ("top" in sl or "dress" in sl) else []) + (["legs"] if ("bot" in sl or "dress" in sl) else []) + ["feet"]
+    # accessories the user picked (hat, bag, belt, scarf, glasses, jewelry): replace those regions too, otherwise the original photo's pixels erase them
+    extra_keys += [x.strip() for x in (props or "").split(",") if x.strip() in ("hat", "bag", "belt", "scarf", "glasses", "jewelry") and x.strip() not in extra_keys]
     names = [n for c in cats for n in BODY_COVERAGE_TO_LABELS[CATEGORY_TO_BODY_COVERAGE[c]]]
     names += [n for n in extra_keys if n not in names]
     ids = [LABELS_TO_IDS[n] for n in names if n in LABELS_TO_IDS]
@@ -405,7 +407,7 @@ def _worker():
             _t1 = time.time()
             if (opts.get("restore") or os.environ.get("VTON_RESTORE", "1")) in ("1", "true"):
                 try:
-                    out = _restore(person, out, category, opts.get("slots") or "")
+                    out = _restore(person, out, category, opts.get("slots") or "", opts.get("props") or "")
                 except Exception:   # never lose the result because of the extra step
                     out = out.resize(person.size, Image.LANCZOS)
             if _hx and (opts.get("color_target") or "garment") == "garment":
@@ -433,7 +435,7 @@ def health():
 @app.post("/jobs")
 def create_job(person: UploadFile = File(...), garment: UploadFile = File(...), category: str = Form(...),
                steps: str = Form(""), guidance: str = Form(""), segfree: str = Form(""), gtype: str = Form(""), noprep: str = Form(""),
-               seed: str = Form(""), restore: str = Form(""), sr: str = Form(""), color: str = Form(""), color_target: str = Form(""), color_names: str = Form(""), color_items: str = Form(""), slots: str = Form(""), x_local_token: str | None = Header(default=None)):
+               seed: str = Form(""), restore: str = Form(""), sr: str = Form(""), color: str = Form(""), color_target: str = Form(""), color_names: str = Form(""), color_items: str = Form(""), slots: str = Form(""), props: str = Form(""), x_local_token: str | None = Header(default=None)):
     _auth(x_local_token)
     if category not in CATEGORIES:
         raise HTTPException(422, f"category must be one of {sorted(CATEGORIES)}")
@@ -444,7 +446,7 @@ def create_job(person: UploadFile = File(...), garment: UploadFile = File(...), 
     with _lock:
         _jobs[job_id] = {"status": "queued", "error": None}
     try:
-        _queue.put_nowait((job_id, p, g, category, {"steps": steps, "seed": seed, "restore": restore, "color": color, "color_target": color_target, "color_names": color_names[:120], "color_items": color_items[:2000], "slots": slots[:40]}))
+        _queue.put_nowait((job_id, p, g, category, {"steps": steps, "seed": seed, "restore": restore, "color": color, "color_target": color_target, "color_names": color_names[:120], "color_items": color_items[:2000], "slots": slots[:40], "props": props[:60]}))
     except queue.Full:
         with _lock:
             _jobs.pop(job_id, None)
