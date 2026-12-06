@@ -154,5 +154,6 @@ try{var lp=AISLIB.mount(h,{kinds:['model','render','garment','prop','bg','pose']
 /*해제된 항목은 목록에서도 제거*/var now={};Object.keys(sl).forEach(function(k){(sl[k]||[]).forEach(function(id){now[id]=1})});Object.keys(seen).forEach(function(id){if(seen[id]&&!now[id]){seen[id]=0;var it=AISLIB.get(id);if(it&&__vhas('lib:'+it.id))__vtogL(it)}})}});
 AISLIB.picker(st,{lp:h._lp||lp,style:true,slots:['model','top','bot','dress','prop','bg','pose','render'],rightsEl:rt})}catch(e){console.warn('fanvid',e)}}go(0)})();
 </script>
+<script src="../assets/gen-loader.js"></script>
 </body>
 </html>
