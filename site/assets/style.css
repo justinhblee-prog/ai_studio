@@ -2330,3 +2330,5 @@ html.embed #wide{display:none}
 .pk-stage .pk-pnl .fz-g{grid-template-columns:repeat(auto-fill,minmax(74px,1fr))}
 .pk-stage .pk-pnl{padding:12px;font-size:clamp(12px,1.1vw,14px)}
 @media(max-width:900px){.pk-stage .pk-pnl .fz-q{height:30px}.pk-stage .pk-pnl .fz-f button{height:24px;font-size:12px;padding:0 9px}}
+
+/*style slot*/.fz-im{position:relative}.fz-im .pk-art{position:absolute;inset:0;display:block}.fz-im .pk-art svg{width:100%;height:100%}.fz-im img{position:relative}.pk-sc{flex-wrap:wrap}

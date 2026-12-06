@@ -472,5 +472,10 @@ function go(){var ed=document.getElementById('ed'),top=ed&&ed.querySelector('.fs
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go()})();</script>
 <script src="../assets/ws-full.js"></script>
 <script src="../assets/ws-wheel.js"></script>
+<style id="fan-photo-css">#stage.pk-stage .pk-rail.pk-fan{left:auto!important;right:46px!important}</style>
+<script id="fan-photo-js">
+(function(){function go(n){var st=document.getElementById('stage'),lp=document.getElementById('lpph');if(!st||!lp||!lp._lp||!window.AISLIB||!AISLIB.picker){if(n<40)return setTimeout(function(){go(n+1)},250);return}
+if(st.__fan)return;st.__fan=1;try{AISLIB.picker(st,{lp:lp._lp,slots:['model','garment','prop','render'],rightsEl:document.getElementById('rights')})}catch(e){console.warn('fanph',e)}}go(0)})();
+</script>
 </body>
 </html>
