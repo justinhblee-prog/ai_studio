@@ -2353,3 +2353,5 @@ body.pk-char .pk-stage.pk-pnl-open .pk-rail.pk-fan,body .pk-stage.pk-pnl-open .p
 body .pk-stage.pk-stage.pk-stage .pk-rail.pk-fan.pk-fan .pk-slot{position:relative!important;left:auto!important;top:auto!important;transform:none!important;flex:none;width:38px!important;height:38px!important;opacity:1!important;pointer-events:auto!important}
 body .pk-stage.pk-stage.pk-stage .pk-rail.pk-fan.pk-fan .pk-slot small{display:none}
 body .pk-stage.pk-stage.pk-stage .pk-pnl.pk-pnl{left:8px!important;right:8px!important;top:60px!important;bottom:8px!important;width:auto!important;height:auto!important;max-height:none!important;z-index:55!important}}
+
+/*pk-sel-char*/.mb-c>.pk-sel{position:absolute;left:176px;top:12px;margin:0;flex-direction:column;flex-wrap:nowrap;z-index:7;pointer-events:none}.mb-c>.pk-sel .pk-hint{display:none}
