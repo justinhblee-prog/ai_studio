@@ -142,7 +142,7 @@ var MAL={m1:1},SKN={m0:0,m1:1,m2:2,m3:0,m4:0,m5:1},HAIR={m0:0,m1:2,m2:2,m3:0,m4:
 var TOPT={g0:'tee',g1:'tee',g2:'long',g3:'long',g4:'long',g5:'long',g6:'jacket',g7:'jacket',g8:'jacket',g9:'jacket',g10:'dress',g11:'dress'},BOTT={g12:'pants',g13:'pants',g14:'skirt',g15:'skirt'},PRB={p2:1,p3:2,p4:16,p5:4,p9:8},PRN={p0:1,p1:1,p6:1,p7:1,p8:1,p10:1,p11:1,p12:1,p13:1,p14:1,p15:1,p16:1,p17:1,p18:1,p19:1,p20:1,p21:1};function mapShapes(){var TSH={tee:'tee',shirt:'long',knit:'long',hoodie:'long',jacket:'jacket',coat:'jacket',dress:'dress'},BSH={pants:'pants',skirt:'skirt',shorts:'shorts'};AISLIB.all().forEach(function(x){if(x.kind!=='garment'||!x.shape)return;if(TSH[x.shape])TOPT[x.id]=TSH[x.shape];else if(BSH[x.shape])BOTT[x.id]=BSH[x.shape]})}mapShapes();window.addEventListener('ais-lib-changed',mapShapes);
 function hx(h){return parseInt(String(h||'#888888').replace('#',''),16)}
 function refCard(m){var box=$('stage3'),c=$('phRef');if(!m){if(c)c.remove();return}var it=AISLIB.get(m);if(!it){if(c)c.remove();return}if(!c){c=document.createElement('figure');c.id='phRef';c.className='ph-ref';c.innerHTML='<button type="button" class="ph-sz" aria-label="크게">⤢</button><img alt=""><figcaption><b></b><small>사진 그대로의 3D 변환은 엔진 개발 중입니다. 지금은 피부·머리·체형을 맞춘 3D로 보여 줍니다.</small></figcaption>';box.appendChild(c);c.querySelector('.ph-sz').onclick=function(){c.classList.toggle('big');this.setAttribute('aria-label',c.classList.contains('big')?'작게':'크게')}}c.querySelector('img').src=it.full||it.src;c.querySelector('b').textContent='선택한 사진 모델 · '+(it.name||'')}
-function applyLib(s){
+function applyLib(s){window.__lastSel=s;
  refCard(s.model[0]);
  var g3=s['3d'][0],notes=[];
  if(g3){if(g3!==_lastGlb){_lastGlb=g3;window.__glbId=g3;AISLIB.getGlbUrl(g3).then(loadGLB).catch(function(){msg('이 파일은 이 브라우저에 없습니다. 다시 올려 주세요.')})}}
@@ -254,7 +254,7 @@ function patch(k,it,col){var p={};
  if(k==='top'||k==='dress'){if(TOPT[it.id])p.ts=TOPT[it.id];if(c!=null)p.top=c}else if(k==='bot'){if(BOTT[it.id])p.bs=BOTT[it.id];if(c!=null)p.bot=c;if(FIG.state().ts==='dress')p.ts='tee'}
  return p}
 var UND=[],RED=[];
-function commit(k,it,col){pre=null;var before=JSON.parse(JSON.stringify(FIG.state()));
+function commit(k,it,col){if(col==null&&it)(window.__arcPick=window.__arcPick||{})[k]=it;pre=null;var before=JSON.parse(JSON.stringify(FIG.state()));
  if(k==='bg'){bgTex(it.full||it.src,function(t){sc.background=t});return}
  if(XC.indexOf(k)>=0){try{AISCAT.set(k,it.raw&&it.raw[0]?it.id:it.id)}catch(e){}msg(T('3D 인형에는 표시되지 않고, 고른 값은 try-on·캐릭터 작업실에 반영됩니다.','Not shown on the 3D figure; the choice is used in Try-on and Character studios.'));return}if(k==='body'){bodyScale(it.id);return}
  if(k==='pose'){try{localStorage.setItem('ais_pose_3d',it.id)}catch(e){}msg(T('포즈는 3D 인물에는 표시되지 않고, 선택값만 기록됩니다.','Pose is not shown on the 3D figure; the choice is only recorded.'));return}
@@ -393,5 +393,19 @@ $('engClr').onclick=function(){try{localStorage.removeItem(K)}catch(e){}window.A
 function wrap(){if(typeof window.msg!=="function"||window.msg._t)return setTimeout(wrap,400);var o=window.msg;var n=function(t){try{show(t)}catch(e){}return o.apply(this,arguments)};n._t=1;window.msg=n}wrap()})();</script>
 
 <script src="../assets/gen-loader.js"></script>
+
+<script>/*arc-thumbs*/
+(function(){
+var C=window.AISCAT,L=window.AISLIB;if(!C||!L)return;
+function fix(im){return /^(https?:|\/|data:|\.\.)/.test(im)?im:'../'+im}
+function onerr(){return "if(this.dataset.alt&&this.src.indexOf(this.dataset.alt.slice(3))<0){this.src=this.dataset.alt}else{this.remove()}"}
+function styleThumb(k,st){var g=L.SCG.filter(function(x){return x[0]===k})[0];if(!g)return null;for(var i=0;i<g[2].length;i++){var c=g[2][i],v=st[c];if(Array.isArray(v))v=v[0];if(!v)continue;var items=(C.cats[c]||{}).items||[];for(var j=0;j<items.length;j++){if(items[j].id===v){var x=items[j],base=(x.raw&&x.raw[0])||x.id.replace(/^[a-z]+-/,'');return {src:fix(C.img(c,base)),alt:'../img/cat/'+c+'-'+base+'.webp'}}}}return null}
+function libThumb(k,s){if(!s)return null;var it=null;if(k==='model')it=s.model&&L.get(s.model[0]);else if(k==='prop')it=s.prop&&L.get(s.prop[0]);else if(k==='bg')it=s.bg&&L.get(s.bg[0]);else if(k==='top'||k==='dress'||k==='bot'){(s.garment||[]).forEach(function(id){var x=L.get(id);if(x&&!it&&L.slotOf(x)===k)it=x})}return it&&it.src?{src:it.src,alt:''}:null}
+var GRPS={hair:['hair','hcolor','htex'],face:['face','eyes','brow','nose','lip'],bodyg:['tone','skin','body'],look:['mood','acc'],age:['age'],model:['model'],top:['top'],dress:['dress'],bot:['bot'],prop:['prop'],pose:['pose'],bg:['bg'],lite:['lite'],cam:['cam']};
+function pickThumb(k){var P=window.__arcPick||{},g=GRPS[k]||[k];for(var i=0;i<g.length;i++){var it=P[g[i]];if(!it)continue;if(it.src||it.full)return {src:it.src||it.full,alt:''};var base=(it.raw&&it.raw[0])||String(it.id).replace(/^[a-z]+-/,'');return {src:fix(C.img(g[i],base)),alt:'../img/cat/'+g[i]+'-'+base+'.webp'}}return null}
+function paint(){var st=C.get(),s=window.__lastSel;document.querySelectorAll('.fz-ac').forEach(function(b){var k=b.getAttribute('data-k'),t=styleThumb(k,st)||pickThumb(k)||libThumb(k,s),sp=b.querySelector('span'),cur=sp.querySelector('img.fz-th');if(!t){if(cur)cur.remove();b.classList.remove('has');return}b.classList.add('has');if(cur&&cur.getAttribute('data-s')===t.src)return;if(cur)cur.remove();sp.style.position='relative';var im=document.createElement('img');im.className='fz-th';im.alt='';im.setAttribute('data-s',t.src);if(t.alt)im.dataset.alt=t.alt;im.setAttribute('onerror',onerr());im.style.cssText='position:absolute;inset:0;width:100%;height:100%;border-radius:50%;object-fit:cover;object-position:50% 15%';im.src=t.src;sp.appendChild(im)})}
+setInterval(paint,700);paint();
+})();
+</script>
 </body>
 </html>
