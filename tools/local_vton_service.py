@@ -105,13 +105,48 @@ def _set(job_id, **fields):
 _COVER_EXTRA = {"tops": ["arms"], "bottoms": ["legs"], "one-pieces": ["arms", "legs"]}
 
 
-def _restore(person: Image.Image, result: Image.Image, category: str) -> Image.Image:
+_sr_model = None
+
+
+def _sr_up(img: Image.Image, tile: int = 256, pad: int = 16) -> Image.Image:
+    """x4 super-resolution (Real-ESRGAN x4plus via spandrel), tiled to stay within ~1GB of GPU memory.
+    The weights file is looked up in VTON_SR_WEIGHTS (default: next to this script's sr folder)."""
+    import numpy as np
+    import torch
+    global _sr_model
+    if _sr_model is None:
+        from spandrel import ModelLoader
+        wp = os.environ.get("VTON_SR_WEIGHTS", r"C:\dev\ais_local\sr\RealESRGAN_x4plus.pth")
+        _sr_model = ModelLoader().load_from_file(wp).to("cuda").eval().half()
+    a = torch.from_numpy(np.asarray(img.convert("RGB")).astype(np.float32) / 255).permute(2, 0, 1)[None].half()
+    _, _, H, W = a.shape
+    out = torch.zeros(1, 3, H * 4, W * 4, dtype=torch.float16)
+    for y in range(0, H, tile):
+        for x in range(0, W, tile):
+            y0, x0 = max(0, y - pad), max(0, x - pad)
+            y1, x1 = min(H, y + tile + pad), min(W, x + tile + pad)
+            with torch.no_grad():
+                o = _sr_model(a[:, :, y0:y1, x0:x1].to("cuda")).cpu()
+            oy, ox = (y - y0) * 4, (x - x0) * 4
+            hh, ww = min(tile, H - y) * 4, min(tile, W - x) * 4
+            out[:, :, y * 4:y * 4 + hh, x * 4:x * 4 + ww] = o[:, :, oy:oy + hh, ox:ox + ww]
+    r = (out[0].float().clamp(0, 1).permute(1, 2, 0).numpy() * 255 + 0.5).astype(np.uint8)
+    return Image.fromarray(r)
+
+
+def _restore(person: Image.Image, result: Image.Image, category: str, sr_on: bool = False) -> Image.Image:
     import numpy as np
     import cv2
     from fashn_human_parser import BODY_COVERAGE_TO_LABELS, CATEGORY_TO_BODY_COVERAGE, LABELS_TO_IDS
     hp = _pipeline.hp_model
     w, h = person.size
-    res = result.resize((w, h), Image.LANCZOS)
+    src = result
+    if sr_on:
+        try:
+            src = _sr_up(result)   # sharper garment area; falls back to the plain result if it fails
+        except Exception:
+            src = result
+    res = src.resize((w, h), Image.LANCZOS)
     names = list(BODY_COVERAGE_TO_LABELS[CATEGORY_TO_BODY_COVERAGE[category]]) + _COVER_EXTRA[category]
     ids = [LABELS_TO_IDS[n] for n in names]
 
@@ -153,7 +188,8 @@ def _worker():
             out_img = result.images[0]
             if (opts.get("restore") or os.environ.get("VTON_RESTORE", "1")) in ("1", "true"):
                 try:
-                    out_img = _restore(person, out_img, category)
+                    out_img = _restore(person, out_img, category,
+                                       sr_on=(opts.get("sr") or os.environ.get("VTON_SR", "1")) in ("1", "true", True))
                 except Exception:   # never lose the result because of the extra step
                     pass
             buf = io.BytesIO()
@@ -174,7 +210,7 @@ def health():
 
 @app.post("/jobs")
 def create_job(person: UploadFile = File(...), garment: UploadFile = File(...), category: str = Form(...),
-               steps: str = Form(""), guidance: str = Form(""), segfree: str = Form(""), gtype: str = Form(""), noprep: str = Form(""), seed: str = Form(""), restore: str = Form(""),
+               steps: str = Form(""), guidance: str = Form(""), segfree: str = Form(""), gtype: str = Form(""), noprep: str = Form(""), seed: str = Form(""), restore: str = Form(""), sr: str = Form(""),
                x_local_token: str | None = Header(default=None)):
     _auth(x_local_token)
     if category not in CATEGORIES:
@@ -184,7 +220,7 @@ def create_job(person: UploadFile = File(...), garment: UploadFile = File(...), 
     with _lock:
         _jobs[job_id] = {"status": "queued", "error": None}
     try:
-        _queue.put_nowait((job_id, p, g, category, {"steps": steps, "guidance": guidance, "segfree": segfree, "gtype": gtype, "noprep": noprep, "seed": seed, "restore": restore}))
+        _queue.put_nowait((job_id, p, g, category, {"steps": steps, "guidance": guidance, "segfree": segfree, "gtype": gtype, "noprep": noprep, "seed": seed, "restore": restore, "sr": sr}))
     except queue.Full:
         with _lock:
             _jobs.pop(job_id, None)
