@@ -253,7 +253,7 @@ document.querySelectorAll('.pop .pin').forEach(function(x){x.onclick=function(){
 document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!pinned)closeAll()});
 document.addEventListener('pointerdown',function(e){if(pinned||!open)return;if(e.target.closest('.pop')||e.target.closest('.rail'))return;closeAll()});
 /* restore */
-(function(){var it=wid&&AIS.work.get(wid);if(!it||!it.data){loadImg('../img/sample-tee.png','sample-tee',false).then(function(){cur=src.length-1;plist();render();snap();openPop('bg')});return}AIS.url2img(it.data.src).then(function(im){var c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);src.push({name:it.data.name,c:c,on:true});cur=0;$('sku').value=it.data.sku||$('sku').value;plist();setS(it.data.s);snap();vers.push({s:it.data.s,th:it.thumb||'',idx:0});versRender();status=(it.status==='done')?'draft':it.status;rs();msg(T.loaded)})})();
+(function(){var it=wid&&AIS.work.get(wid);if(!it||!it.data){loadImg('../img/sample-tee.png','sample-tee',false).then(function(){cur=src.length-1;plist();render();snap();if(innerWidth>700)openPop('bg')});return}AIS.url2img(it.data.src).then(function(im){var c=document.createElement('canvas');c.width=im.width;c.height=im.height;c.getContext('2d').drawImage(im,0,0);src.push({name:it.data.name,c:c,on:true});cur=0;$('sku').value=it.data.sku||$('sku').value;plist();setS(it.data.s);snap();vers.push({s:it.data.s,th:it.thumb||'',idx:0});versRender();status=(it.status==='done')?'draft':it.status;rs();msg(T.loaded)})})();
 drawCurve();snap();window.addEventListener('resize',function(){if(cur>=0)render()});
 })();
 </script>
