@@ -145,7 +145,23 @@ S('ai','e','AI 공급자·한도',function(m){var E=g('ais_ops_eng',{}),L=g('ais
  b.appendChild(note('API 키는 서버에서만 등록하며 이 화면에서 입력하지 않습니다. 실제 호출은 공급자·총액 상한·승인이 정해진 뒤에 켭니다. 켜면 사진이 외부 AI 서비스로 전송됩니다.'));m.appendChild(b);
  var d=el('div','dgrid');var b2=box('월 생성 한도');b2.appendChild(fld('lt','팀당 월 건수','number',null,L.team));b2.appendChild(fld('lg','전체 월 건수','number',null,L.global));b2.appendChild(fld('lu','공급자 총액 상한(USD)','number',null,L.usd||0));b2.appendChild(row(btn('저장',function(){L.team=+val('lt')||0;L.global=+val('lg')||0;L.usd=+val('lu')||0;s('ais_ops_limits',L);aud('limits '+L.team+'/'+L.global+'/$'+L.usd);say('저장했습니다.');render()},true)));b2.appendChild(bar(monthUse().length,L.global));b2.appendChild(note('서버 설정(AI_JOB_LIMIT_*)이 기준입니다.'));
  var b3=box('AI 작업 즉시 중지(킬 스위치)');var k=el('span','pill '+(L.kill?'wait':'ok'),L.kill?'켜짐 — 새 AI 작업 거부 중':'꺼짐');b3.appendChild(el('p')).appendChild(k);b3.appendChild(note('비용이 이상하게 늘면 먼저 누르세요. 새 AI 작업이 거부되고 외부 공급자 호출이 멈춥니다.'));b3.appendChild(fld('kc','확인: STOP 입력','text'));
- function kill(on){if(val('kc')!=='STOP')return say('STOP을 입력해 주세요.');L.kill=on;s('ais_ops_limits',L);aud('kill '+on);render()}b3.appendChild(row(btn('중지 켜기',function(){kill(true)}),btn('해제',function(){kill(false)})));d.appendChild(b2);d.appendChild(b3);m.appendChild(d)});
+ function kill(on){if(val('kc')!=='STOP')return say('STOP을 입력해 주세요.');L.kill=on;s('ais_ops_limits',L);aud('kill '+on);render()}b3.appendChild(row(btn('중지 켜기',function(){kill(true)}),btn('해제',function(){kill(false)})));d.appendChild(b2);d.appendChild(b3);m.appendChild(d)
+ var C=g('ais_engine_conn',{base:'',workspaceId:'',token:''});
+ var b4=box('3D 엔진 서버 연결');
+ b4.appendChild(fld('ec_base','서버 주소','text',null,C.base||''));
+ b4.appendChild(fld('ec_ws','워크스페이스 ID','text',null,C.workspaceId||''));
+ b4.appendChild(fld('ec_tk','접근 토큰','password',null,C.token||''));
+ b4.appendChild(note('이 값은 이 브라우저에만 저장되고 서버로 보내지지 않습니다. 개발 PC에서 엔진을 켠 경우 http://localhost:포트 주소를 쓰세요. 다른 컴퓨터의 http 주소는 보안 때문에 브라우저가 막습니다.'));
+ var cs=el('p','fine','');function cstat(x){cs.textContent=x}
+ cstat(C.base?'저장된 주소: '+C.base:'아직 연결 정보가 없습니다.');
+ function cget(){return{base:String(val('ec_base')||'').replace(/\/+$/,''),workspaceId:String(val('ec_ws')||'').trim(),token:String(val('ec_tk')||'').trim()}}
+ b4.appendChild(row(btn('저장',function(){var v=cget();if(!/^https?:\/\//.test(v.base))return say('주소는 http:// 또는 https:// 로 시작해야 합니다.');s('ais_engine_conn',v);window.AIS_LIVE_CONFIG=v;aud('engine conn saved');cstat('저장됨: '+v.base);say('저장했습니다. 연결 테스트를 눌러 확인하세요.')}),
+  btn('연결 테스트',function(){var v=cget();if(!/^https?:\/\//.test(v.base))return say('먼저 주소를 입력해 주세요.');cstat('확인 중…');
+   var ac=new AbortController(),tm=setTimeout(function(){ac.abort()},6000);
+   fetch(v.base+'/health',{signal:ac.signal}).then(function(r){clearTimeout(tm);cstat(r.ok?'연결됨 — 서버가 응답했습니다.':'서버는 닿았지만 응답이 정상이 아닙니다 ('+r.status+').')}).catch(function(){clearTimeout(tm);cstat('연결하지 못했습니다. 주소와 서버 실행 여부, CORS 허용 주소를 확인하세요.')})}),
+  btn('연결 해제',function(){try{localStorage.removeItem('ais_engine_conn')}catch(e){}window.AIS_LIVE_CONFIG=null;aud('engine conn cleared');cstat('연결 정보를 지웠습니다.')})));
+ b4.appendChild(cs);m.appendChild(b4);
+ });
 
 S('al','e','알림·백업',function(m){var d=el('div','dgrid');var b=box('장애 알림');b.appendChild(fld('f_ch','받을 곳','select',[['email','이메일(기본)'],['webhook','채널 웹훅']],'email'));b.appendChild(note('웹훅 주소는 채팅에 붙여 넣지 말고 서버 연결 후 이 화면에서 직접 입력합니다.'));var u=el('ul','plist');['작업자 하트비트 없음 — 치명','월 한도 80%·도달 — 경고·치명','막힌 작업·적체 — 경고','삭제 요청 유예 만료 — 경고','백업 36시간 초과 — 치명','서버 응답 없음 — 치명'].forEach(function(x){li(u,x)});b.appendChild(u);
  var b2=box('백업·점검 명령');b2.appendChild(note('일 1회, 30일 보관, 별도 위치로 복사. 복구 훈련은 분기마다. 마지막 실행 시각은 서버 연결 후 표시됩니다.'));b2.appendChild(code('python scripts/backup.py --dest /backups'));b2.appendChild(code('python scripts/restore.py /backups/backup-<time>'));b2.appendChild(code('python scripts/ops_check.py'));d.appendChild(b);d.appendChild(b2);m.appendChild(d)});

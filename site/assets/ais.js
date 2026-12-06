@@ -25,7 +25,7 @@ window.AIS={
  run:function(task,payload){var a=this.api();if(!a||!a.run)return Promise.reject({code:'NO_API'});return a.run(Object.assign({task:task},payload||{}))},
  log:function(ev){var l=g('ais_usage',[]);ev.t=Date.now();try{var se=AIS.session();if(se){ev.user=ev.user||(se.user&&se.user.email)||se.email||'';ev.company=ev.company||se.company||''}}catch(e){}l.push(ev);if(l.length>500)l=l.slice(-500);s('ais_usage',l)},
  img2data:function(img,max){var c=document.createElement('canvas'),k=Math.min(1,(max||1200)/Math.max(img.naturalWidth||img.width,img.naturalHeight||img.height));c.width=Math.round((img.naturalWidth||img.width)*k);c.height=Math.round((img.naturalHeight||img.height)*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/png')},
- file2img:function(f){return new Promise(function(ok){var u=URL.createObjectURL(f),im=new Image();im.onload=function(){ok(im)};im.src=u})},
+ file2img:function(f){return new Promise(function(ok){var im=new Image(),rd=new FileReader();im.onload=function(){ok(im)};im.onerror=function(){ok(null)};rd.onload=function(){im.src=rd.result};rd.readAsDataURL(f)})},
  url2img:function(u){return new Promise(function(ok){var im=new Image();im.onload=function(){ok(im)};im.src=u})},
  download:function(href,name){var a=document.createElement('a');a.download=name;a.href=href;document.body.appendChild(a);a.click();a.remove()}
 };
@@ -108,7 +108,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 (function(){function back(){var b=document.body;if(!b.hasAttribute('data-back'))return;var m=document.getElementById('main');if(!m||m.querySelector('.backbar'))return;
  var d=document.createElement('div');d.className='backbar';var w=document.createElement('div');w.className='wrap';var x=document.createElement('button');x.type='button';x.className='btn btn-ghost sm';x.textContent=(document.documentElement.lang==='ko'?'← 이전 화면으로 돌아가기':'← Back to the previous page');
- x.onclick=function(){var ref=document.referrer,same=false;try{same=ref&&new URL(ref).origin===location.origin}catch(e){}if(same&&history.length>1)history.back();else location.href='index.html'};w.appendChild(x);d.appendChild(w);m.insertBefore(d,m.firstChild)}
+ x.onclick=function(){try{var H=JSON.parse(sessionStorage.getItem('ais_hist')||'[]');var me=location.pathname.split('/').pop()+location.search;while(H.length&&H[H.length-1].split('?')[0]===me.split('?')[0])H.pop();var prev=H.pop();sessionStorage.setItem('ais_hist',JSON.stringify(H));if(prev){sessionStorage.setItem('ais_back','1');location.href=prev;return}}catch(e){}location.href=document.body.hasAttribute('data-app')?'workspace.html':'index.html'};w.appendChild(x);d.appendChild(w);m.insertBefore(d,m.firstChild)}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',back);else back()})();
 /* AI CREATOR STUDIO — 기본 모델(남·여) 공용 모듈. 서버 호출 없음, three.js 필요.
    상태(성별·룩·옷 색)는 localStorage 'ais_fig'에 저장되어 3D·가상 착장 작업실이 같은 착장을 이어 씁니다.
@@ -201,3 +201,6 @@ function create(THREE){
 }
 window.AISFIG={create:create,load:load};
 })();
+
+/*v164 마지막 화면 기억: 사이트 새 버전이 올라와 처음 화면으로 다시 열려도 보던 작업실로 돌아오게*/(function(){try{var m=/\/((?:ko|en)\/[a-z0-9-]+\.html)$/.exec(location.pathname);if(!m)return;try{var _pg=location.pathname.split('/').pop()+location.search.replace(/([?&])th=[^&]*&?/,'$1').replace(/[?&]$/,''),_H=JSON.parse(sessionStorage.getItem('ais_hist')||'[]');if(sessionStorage.getItem('ais_back')){sessionStorage.removeItem('ais_back')}else if(!_H.length||_H[_H.length-1]!==_pg){_H.push(_pg);if(_H.length>30)_H=_H.slice(-30);sessionStorage.setItem('ais_hist',JSON.stringify(_H))}}catch(e){}
+function save(){try{sessionStorage.setItem('ais_last',JSON.stringify({p:m[1]+location.search.replace(/([?&])th=[^&]*&?/,'$1').replace(/[?&]$/,''),t:Date.now()}))}catch(e){}}save();setInterval(save,60000);document.addEventListener('visibilitychange',save)}catch(e){}})();

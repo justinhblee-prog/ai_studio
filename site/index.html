@@ -11,7 +11,8 @@
 <div class="cta-row"><a class="btn btn-primary" href="ko/index.html" hreflang="ko" lang="ko" style="color:var(--violet-ink)">한국어</a><a class="btn btn-ghost" href="en/index.html" hreflang="en" lang="en">English</a></div>
 </div></main><!-- v107 -->
 <script>
-(function(){try{var l=localStorage.getItem('lang');if(l==='ko'||l==='en'){location.replace(l+'/index.html');return}}catch(e){}
+(function(){try{var R=JSON.parse(sessionStorage.getItem('ais_last')||'null');if(R&&R.p&&Date.now()-R.t<45*60e3&&/^(ko|en)\/[a-z0-9-]+\.html/.test(R.p)){sessionStorage.removeItem('ais_last');location.replace(R.p);return}}catch(e){}
+try{var l=localStorage.getItem('lang');if(l==='ko'||l==='en'){location.replace(l+'/index.html');return}}catch(e){}
 var n=(navigator.language||'en').toLowerCase();if(location.hash!=='#choose'&&n.indexOf('ko')===0){/* leave chooser visible; user picks */}})();
 </script>
 

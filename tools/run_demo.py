@@ -14,6 +14,7 @@ import functools
 import http.server
 import json
 import os
+import re
 import secrets
 import subprocess
 import sys
@@ -76,6 +77,13 @@ LIVE = (Path(__file__).resolve().parent.parent / "site" / "assets" / "ais_api_li
 # The site copy names its default library pictures /_blob/<hash>; those files are not in the copy (see site/README.md). AIS_DEMO_IMAGES = the operator's own folder
 # ("1. AI Studio": images/library/model-*.png and gen/garments_*/gar_*.png): the default models and garments are then answered with these real pictures (demo only:
 # one picture stands in for several default entries of the same kind; a name in the library does not describe the picture).
+SRC2FULL: dict = {}
+try:
+    _lj = (folder / "assets" / "lib.js").read_text(encoding="utf-8", errors="replace")
+    for _m in __import__("re").finditer(r"kind:'model'[^\n]*?src:'/_blob/([0-9a-f]{32})'[^\n]*?full:'/_blob/([0-9a-f]{32})'", _lj):
+        SRC2FULL[_m.group(1)] = _m.group(2)
+except Exception:
+    pass
 BLOB_MAP: dict[str, Path] = {}
 _IMG_ROOT = os.environ.get("AIS_DEMO_IMAGES", "").strip()
 if _IMG_ROOT:
@@ -104,8 +112,9 @@ if _IMG_ROOT:
 # Local demo only: one GPU (8 GB) cannot hold the try-on engine and the 3D engine at once, so the page asks this server to swap them (AIS_ENGINE_SWITCH=1).
 ENGINE_SWITCH = os.environ.get("AIS_ENGINE_SWITCH", "") == "1"
 _ENG = {
-    "vton": {"port": 8900, "match": "local_vton_service", "dir": os.environ.get("AIS_VTON_DIR", str(Path.home() / "fashn-vton-1.5")),
-             "py": None, "script": "local_vton_service.py"},
+    "vton": {"port": 8900, "match": "local_qwen_service|local_vton_service", "dir": os.environ.get("AIS_VTON_DIR", str(Path(__file__).resolve().parent / "local_qwen")),
+             "py": os.environ.get("AIS_VTON_PY", r"C:\dev\eval\vton_20261122\venv\Scripts\python.exe"), "script": "local_qwen_service.py",
+             "args": ["--host", "0.0.0.0", "--token", os.environ.get("AIS_LOCAL_TOKEN", "demo-local-qwen")]},
     "i23d": {"port": 8901, "match": "local_i23d_service", "dir": os.environ.get("AIS_I23D_DIR", r"C:\dev\ais_local\trellis2"),
              "py": None, "script": "local_i23d_service.py"},
 }
@@ -131,10 +140,17 @@ def switch_engine(which):
         subprocess.run(["powershell", "-NoProfile", "-Command",
                         "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Where-Object {$_.CommandLine -match '" + other["match"] + "'} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"],
                        capture_output=True, timeout=30, creationflags=0x08000000)
+        if which == "i23d":
+            try:
+                import urllib.request
+                urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8188/free", data=b'{"unload_models":true,"free_memory":true}',
+                                       headers={"Content-Type": "application/json"}), timeout=10)
+            except Exception:
+                pass
         time.sleep(3)
         if not _healthy(e["port"]):
             d = Path(e["dir"])
-            py = d / ".venv" / "Scripts" / "python.exe"
+            py = Path(e["py"]) if e.get("py") else d / ".venv" / "Scripts" / "python.exe"
             if not py.is_file():
                 py = d / "venv" / "Scripts" / "python.exe"
             if not py.is_file():
@@ -145,7 +161,7 @@ def switch_engine(which):
             err = open(d / "svc_err.log", "ab")
             # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP. Not DETACHED_PROCESS: a venv python.exe is a launcher that starts the real python,
             # and with no console to inherit that child opens a visible console window.
-            subprocess.Popen([str(py), e["script"]], cwd=str(d), stdout=out, stderr=err, stdin=subprocess.DEVNULL,
+            subprocess.Popen([str(py), e["script"]] + list(e.get("args", [])), cwd=str(d), stdout=out, stderr=err, stdin=subprocess.DEVNULL,
                              creationflags=0x08000000 | 0x00000200)
         for _ in range(180):
             if _healthy(e["port"]):
@@ -158,14 +174,69 @@ class H(http.server.SimpleHTTPRequestHandler):
     def translate_path(self, path):
         p = path.split("?")[0]
         if p.startswith("/_blob/"):
-            return str(BLOB_MAP.get(p[len("/_blob/"):], LIVE))
+            _id = p[len("/_blob/"):]
+            _id = SRC2FULL.get(_id, _id)   # thumbnail and full picture must show the same person
+            _real = folder / "_blob_local" / (_id + ".webp")   # real library pictures fetched from the published site
+            if re.fullmatch(r"[0-9a-f]{32}", _id) and _real.is_file():
+                return str(_real)
+            return str(BLOB_MAP.get(_id, LIVE))
         return super().translate_path(path)
 
     def end_headers(self):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
+    def _angle_proxy(self, method):
+        """Local demo only: forwards the 5-angle request from the page to the PC engine service (token stays on this machine)."""
+        base, tok = "http://127.0.0.1:8900", {"X-Local-Token": os.environ.get("AIS_LOCAL_TOKEN", "demo-local-qwen")}
+        try:
+            if method == "POST":
+                n = int(self.headers.get("Content-Length") or 0)
+                if n <= 0 or n > 20 * 1024 * 1024:
+                    return self._json(413, {"error": "bad size"})
+                body = self.rfile.read(n)
+                key = self.path.split("?angle=")[1].split("&")[0] if "?angle=" in self.path else ""
+                bd = "----ais" + secrets.token_hex(8)
+                parts = (f"--{bd}\r\nContent-Disposition: form-data; name=\"angle\"\r\n\r\n{key}\r\n"
+                         f"--{bd}\r\nContent-Disposition: form-data; name=\"image\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\n").encode() + body + f"\r\n--{bd}--\r\n".encode()
+                rq = urllib.request.Request(base + "/angle", data=parts, headers={**tok, "Content-Type": "multipart/form-data; boundary=" + bd})
+                with urllib.request.urlopen(rq, timeout=60) as r:
+                    return self._json(200, json.loads(r.read()))
+            tail = self.path[len("/__angle/"):]
+            if tail.startswith("result/"):
+                with urllib.request.urlopen(base + "/result/" + tail[len("result/"):], timeout=60) as r:
+                    data = r.read()
+                self.send_response(200); self.send_header("Content-Type", "image/png"); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+                return
+            rq = urllib.request.Request(base + "/jobs/" + tail.replace("status/", ""), headers=tok)
+            with urllib.request.urlopen(rq, timeout=30) as r:
+                return self._json(200, json.loads(r.read()))
+        except Exception as e:
+            return self._json(503, {"error": type(e).__name__})
+
+    def _json(self, code, obj):
+        b = json.dumps(obj).encode()
+        self.send_response(code); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+
+    def do_POST(self):
+        if self.path.startswith("/__angle") and self.headers.get("X-Ais-Demo") == "1":
+            return self._angle_proxy("POST")
+        if self.path.startswith("/__tryon/new") and self.headers.get("X-Ais-Demo") == "1":
+            try:   # local demo only: multipart (person, garment, category, color...) goes straight to the PC engine; poll/result reuse /__angle/status|result
+                n = int(self.headers.get("Content-Length") or 0)
+                if n <= 0 or n > 40 * 1024 * 1024:
+                    return self._json(413, {"error": "bad size"})
+                body = self.rfile.read(n)
+                rq = urllib.request.Request("http://127.0.0.1:8900/jobs", data=body, headers={"X-Local-Token": os.environ.get("AIS_LOCAL_TOKEN", "demo-local-qwen"), "Content-Type": self.headers.get("Content-Type", "")})
+                with urllib.request.urlopen(rq, timeout=60) as r:
+                    return self._json(200, json.loads(r.read()))
+            except Exception as e:
+                return self._json(503, {"error": type(e).__name__})
+        self.send_error(405)
+
     def do_GET(self):
+        if self.path.startswith("/__angle/"):
+            return self._angle_proxy("GET")
         if self.path.startswith("/__engine/"):
             ok, info = (False, "forbidden")
             if self.headers.get("X-Ais-Demo") == "1":

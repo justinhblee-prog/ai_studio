@@ -1,0 +1,498 @@
+"""PC engine for the local demo: Qwen-Image-Edit-2511 (via ComfyUI) + restore step, behind the SAME job API as tools/local_vton_service.py (port 8900).
+Demo / PoC only. Needs ComfyUI running on 127.0.0.1:8188 (tools/local_qwen/start_comfy.ps1) with the 2511 fp8mixed model and the Lightning 4-step LoRA.
+
+    <python with fastapi uvicorn python-multipart requests fashn_human_parser opencv pillow numpy>
+    python local_qwen_service.py [--token <secret>] [--host 127.0.0.1] [--port 8900]
+
+API (adapter: app/providers/local_vton.py): GET /health, POST /jobs (multipart person, garment, category), GET /jobs/<id>, GET /result/<id>.png.
+One picture at a time, ~1 minute each on an RTX 3070 Ti 8GB. Jobs and results live in memory only.
+"""
+import argparse
+import hmac
+import io
+import os
+import queue
+import re
+import secrets
+import sys
+import threading
+import time
+from collections import OrderedDict
+
+import uvicorn
+from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi.responses import Response
+from PIL import Image
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import run_tryon_2511 as q   # graph(), upload(), PROMPT, ComfyUI address
+
+CATEGORIES = {"tops", "bottoms", "one-pieces"}
+MAX_BYTES, MAX_PIXELS, KEEP_JOBS = 15 * 1024 * 1024, 40_000_000, 50
+_ID = re.compile(r"^[0-9a-f]{32}$")
+_TAIL = ("Do not add or remove any detail. Keep the person's face, hair, body shape, pose, hands, shoes and the background exactly unchanged. "
+         "Photorealistic fashion e-commerce photo.")
+_TAIL_OUTFIT = ("Do not add or remove any detail. Keep the person's face, hair, body shape, pose, hands and the background exactly unchanged. "
+               "Keep the person's original shoes unless image 2 shows shoes. Photorealistic fashion e-commerce photo.")
+PROMPTS = {
+    "tops": q.PROMPT,
+    "one-pieces": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of a dress. Dress the person in image 1 in exactly the dress from image 2, "
+                   "with the same neckline, sleeves, length, color, fabric and pattern. " + _TAIL),
+    "outfit": ("Virtual try-on. Image 1 is the person. Image 2 is ONE picture that shows several separate garments side by side (for example a top and bottoms, "
+               "possibly outerwear or a dress). Dress the person in image 1 in ALL the garments shown in image 2 at the same time, each worn in its natural place, "
+               "with the same color, fabric, pattern, length and details as in image 2. Do not add anything that is not in image 2. If image 2 also shows shoes, a bag, a hat or other accessories, put them on the person too, worn naturally (shoes on the feet). " + _TAIL_OUTFIT),
+    "bottoms": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of bottoms (pants or skirt). Dress the person in image 1 in exactly the "
+                "bottoms from image 2, with the same length, fit, color, fabric and waistband, keeping her current top. " + _TAIL),
+}
+_EXTRA = {"tops": ["arms", "hands"], "one-pieces": ["arms", "hands", "legs"], "bottoms": ["legs"], "outfit": ["arms", "hands", "legs", "feet"]}
+# The site's outfit mode puts several garment pictures side by side in ONE wide picture (see site/ko/tryon-studio.html applyMod). Wider than this = an outfit sheet.
+OUTFIT_ASPECT = 1.5
+
+app = FastAPI(title="local-qwen-service")
+_token = ""
+_hp = None
+_jobs: "OrderedDict[str, dict]" = OrderedDict()
+_results: dict = {}
+_lock = threading.Lock()
+_queue: "queue.Queue" = queue.Queue(maxsize=20)
+
+
+def _auth(token):
+    if _token and not (token and hmac.compare_digest(token, _token)):
+        raise HTTPException(401, "token required")
+
+
+def _load(upload: UploadFile, name: str) -> Image.Image:
+    raw = upload.file.read(MAX_BYTES + 1)
+    if len(raw) > MAX_BYTES:
+        raise HTTPException(413, f"{name}: too large (max 15MB)")
+    try:
+        img = Image.open(io.BytesIO(raw))
+        if img.width * img.height > MAX_PIXELS:
+            raise HTTPException(413, f"{name}: resolution too large")
+        return img.convert("RGB")
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(422, f"{name}: cannot read image")
+
+
+def _set(job_id, **f):
+    with _lock:
+        if job_id in _jobs:
+            _jobs[job_id].update(f)
+
+
+def _restore(person: Image.Image, result: Image.Image, category: str) -> Image.Image:
+    """Original pixels everywhere except the garment area, plus low-frequency colour harmonisation (same as restore_q2.py)."""
+    import cv2
+    import numpy as np
+    from fashn_human_parser import BODY_COVERAGE_TO_LABELS, CATEGORY_TO_BODY_COVERAGE, LABELS_TO_IDS
+    w, h = person.size
+    res = result.convert("RGB").resize((w, h), Image.LANCZOS)
+    cats = ["tops", "bottoms", "one-pieces"] if category == "outfit" else [category]
+    names = [n for c in cats for n in BODY_COVERAGE_TO_LABELS[CATEGORY_TO_BODY_COVERAGE[c]]]
+    names += [n for n in _EXTRA[category] if n not in names]
+    ids = [LABELS_TO_IDS[n] for n in names if n in LABELS_TO_IDS]
+
+    def parse(img):
+        seg = np.asarray(_hp.predict(img))
+        if seg.shape != (h, w):
+            seg = cv2.resize(seg.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST)
+        return np.isin(seg, ids)
+
+    pa, ra = np.asarray(person).astype(np.float32), np.asarray(res).astype(np.float32)
+    # Only touch pixels near the person: the model sometimes draws the garment picture itself into the result (outfit sheets), and the parser would
+    # take that flat garment for clothing. Label 0 = background.
+    seg_p = np.asarray(_hp.predict(person))
+    if seg_p.shape != (h, w):
+        seg_p = cv2.resize(seg_p.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST)
+    near = cv2.dilate((seg_p != 0).astype(np.uint8), np.ones((61, 61), np.uint8)).astype(bool)
+    m0 = ((parse(person) | parse(res)) & near).astype(np.uint8)
+    if category in ("bottoms", "one-pieces", "outfit"):
+        # old trousers leave thin unlabeled edge lines next to the legs when the new garment is shorter/narrower: widen the replaced area
+        m0 = (cv2.dilate(m0, np.ones((17, 17), np.uint8)).astype(bool) & near).astype(np.uint8)
+    far = 1 - cv2.dilate(m0, np.ones((41, 41), np.uint8)).astype(np.float32)
+    s = 40
+    num = cv2.GaussianBlur((pa - ra) * far[..., None], (0, 0), s)
+    den = cv2.GaussianBlur(far, (0, 0), s)[..., None] + 1e-4
+    ra2 = np.clip(ra + (num / den) * np.clip(den * 4, 0, 1), 0, 255)
+    m = cv2.GaussianBlur(m0.astype(np.float32), (0, 0), 1.5)[..., None]
+    return Image.fromarray(np.clip(ra2 * m + pa * (1 - m) + 0.5, 0, 255).astype(np.uint8))
+
+
+_HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _cname(rgb):
+    """Coarse colour word so the model gets words as well as numbers."""
+    import colorsys
+    h, l, sa = colorsys.rgb_to_hls(*(c / 255 for c in rgb))
+    if l < 0.12:
+        return "black"
+    if l > 0.92:
+        return "white"
+    if sa < 0.12:
+        return "gray" if l < 0.75 else "light gray"
+    hue = h * 360
+    n = "red" if hue < 15 or hue >= 345 else "orange" if hue < 40 else "yellow" if hue < 65 else "green" if hue < 165 else "cyan" if hue < 200 else "blue" if hue < 255 else "purple" if hue < 290 else "pink" if hue < 345 else "red"
+    return ("dark " if l < 0.3 else "light " if l > 0.7 else "") + n
+
+
+def _color_extra(hexv: str, target: str, names: str) -> str:
+    rgb = tuple(int(hexv[i:i + 2], 16) for i in (1, 3, 5))
+    cn = _cname(rgb)
+    what = (names.strip() or "shoes, bag, hat and other accessories") if target == "props" else "the garment"
+    return (f" Color change: make {what} {cn}, exact color {hexv.upper()} (RGB {rgb[0]}, {rgb[1]}, {rgb[2]}), instead of the color in the product photo."
+            " Keep the fabric texture, folds, highlights and shadows realistic; do not change the shape, and do not recolor anything else.")
+
+
+def _recolor(person, out, category: str, hexv: str, hex2: str = "", direction: str = "v"):
+    """Exact colour match on the garment area: keep the lightness pattern (folds/shadows), move the hue/chroma to the target. Only when the model missed the colour."""
+    import cv2
+    import numpy as np
+    from fashn_human_parser import BODY_COVERAGE_TO_LABELS, CATEGORY_TO_BODY_COVERAGE, LABELS_TO_IDS
+    w, h = out.size
+    cats = ["tops", "bottoms", "one-pieces"] if category == "outfit" else [category]
+    names = [n for c in cats for n in BODY_COVERAGE_TO_LABELS[CATEGORY_TO_BODY_COVERAGE[c]]]
+    ids = [LABELS_TO_IDS[n] for n in names if n in LABELS_TO_IDS]
+    seg = np.asarray(_hp.predict(out))
+    if seg.shape != (h, w):
+        seg = cv2.resize(seg.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST)
+    m = np.isin(seg, ids)
+    if m.sum() < 500:
+        return out
+    arr = np.asarray(out.convert("RGB"))
+    lab = cv2.cvtColor(arr, cv2.COLOR_RGB2LAB).astype(np.float32)
+    t = cv2.cvtColor(np.uint8([[[int(hexv[1:3], 16), int(hexv[3:5], 16), int(hexv[5:7], 16)]]]), cv2.COLOR_RGB2LAB).astype(np.float32)[0, 0]
+    # never touch the model: shrink the garment mask a little and, near its edge, drop pixels that look like
+    # skin / hair / background (parser slips on strands of hair, neck, arms) instead of fabric
+    k3 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5))
+    m_in = cv2.erode(m.astype(np.uint8), k3, iterations=1).astype(bool)
+    k9 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (15, 15))
+    core = cv2.erode(m.astype(np.uint8), k9, iterations=1).astype(bool)
+    band = m_in & ~core
+    other_ids = [LABELS_TO_IDS[n] for n in LABELS_TO_IDS if n not in names and n not in ("background",)]
+    oth = np.isin(seg, other_ids) | (seg == LABELS_TO_IDS.get("background", -1))
+    if core.sum() > 300 and oth.sum() > 300 and band.any():
+        g_med = np.median(lab[core].reshape(-1, 3), axis=0)
+        o_med = np.median(lab[oth].reshape(-1, 3), axis=0)
+        d_g = np.linalg.norm(lab - g_med, axis=2)
+        d_o = np.linalg.norm(lab - o_med, axis=2)
+        m_in = m_in & ~(band & (d_o < d_g * 0.8))
+    m = m_in
+    if m.sum() < 500:
+        return out
+    cur = lab[m].mean(axis=0)
+    if hex2:
+        # gradient: the target colour changes with the position inside the garment area (top->bottom, left->right or diagonal)
+        t2 = cv2.cvtColor(np.uint8([[[int(hex2[1:3], 16), int(hex2[3:5], 16), int(hex2[5:7], 16)]]]), cv2.COLOR_RGB2LAB).astype(np.float32)[0, 0]
+        ys, xs = np.nonzero(m)
+        y0, y1, x0, x1 = ys.min(), ys.max(), xs.min(), xs.max()
+        gy = np.clip((np.arange(h, dtype=np.float32)[:, None] - y0) / max(1, y1 - y0), 0, 1) * np.ones((1, w), np.float32)
+        gx = np.clip((np.arange(w, dtype=np.float32)[None, :] - x0) / max(1, x1 - x0), 0, 1) * np.ones((h, 1), np.float32)
+        g = gy if direction == "v" else gx if direction == "h" else (gx + gy) / 2
+        g = cv2.GaussianBlur(g, (0, 0), 3)[..., None]
+        tt = t[None, None, :] * (1 - g) + t2[None, None, :] * g
+    else:
+        dE = float(np.hypot(cur[1] - t[1], cur[2] - t[2]) + abs(cur[0] - t[0]) * 0.5)
+        if dE < 14:
+            return out   # the model already got it close enough
+        tt = np.broadcast_to(t[None, None, :], lab.shape)
+    new = lab.copy()
+    spread = 0.35   # keep a little of the original chroma variation so it does not look flat
+    # lightness: move the garment mean fully to the target and compress the old shading a bit, so a black/very dark
+    # garment can still become a bright colour (before, dark sleeves/collars stayed black)
+    new[..., 0] = np.where(m, np.clip(tt[..., 0] + (lab[..., 0] - cur[0]) * 0.7, 0, 255), lab[..., 0])
+    new[..., 1] = np.where(m, tt[..., 1] + (lab[..., 1] - cur[1]) * spread, lab[..., 1])
+    new[..., 2] = np.where(m, tt[..., 2] + (lab[..., 2] - cur[2]) * spread, lab[..., 2])
+    res = cv2.cvtColor(np.clip(new, 0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB).astype(np.float32)
+    soft = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 0.9)[..., None]
+    return Image.fromarray(np.clip(res * soft + arr.astype(np.float32) * (1 - soft) + 0.5, 0, 255).astype(np.uint8))
+
+
+def _parse_items(raw: str):
+    import json
+    try:
+        data = json.loads(raw) if raw else []
+    except ValueError:
+        return []
+    out = []
+    for it in data[:12] if isinstance(data, list) else []:
+        if not isinstance(it, dict):
+            continue
+        nm, hx = str(it.get("name", ""))[:60], str(it.get("hex") or it.get("color") or "")
+        hx2, dr = str(it.get("hex2") or ""), str(it.get("dir") or "v")
+        if _HEX.match(hx) and nm:
+            out.append({"name": nm, "hex": hx, "hex2": hx2 if _HEX.match(hx2) else "", "dir": dr if dr in ("v", "h", "d") else "v",
+                        "kind": "prop" if it.get("kind") == "prop" else "garment"})
+    return out
+
+
+def _rgbt(hx):
+    return tuple(int(hx[i:i + 2], 16) for i in (1, 3, 5))
+
+
+def _items_extra(items) -> str:
+    parts = []
+    where = {"v": ("top", "bottom"), "h": ("left", "right"), "d": ("upper-left", "lower-right")}
+    for it in items:
+        a = _rgbt(it["hex"])
+        what = f"the {it['name']} ({'accessory' if it['kind'] == 'prop' else 'garment'})"
+        if it["hex2"]:
+            b = _rgbt(it["hex2"])
+            w1, w2 = where[it["dir"]]
+            parts.append(f"{what} must have a smooth color gradient from {_cname(a)} (exact {it['hex'].upper()}) at the {w1} to {_cname(b)} (exact {it['hex2'].upper()}) at the {w2}")
+        else:
+            parts.append(f"{what} must be {_cname(a)}, exact color {it['hex'].upper()} (RGB {a[0]}, {a[1]}, {a[2]})")
+    return (" Per-item color changes: " + "; ".join(parts) + ". Keep each item's fabric texture, folds, highlights and shadows realistic; do not change shapes, and do not recolor anything else.") if parts else ""
+
+
+_LAST_ENG = [None]
+
+
+def _use(engine_url: str):
+    """Two ComfyUI instances (fp8 + INT4) share one 8GB GPU: unload the other one before running so they do not fight over VRAM/RAM."""
+    i4 = os.environ.get("VTON_INT4_URL", "").strip()
+    if not i4 or _LAST_ENG[0] == engine_url:
+        return
+    import requests
+    other = q.B if engine_url == i4 else i4
+    try:
+        requests.post(other + "/free", json={"unload_models": True, "free_memory": True}, timeout=30)
+    except Exception:
+        pass
+    _LAST_ENG[0] = engine_url
+
+
+def _up(base, path):
+    import requests, uuid
+    with open(path, "rb") as f:
+        return requests.post(base + "/upload/image", files={"image": (uuid.uuid4().hex[:8] + ".png", f, "image/png")}, data={"overwrite": "true"}, timeout=60).json()["name"]
+
+
+def _comfy(person: Image.Image, garment: Image.Image, category: str, seed: int, steps: int, extra: str = "") -> Image.Image:
+    import tempfile
+    import time
+    import requests
+    d = tempfile.mkdtemp(prefix="qsvc_")
+    pp, gp = os.path.join(d, "p.png"), os.path.join(d, "g.png")
+    person.save(pp)
+    garment.save(gp)
+    pn, gn = q.upload(pp), q.upload(gp)
+    g = q.graph(pn, gn, seed=seed, steps=steps, prompt=PROMPTS[category] + extra, megapix=float(os.environ.get("VTON_PMP", "1.0")), gmp=float(os.environ.get("VTON_GMP", "1.0")))
+    B = q.B
+    i4 = os.environ.get("VTON_INT4_URL", "").strip()
+    if i4:
+        try:
+            requests.get(i4 + "/system_stats", timeout=3)
+        except Exception:
+            i4 = ""   # INT4 engine not running -> fall back to the fp8 engine
+    _use(i4 or q.B)   # opt-in: separate ComfyUI with Nunchaku (Apache-2.0) INT4 Qwen-Image-Edit 2509 r32 lightning
+    if i4:
+        B = i4
+        pn, gn = _up(B, pp), _up(B, gp)
+        g["4"]["inputs"]["image"], g["5"]["inputs"]["image"] = pn, gn
+        g["1"] = {"class_type": "NunchakuQwenImageDiTLoader", "inputs": {"model_name": os.environ.get("VTON_INT4_MODEL", "svdq-int4_r32-qwen-image-edit-2509-lightning-4steps-251115.safetensors"), "cpu_offload": "auto", "num_blocks_on_gpu": int(os.environ.get("VTON_INT4_BLOCKS", "20"))}}
+        g["14"]["inputs"]["model"] = ["1", 0]
+        del g["13"]
+    r = requests.post(B + "/prompt", json={"prompt": g}, timeout=30)
+    if r.status_code != 200:
+        raise RuntimeError("comfy_rejected")
+    pid, t0 = r.json()["prompt_id"], time.time()
+    while time.time() - t0 < 1500:
+        h = requests.get(f"{B}/history/{pid}", timeout=30).json()
+        if pid in h:
+            if h[pid]["status"].get("status_str") == "error":
+                raise RuntimeError("comfy_error")
+            img = h[pid]["outputs"]["17"]["images"][0]
+            return Image.open(io.BytesIO(requests.get(B + "/view", params=img, timeout=60).content)).convert("RGB")
+        time.sleep(2)
+    raise RuntimeError("timeout")
+
+
+ANGLES = {   # Qwen-Image-Edit-2511 Multiple-Angles LoRA (fal, Apache-2.0) prompt format: <sks> [azimuth] [elevation] [distance]
+    "right45": "<sks> front-right quarter view eye-level shot medium shot",
+    "right": "<sks> right side view eye-level shot medium shot",
+    "back": "<sks> back view eye-level shot medium shot",
+    "left": "<sks> left side view eye-level shot medium shot",
+    "left45": "<sks> front-left quarter view eye-level shot medium shot",
+}
+
+
+def _angle_graph(name: str, prompt: str, seed: int):
+    return {
+        "1": {"class_type": "UNETLoader", "inputs": {"unet_name": "qwen_image_edit_2511_fp8mixed.safetensors", "weight_dtype": "default"}},
+        "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen_2.5_vl_7b_fp8_scaled.safetensors", "type": "qwen_image", "device": "default"}},
+        "3": {"class_type": "VAELoader", "inputs": {"vae_name": "qwen_image_vae.safetensors"}},
+        "4": {"class_type": "LoadImage", "inputs": {"image": name}},
+        "6": {"class_type": "ImageScaleToTotalPixels", "inputs": {"image": ["4", 0], "upscale_method": "lanczos", "megapixels": 1.0, "resolution_steps": 16}},
+        "10": {"class_type": "TextEncodeQwenImageEditPlus", "inputs": {"clip": ["2", 0], "prompt": prompt, "vae": ["3", 0], "image1": ["6", 0]}},
+        "11": {"class_type": "TextEncodeQwenImageEditPlus", "inputs": {"clip": ["2", 0], "prompt": "", "vae": ["3", 0], "image1": ["6", 0]}},
+        "12": {"class_type": "VAEEncode", "inputs": {"pixels": ["6", 0], "vae": ["3", 0]}},
+        "13": {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["1", 0], "lora_name": "Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors", "strength_model": 1.0}},
+        "18": {"class_type": "LoraLoaderModelOnly", "inputs": {"model": ["13", 0], "lora_name": "qwen-image-edit-2511-multiple-angles-lora.safetensors", "strength_model": 0.9}},
+        "14": {"class_type": "ModelSamplingAuraFlow", "inputs": {"model": ["18", 0], "shift": 3.0}},
+        "15": {"class_type": "KSampler", "inputs": {"model": ["14", 0], "positive": ["10", 0], "negative": ["11", 0], "latent_image": ["12", 0],
+                                                    "seed": seed, "steps": 4, "cfg": 1.0, "sampler_name": "euler", "scheduler": "simple", "denoise": 1.0}},
+        "16": {"class_type": "VAEDecode", "inputs": {"samples": ["15", 0], "vae": ["3", 0]}},
+        "17": {"class_type": "SaveImage", "inputs": {"images": ["16", 0], "filename_prefix": "angle"}},
+    }
+
+
+def _comfy_angle(image: Image.Image, key: str, seed: int) -> Image.Image:
+    import tempfile
+    import requests
+    d = tempfile.mkdtemp(prefix="qsvc_a_")
+    pp = os.path.join(d, "a.png")
+    image.save(pp)
+    nm = q.upload(pp)
+    _use(q.B)
+    r = requests.post(q.B + "/prompt", json={"prompt": _angle_graph(nm, ANGLES[key], seed)}, timeout=30)
+    if r.status_code != 200:
+        raise RuntimeError("comfy_rejected")
+    pid, t0 = r.json()["prompt_id"], time.time()
+    while time.time() - t0 < 900:
+        h = requests.get(f"{q.B}/history/{pid}", timeout=30).json()
+        if pid in h:
+            if h[pid]["status"].get("status_str") == "error":
+                raise RuntimeError("comfy_error")
+            img = h[pid]["outputs"]["17"]["images"][0]
+            return Image.open(io.BytesIO(requests.get(q.B + "/view", params=img, timeout=60).content)).convert("RGB")
+        time.sleep(2)
+    raise RuntimeError("timeout")
+
+
+def _evict():
+    with _lock:
+        while len(_jobs) > KEEP_JOBS:
+            old, _ = _jobs.popitem(last=False)
+            _results.pop(old, None)
+
+
+def _worker():
+    while True:
+        job_id, person, garment, category, opts = _queue.get()
+        _set(job_id, status="running")
+        try:
+            if category == "angle":
+                out = _comfy_angle(person, opts["angle"], int(opts.get("seed") or 7))
+                buf = io.BytesIO()
+                out.save(buf, format="PNG")
+                with _lock:
+                    _results[job_id] = buf.getvalue()
+                _set(job_id, status="succeeded")
+                continue
+            if garment.width / max(1, garment.height) > OUTFIT_ASPECT:
+                category = "outfit"
+            _t0 = time.time()
+            _hx = opts.get("color") or ""
+            _extra = _color_extra(_hx, opts.get("color_target") or "garment", opts.get("color_names") or "") if _hx else ""
+            _hx2, _dr = "", "v"
+            _items = _parse_items(opts.get("color_items") or "")
+            if _items:
+                _extra += _items_extra(_items)
+                _g = [i for i in _items if i["kind"] == "garment"]
+                if not _hx and len(_g) == 1 and category != "outfit":
+                    _hx, _hx2, _dr = _g[0]["hex"], _g[0]["hex2"], _g[0]["dir"]
+                    opts = dict(opts, color_target="garment")
+            out = _comfy(person, garment, category, int(opts.get("seed") or os.environ.get("VTON_SEED", "42")), int(opts.get("steps") or 4), _extra)
+            _t1 = time.time()
+            if (opts.get("restore") or os.environ.get("VTON_RESTORE", "1")) in ("1", "true"):
+                try:
+                    out = _restore(person, out, category)
+                except Exception:   # never lose the result because of the extra step
+                    out = out.resize(person.size, Image.LANCZOS)
+            if _hx and (opts.get("color_target") or "garment") == "garment":
+                try:
+                    out = _recolor(person, out, category, _hx, _hx2, _dr)
+                except Exception:
+                    pass
+            print(f"[timing] job={job_id[:8]} cat={category} comfy={_t1-_t0:.1f}s restore={time.time()-_t1:.1f}s", flush=True)
+            buf = io.BytesIO()
+            out.save(buf, format="PNG")
+            with _lock:
+                _results[job_id] = buf.getvalue()
+            _set(job_id, status="succeeded")
+        except Exception as exc:   # the type name only: no details leave this machine
+            _set(job_id, status="failed", error=type(exc).__name__)
+        finally:
+            _evict()
+
+
+@app.get("/health")
+def health():
+    return {"ok": True, "model_loaded": _hp is not None, "engine": "qwen-image-edit-2511"}
+
+
+@app.post("/jobs")
+def create_job(person: UploadFile = File(...), garment: UploadFile = File(...), category: str = Form(...),
+               steps: str = Form(""), guidance: str = Form(""), segfree: str = Form(""), gtype: str = Form(""), noprep: str = Form(""),
+               seed: str = Form(""), restore: str = Form(""), sr: str = Form(""), color: str = Form(""), color_target: str = Form(""), color_names: str = Form(""), color_items: str = Form(""), x_local_token: str | None = Header(default=None)):
+    _auth(x_local_token)
+    if category not in CATEGORIES:
+        raise HTTPException(422, f"category must be one of {sorted(CATEGORIES)}")
+    if color and not _HEX.match(color):
+        raise HTTPException(422, "color must be #RRGGBB")
+    p, g = _load(person, "person"), _load(garment, "garment")
+    job_id = secrets.token_hex(16)
+    with _lock:
+        _jobs[job_id] = {"status": "queued", "error": None}
+    try:
+        _queue.put_nowait((job_id, p, g, category, {"steps": steps, "seed": seed, "restore": restore, "color": color, "color_target": color_target, "color_names": color_names[:120], "color_items": color_items[:2000]}))
+    except queue.Full:
+        with _lock:
+            _jobs.pop(job_id, None)
+        raise HTTPException(429, "busy, try again later")
+    return {"id": job_id}
+
+
+@app.post("/angle")
+def create_angle(image: UploadFile = File(...), angle: str = Form(...), seed: str = Form(""), x_local_token: str | None = Header(default=None)):
+    _auth(x_local_token)
+    if angle not in ANGLES:
+        raise HTTPException(422, f"angle must be one of {sorted(ANGLES)}")
+    im = _load(image, "image")
+    job_id = secrets.token_hex(16)
+    with _lock:
+        _jobs[job_id] = {"status": "queued", "error": None}
+    try:
+        _queue.put_nowait((job_id, im, im, "angle", {"angle": angle, "seed": seed}))
+    except queue.Full:
+        with _lock:
+            _jobs.pop(job_id, None)
+        raise HTTPException(429, "busy, try again later")
+    return {"id": job_id}
+
+
+@app.get("/jobs/{job_id}")
+def job_status(job_id: str, x_local_token: str | None = Header(default=None)):
+    _auth(x_local_token)
+    with _lock:
+        job = _jobs.get(job_id) if _ID.match(job_id) else None
+        if job is None:
+            raise HTTPException(404, "unknown job")
+        return dict(job)
+
+
+@app.get("/result/{name}")
+def result(name: str):
+    job_id = name[:-4] if name.endswith(".png") else ""
+    with _lock:
+        data = _results.get(job_id) if _ID.match(job_id) else None
+    if data is None:
+        raise HTTPException(404, "unknown result")
+    return Response(data, media_type="image/png")
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--host", default="127.0.0.1")
+    ap.add_argument("--port", type=int, default=8900)
+    ap.add_argument("--token", default=os.environ.get("VTON_SERVICE_TOKEN", ""))
+    a = ap.parse_args()
+    _token = a.token
+    from fashn_human_parser import FashnHumanParser
+    _hp = FashnHumanParser(device="cpu")
+    threading.Thread(target=_worker, daemon=True).start()
+    uvicorn.run(app, host=a.host, port=a.port)
