@@ -2342,3 +2342,7 @@ html.embed #wide{display:none}
 .wear-pop{width:min(94vw,clamp(280px,34vw,480px))!important;padding:clamp(10px,1.6vh,16px) clamp(12px,1.4vw,18px)!important}
 @media(max-height:620px){.pk-pnl{font-size:11px}.wear-pop .wp-sw i{width:20px;height:20px}}
 @media(max-width:700px){.pk-pnl{right:calc(var(--pk) + 14px)!important;left:8px;width:auto}}
+/*pk-pnl-open: 패널이 열린 동안 부채꼴은 오른쪽 가장자리 세로 열 → 패널·모델과 겹치지 않음*/
+body.pk-char .pk-stage.pk-pnl-open .pk-rail.pk-fan,body .pk-stage.pk-pnl-open .pk-rail.pk-fan{left:auto!important;right:calc(var(--pk) / 2 + 12px)!important}
+body .pk-stage.pk-pnl-open .pk-rail.pk-fan .pk-slot{--x:0px!important}
+.pk-stage>img#stimg{transition:transform .35s ease}
