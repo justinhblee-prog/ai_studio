@@ -2346,3 +2346,5 @@ html.embed #wide{display:none}
 body.pk-char .pk-stage.pk-pnl-open .pk-rail.pk-fan,body .pk-stage.pk-pnl-open .pk-rail.pk-fan{left:auto!important;right:calc(var(--pk) / 2 + 12px)!important}
 body .pk-stage.pk-pnl-open .pk-rail.pk-fan .pk-slot{--x:0px!important}
 .pk-stage>img#stimg{transition:transform .35s ease}
+
+/*fz-arc-beside-panel*/*:has(>.fz-pnl.on)>.fz-arc{left:calc(100% - min(320px,100% - 24px) - 12px - 30px)!important;right:auto!important}*:has(>.fz-pnl.on)>.fz-arc .fz-ac{transform:translate(-50%,calc(-50% + var(--y)))!important;opacity:1!important;pointer-events:auto!important}@media(max-width:700px){*:has(>.fz-pnl.on)>.fz-arc{left:auto!important;right:8px!important;top:20%!important}}
