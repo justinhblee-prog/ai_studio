@@ -82,8 +82,9 @@ if _IMG_ROOT:
     import re
     _root = Path(_IMG_ROOT)
     _models = sorted(_root.glob("images/library/model-*.png"))
-    _kinds = {"tops": sorted(_root.glob("gen/garments_*/gar_tops_*.png")), "bottoms": sorted(_root.glob("gen/garments_*/gar_bottoms_*.png")),
-              "dress": sorted(_root.glob("gen/garments_*/gar_dresses_*.png"))}
+    def _pics(stem):   # one picture per garment (gen/garments_*/single/, cut from the 3 x 3 sheets by tools/split_garment_sheets.py); else the sheets themselves
+        return sorted(_root.glob(f"gen/garments_*/single/{stem}.png")) or sorted(_root.glob(f"gen/garments_*/{stem}.png"))
+    _kinds = {"tops": _pics("gar_tops_*"), "bottoms": _pics("gar_bottoms_*"), "dress": _pics("gar_dresses_*")}
     _shape = {"tee": "tops", "shirt": "tops", "knit": "tops", "hoodie": "tops", "jacket": "tops", "coat": "tops", "pants": "bottoms", "skirt": "bottoms", "shorts": "bottoms", "dress": "dress"}
     _libjs = (folder / "assets" / "lib.js").read_text(encoding="utf-8", errors="replace") if (folder / "assets" / "lib.js").is_file() else ""
     _n = {"model": 0, "tops": 0, "bottoms": 0, "dress": 0}
