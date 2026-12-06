@@ -256,7 +256,7 @@ document.addEventListener('click',function(e){
  else if(e.target.closest&&e.target.closest('.pk-rail'))closeP();
 },true);
 if(window.AISLIB&&AISLIB.picker&&lc&&lc._lp){
- try{AISLIB.picker(stage,{lp:lc._lp,style:true,rightsEl:document.getElementById('crights'),onUploadBlocked:function(){var m=document.getElementById('lpnote');if(m)m.textContent='등록 창에서 사진 사용 허락을 체크해 주세요.'}});document.body.classList.add('pk-char')}catch(err){console.warn('picker',err)}
+ try{AISLIB.picker(stage,{lp:lc._lp,style:true,regionEl:document.getElementById('stimg'),rightsEl:document.getElementById('crights'),onUploadBlocked:function(){var m=document.getElementById('lpnote');if(m)m.textContent='등록 창에서 사진 사용 허락을 체크해 주세요.'}});document.body.classList.add('pk-char')}catch(err){console.warn('picker',err)}
 }
 })();
 </script>

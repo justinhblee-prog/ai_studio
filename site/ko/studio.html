@@ -299,7 +299,7 @@ var OPT={bg:[[T('흰 배경','White'),function(){setv('bgmode','white')}],[T('�
  sub:[[T('밝게','Brighter'),function(){setv('bright',+$('bright').value+10)}],[T('어둡게','Darker'),function(){setv('bright',+$('bright').value-10)}],[T('따뜻하게','Warmer'),function(){setv('temp',+$('temp').value+12)}],[T('차갑게','Cooler'),function(){setv('temp',+$('temp').value-12)}],[T('선명하게','Sharper'),function(){setv('sharp',+$('sharp').value+15)}],[T('매끄럽게','Smoother'),function(){setv('smooth',+$('smooth').value+15)}]]};
 function anyOpen(){return !!document.querySelector('.pop:not([hidden]),.pk-pnl:not([hidden]),.fs-drawer.open,.rt-ov')}
 var down=null;stage.addEventListener('pointerdown',function(e){down={x:e.clientX,y:e.clientY,t:e.target}},true);
-function show(rg,cx,cy){var sr=stage.getBoundingClientRect(),o=OPT[rg];
+function show(rg,cx,cy){var sr=stage.getBoundingClientRect(),o=OPT[rg].concat([[T('라이브러리에서 고르기','Pick from library'),function(){var pk=stage.__pk;if(!pk)return;close();var rr=cres.getBoundingClientRect();pk.openAt(rg==='bg'?'bg':(cy-rr.top)/rr.height)}]]);
  ring.innerHTML='<span class="ph-ctx-k">'+(rg==='bg'?T('배경','Background'):T('사람·옷','Subject'))+'</span>'+o.map(function(q,i){return '<button type="button" data-i="'+i+'">'+q[0]+'</button>'}).join('')+'<button type="button" class="ph-ctx-x" aria-label="'+T('닫기','Close')+'">×</button>';ring._o=o;ring.hidden=false;
  pin.style.left=(cx-sr.left)+'px';pin.style.top=(cy-sr.top)+'px';pin.hidden=false;pin.classList.remove('go');void pin.offsetWidth;pin.classList.add('go')}
 stage.addEventListener('click',function(e){var t=e.target;if(!(t===cres||t===$('corg')||(t.closest&&t.closest('.zw')&&t.tagName==='CANVAS')))return;
@@ -476,7 +476,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <style id="fan-photo-css">#stage.pk-stage .pk-rail.pk-fan{left:auto!important;right:46px!important}</style>
 <script id="fan-photo-js">
 (function(){function go(n){var st=document.getElementById('stage'),lp=document.getElementById('lpph');if(!st||!lp||!lp._lp||!window.AISLIB||!AISLIB.picker){if(n<40)return setTimeout(function(){go(n+1)},250);return}
-if(st.__fan)return;st.__fan=1;try{AISLIB.picker(st,{lp:lp._lp,style:true,slots:['model','top','bot','dress','prop','bg','pose','render'],rightsEl:document.getElementById('rights')})}catch(e){console.warn('fanph',e)}}go(0)})();
+if(st.__fan)return;st.__fan=1;try{st.__pk=AISLIB.picker(st,{lp:lp._lp,style:true,slots:['model','top','bot','dress','prop','bg','pose','render'],rightsEl:document.getElementById('rights')})}catch(e){console.warn('fanph',e)}}go(0)})();
 </script>
 </body>
 </html>
