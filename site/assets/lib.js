@@ -452,3 +452,9 @@ L.mount=function(el,o){
  $('lySave').onclick=async function(){var d=await out('image/jpeg');if(d&&window.AISLIB)AISLIB.addRender(T('지면 레이아웃','Print layout'),d,{type:'layout'}).then(function(){$('lyNote').textContent=T('내 라이브러리의 작업 결과에 저장했습니다.','Saved to My library.')}).catch(function(){$('lyNote').textContent=T('저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.','Could not save. Check browser storage.')})};
  return{redraw:r}};
 window.AISLAYOUT=L})();
+
+/*lib-dynamic: 다른 탭·작업실에서 라이브러리가 바뀌면 부채꼴/패널이 새로고침 없이 갱신*/
+(function(){var t=null;function ping(){clearTimeout(t);t=setTimeout(function(){try{window.dispatchEvent(new Event('ais-lib-changed'))}catch(e){}},120)}
+window.addEventListener('storage',function(e){if(!e.key||/lib|ais/i.test(e.key))ping()});
+document.addEventListener('visibilitychange',function(){if(!document.hidden)ping()});
+window.addEventListener('focus',ping)})();

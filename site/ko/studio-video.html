@@ -106,7 +106,7 @@ function pans(){var w=$('pans');w.innerHTML='';PANS.forEach(function(p){var d=do
  var pk=$('pick');if(pk)pk.onclick=function(){if(!$('rights').checked)return msg('먼저 사진 사용 허락 칸에 체크해 주세요.');$('files').click()};
  var fl=$('files');if(fl)fl.onchange=async function(){if(!$('rights').checked)return msg('먼저 사진 사용 허락 칸에 체크해 주세요.');for(var i=0;i<this.files.length;i++){imgs.push(await AIS.file2img(this.files[i]));srcs.push('mine'+Date.now()+i)}this.value='';all()}}
 function togL(l){var key='lib:'+l.id,i=srcs.indexOf(key);if(i>=0){srcs.splice(i,1);imgs.splice(i,1);all();return}AIS.url2img(l.full||l.src).then(function(im){srcs.push(key);imgs.push(im);all()})}
-function tog(id){var i=srcs.indexOf(id);if(i>=0){srcs.splice(i,1);imgs.splice(i,1);all();return}AIS.url2img('../img/'+id+'-960.webp').then(function(im){srcs.push(id);imgs.push(im);all()})}
+window.__vtogL=togL;window.__vhas=function(k){return srcs.indexOf(k)>=0};function tog(id){var i=srcs.indexOf(id);if(i>=0){srcs.splice(i,1);imgs.splice(i,1);all();return}AIS.url2img('../img/'+id+'-960.webp').then(function(im){srcs.push(id);imgs.push(im);all()})}
 function timeline(){var t=$('clips');t.innerHTML='';if(!imgs.length){t.innerHTML='<p class="fine">왼쪽 소스에서 이미지를 담으면 여기에 순서대로 놓입니다.</p>';return}imgs.forEach(function(im,i){var c=document.createElement('div');c.className='vcl';var m=document.createElement('img');m.src=im.src;m.alt='';var n=document.createElement('span');n.textContent=i+1;var u=document.createElement('button');u.type='button';u.textContent='←';u.setAttribute('aria-label','앞으로');u.onclick=function(){if(i>0){var x=imgs[i-1];imgs[i-1]=imgs[i];imgs[i]=x;var y=srcs[i-1];srcs[i-1]=srcs[i];srcs[i]=y;all()}};var dn=document.createElement('button');dn.type='button';dn.textContent='→';dn.setAttribute('aria-label','뒤로');dn.onclick=function(){if(i<imgs.length-1){var x=imgs[i+1];imgs[i+1]=imgs[i];imgs[i]=x;var y=srcs[i+1];srcs[i+1]=srcs[i];srcs[i]=y;all()}};var rm=document.createElement('button');rm.type='button';rm.textContent='×';rm.setAttribute('aria-label','뺀다');rm.onclick=function(){imgs.splice(i,1);srcs.splice(i,1);all()};var bar=document.createElement('div');bar.appendChild(u);bar.appendChild(dn);bar.appendChild(rm);c.appendChild(m);c.appendChild(n);c.appendChild(bar);t.appendChild(c)})}
 function lab(L,v){return (L.filter(function(x){return x[0]===v})[0]||[])[1]||''}
 function sheet(){var s=$('sheet'),per=+($('dur')?$('dur').value:(window.__dur||2));var rows=[['이미지',imgs.length+'장'],['화면 비율',lab(ASP,st.asp)],['카메라 움직임',lab(MOT,st.mot)],['장면 전환',lab(TRN,st.trn)],['장당 길이',per+'초'],['자막',window.__cap||'—']];s.innerHTML='';rows.forEach(function(r){var d=document.createElement('div');d.className='shr';d.innerHTML='<span>'+r[0]+'</span><b>'+r[1]+'</b>';s.appendChild(d)});$('tot').textContent=imgs.length?('총 길이 '+(per*imgs.length)+'초'):''}
@@ -145,5 +145,13 @@ var ov=$('out');if(ov){$('vstage').appendChild(ov)}}go()})();</script>
 <script src="../assets/ws-full.js"></script>
 <script src="../assets/ws-zoom.js"></script>
 <script src="../assets/ws-wheel.js"></script>
+<style id="fan-video-css">#vstage.pk-stage .pk-rail.pk-fan{left:auto!important;right:46px!important}#lpvid{display:none}</style>
+<script id="fan-video-js">/*부채꼴 라이브러리: 고른 이미지를 소스 목록에 담음*/
+(function(){function go(n){var st=document.getElementById('vstage'),rt=document.getElementById('rights');if(!st||!rt||!window.AISLIB||!AISLIB.mount||!AISLIB.picker||!window.__vtogL){if(n<40)return setTimeout(function(){go(n+1)},250);return}
+if(st.__fan)return;st.__fan=1;var h=document.createElement('div');h.id='lpvid';document.body.appendChild(h);var seen={};
+try{var lp=AISLIB.mount(h,{kinds:['model','render','garment','prop'],multi:{},rightsEl:rt,onUploadBlocked:function(){if(typeof msg==='function')msg('먼저 사진 사용 허락 칸에 체크해 주세요.')},onChange:function(sl){Object.keys(sl).forEach(function(k){(sl[k]||[]).forEach(function(id){if(seen[id])return;seen[id]=1;var it=AISLIB.get(id);if(!it)return;if(__vhas('lib:'+it.id))return;__vtogL(it)})});
+/*해제된 항목은 목록에서도 제거*/var now={};Object.keys(sl).forEach(function(k){(sl[k]||[]).forEach(function(id){now[id]=1})});Object.keys(seen).forEach(function(id){if(seen[id]&&!now[id]){seen[id]=0;var it=AISLIB.get(id);if(it&&__vhas('lib:'+it.id))__vtogL(it)}})}});
+AISLIB.picker(st,{lp:h._lp||lp,slots:['model','render','garment','prop'],rightsEl:rt})}catch(e){console.warn('fanvid',e)}}go(0)})();
+</script>
 </body>
 </html>
