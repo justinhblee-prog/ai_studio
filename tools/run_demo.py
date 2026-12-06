@@ -142,8 +142,10 @@ def switch_engine(which):
                 return False, "python not found"
             out = open(d / "svc_out.log", "ab")
             err = open(d / "svc_err.log", "ab")
+            # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP. Not DETACHED_PROCESS: a venv python.exe is a launcher that starts the real python,
+            # and with no console to inherit that child opens a visible console window.
             subprocess.Popen([str(py), e["script"]], cwd=str(d), stdout=out, stderr=err, stdin=subprocess.DEVNULL,
-                             creationflags=0x08000000 | 0x00000008)
+                             creationflags=0x08000000 | 0x00000200)
         for _ in range(180):
             if _healthy(e["port"]):
                 return True, "started"
