@@ -2359,3 +2359,5 @@ body .pk-stage.pk-stage.pk-stage .pk-pnl.pk-pnl{left:8px!important;right:8px!imp
 /*photo-narrow*/@media(max-width:700px){#ed.ed{display:flex!important;flex-direction:column}#ed .edmain{order:-1}#ed .ph-col{order:2}#ed .pop{position:fixed!important;left:8px!important;right:8px!important;top:auto!important;bottom:8px!important;max-height:62vh;overflow:auto;z-index:80}}
 
 .pop[hidden]{display:none!important}
+
+/*wsf-3d*/body:has(.fz-pnl.on) .wsf-btn.in,body:has(.fz-pnl.open) .wsf-btn.in{right:352px}
