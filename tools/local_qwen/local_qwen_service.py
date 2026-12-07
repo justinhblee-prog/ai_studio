@@ -47,7 +47,7 @@ PROMPTS = {
     "bag": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of a bag. Make the person in image 1 carry exactly the bag from image 2 naturally "
             "(handle in one hand or on the shoulder, whichever fits the bag), with the same shape, color, material and details. Do not change the clothes. " + _TAIL),
     "bottoms": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of bottoms (pants or skirt). Dress the person in image 1 in exactly the "
-                "bottoms from image 2, with the same length, fit, color, fabric and waistband, keeping her current top. " + _TAIL),
+                "bottoms from image 2, with the same length, fit, color, fabric and waistband, keeping her current top. If image 2 is a skirt, completely remove the person's current pants and put on the skirt instead: the skirt must have the same silhouette and hem length as in image 2 and the person's bare legs must be visible below the hem. " + _TAIL),
 }
 _EXTRA = {"tops": ["arms", "hands"], "one-pieces": ["arms", "hands", "legs"], "bottoms": ["legs"], "outfit": ["arms", "hands", "legs", "feet"]}
 # The site's outfit mode puts several garment pictures side by side in ONE wide picture (see site/ko/tryon-studio.html applyMod). Wider than this = an outfit sheet.
