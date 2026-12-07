@@ -100,6 +100,12 @@ def convert(image: UploadFile = File(...), x_local_token: str | None = Header(de
             glb.export(path)
             with open(path, "rb") as handle:
                 data = handle.read()
+        if os.environ.get("I23D_FACE_REPROJECT", "1") == "1":
+            try:
+                from face_reproject import reproject_face   # sharper face from the source photo
+                data = reproject_face(data, raw)
+            except Exception:
+                pass
         return Response(data, media_type="model/gltf-binary")
     except HTTPException:
         raise
