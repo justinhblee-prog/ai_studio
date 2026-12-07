@@ -3,20 +3,22 @@
 #fox:focus-visible{outline:3px solid #7c6cff;outline-offset:4px;border-radius:16px}
 #foxBub{position:fixed;left:0;top:0;z-index:71;width:220px;padding:8px 12px;border-radius:14px;background:#fff;color:#222;font-size:.92rem;line-height:1.45;box-shadow:0 6px 18px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .25s}
 #foxBub.on{opacity:1}
-#foxPan{overflow:hidden;position:fixed;right:16px;bottom:16px;z-index:72;width:min(360px,calc(100vw - 32px));max-height:min(520px,70vh);display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:20px;background:var(--bg,#fff);color:inherit;border:1px solid rgba(127,127,127,.4);box-shadow:0 18px 50px rgba(0,0,0,.35)}
+#foxPan{overflow:hidden;position:fixed;right:16px;bottom:16px;z-index:72;width:min(440px,calc(100vw - 24px));height:min(680px,calc(100vh - 84px));display:flex;flex-direction:column;gap:8px;padding:14px;border-radius:20px;background:var(--bg,#fff);color:inherit;border:1px solid rgba(127,127,127,.4);box-shadow:0 18px 50px rgba(0,0,0,.35)}
 #foxPan[hidden]{display:none}
 .fp-h{display:flex;justify-content:space-between;align-items:center}
 .fp-x{border:0;background:transparent;color:inherit;font-size:1.6rem;line-height:1;cursor:pointer;min-width:40px;min-height:40px}
-.fp-log{overflow:auto;min-height:60px;flex:1 1 0;display:flex;flex-direction:column;gap:8px}
+.fp-log{overflow:auto;min-height:140px;flex:1 1 0;font-size:1rem;display:flex;flex-direction:column;gap:8px}
 .fp-m{max-width:92%;padding:9px 12px;border-radius:14px;line-height:1.55}
 .fp-m.b{background:rgba(127,127,127,.2);align-self:flex-start}.fp-m.u{background:#4f46e5;color:#fff;align-self:flex-end}
 .fp-l a{margin-right:10px;text-decoration:underline}
-.fp-chips{display:flex;flex-wrap:wrap;gap:6px;max-height:88px;overflow:auto;flex:0 0 auto}
-.fp-chips button{border:1px solid rgba(127,127,127,.5);background:transparent;color:inherit;border-radius:999px;padding:6px 12px;min-height:36px;cursor:pointer;font:inherit;font-size:.9rem}
+.fp-chips{display:flex;flex-wrap:wrap;gap:6px;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;flex:0 0 auto;padding-bottom:4px;scrollbar-width:thin}.fp-chips button{flex:0 0 auto;white-space:nowrap}
+.fp-chips button{border:1px solid rgba(127,127,127,.5);background:transparent;color:inherit;border-radius:999px;padding:3px 9px;min-height:28px;cursor:pointer;font:inherit;font-size:.78rem;line-height:1.2}
 .fp-f{display:flex;gap:6px}.fp-f input{flex:1;min-width:0;min-height:42px;border-radius:12px;border:1px solid rgba(127,127,127,.5);padding:6px 10px;background:transparent;color:inherit;font:inherit}
-.fp-f .btn{min-height:42px}.fp-n{margin:0;font-size:.8rem;opacity:.7}
+.fp-f .btn{min-height:42px}.fp-n{margin:0;font-size:.7rem;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media print{#fox,#foxBub,#foxPan{display:none}}
 .fp-off{border:1px solid rgba(127,127,127,.5);background:transparent;color:inherit;border-radius:999px;padding:4px 10px;min-height:32px;cursor:pointer;font:inherit;font-size:.8rem;margin-right:6px}
 @media print{#fox,#foxBub,#foxPan{display:none}}
 
 #fox.drag{cursor:grabbing}
+
+@media(max-width:600px){#foxPan{right:8px;bottom:8px;width:calc(100vw - 16px);height:min(66vh,calc(100vh - 150px))}}
