@@ -19,7 +19,7 @@
   // carry theme in internal links (fallback when storage is blocked)
   d.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a||e.defaultPrevented)return;var h=a.getAttribute('href');if(!h||/^(https?:|mailto:|tel:|#|javascript:)/i.test(h)||a.target==='_blank'||a.hasAttribute('download'))return;var th=r.getAttribute('data-theme');if(th!=='dark'&&th!=='light')return;var x=h.split('#'),u=x[0].replace(/([?&])th=(dark|light)&?/,'$1').replace(/[?&]$/,'');a.setAttribute('href',u+(u.indexOf('?')>-1?'&':'?')+'th='+th+(x[1]?'#'+x[1]:''))},true);
   // language preference
-  d.querySelectorAll('[data-set-lang]').forEach(function(a){a.addEventListener('click',function(){set('lang',a.getAttribute('data-set-lang'))})});
+  d.querySelectorAll('[data-set-lang]').forEach(function(a){a.addEventListener('click',function(){try{var h=(a.getAttribute('href')||'').split('?')[0].split('#')[0];if(h)a.setAttribute('href',h+location.search+location.hash)}catch(_e){}set('lang',a.getAttribute('data-set-lang'))})});
   // reveal
   var els=d.querySelectorAll('.reveal');
   if('IntersectionObserver' in window){
