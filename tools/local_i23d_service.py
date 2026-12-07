@@ -1,4 +1,4 @@
-"""Local picture -> 3D service for the demo (TRELLIS.2 4B, runs on an 8 GB GPU in about 2 minutes).
+﻿"""Local picture -> 3D service for the demo (TRELLIS.2 4B, runs on an 8 GB GPU in about 2 minutes).
 
 Run it inside the TRELLIS.2 checkout (the stableprojectorz Windows fork) with its virtual environment:
 
@@ -100,7 +100,7 @@ def convert(image: UploadFile = File(...), x_local_token: str | None = Header(de
             glb.export(path)
             with open(path, "rb") as handle:
                 data = handle.read()
-        if os.environ.get("I23D_FACE_REPROJECT", "1") == "1":
+        if os.environ.get("I23D_FACE_REPROJECT", "0") == "1":
             try:
                 from face_reproject import reproject_face   # sharper face from the source photo
                 data = reproject_face(data, raw)

@@ -50,7 +50,7 @@ def _run(glb_bytes, photo_bytes, head_frac):
     if abs((right - left) / Hp - (V[:, 0].max() - V[:, 0].min()) / (ymax - ymin)) > 0.12:
         return glb_bytes
     pxc = (left + right) / 2.0
-    cx, cy, rx, ry = pxc, top + 0.085 * Hp, 0.041 * Hp, 0.058 * Hp
+    cx, cy, rx, ry = pxc, top + 0.085 * Hp, 0.052 * Hp, 0.068 * Hp
 
     fn = g.face_normals
     F = g.faces
@@ -95,8 +95,7 @@ def _run(glb_bytes, photo_bytes, head_frac):
         vf = np.clip((P[:, 1] - (y_face - 0.02)) / 0.03, 0, 1)
         ex = (px - cx) / rx; ey = (py - cy) / ry
         ell = np.clip((1.0 - ex * ex - ey * ey) * 3.0, 0, 1)
-        skin = ((col.mean(1) > 80) & (col[:, 0] >= col[:, 2])).astype(np.float32)
-        w = (face_w * vf * m * ell * skin).astype(np.float32)
+        w = (face_w * vf * m * ell).astype(np.float32)
         acc_w[gy, gx] = np.maximum(acc_w[gy, gx], w)
         acc_c[gy, gx] = col
 
