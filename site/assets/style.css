@@ -2377,3 +2377,6 @@ body .pk-stage.pk-pnl-open .pk-rail.pk-fan .pk-slot small{left:auto;right:56px}
 .wt-pg{display:grid;grid-template-columns:repeat(3,1fr);gap:.5em;margin-top:.55em}
 .wt-pg i{aspect-ratio:3/4;border-radius:.6em;background:var(--chip)}.wt-pg i.on{outline:2px solid var(--violet);background:color-mix(in srgb,var(--violet) 22%,var(--chip))}
 @media (max-width:900px){.wt-fan,.wt-pn{display:none}.wt-c.wt-open{background-position:center;background-size:cover}}
+
+.wt-c.wt-model{background-color:#d7d7dd;background-size:auto 100%;background-position:26% 60%}
+@media (max-width:900px){.wt-c.wt-model{background-size:cover;background-position:center 20%}}
