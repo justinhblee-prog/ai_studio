@@ -1,6 +1,7 @@
 /* Desert-fox guide: roams the whole screen, click to ask. Pre-written answers (no AI backend). */
 (function () {
   if (window.top !== window || /[?&]embed=1/.test(location.search)) return;
+  try { if (!localStorage.getItem('ais_session')) return; } catch (e) { return; }
   var pg = (document.body && document.body.getAttribute('data-page')) || '';
   if (/^ops/.test(pg)) return;
   var off = false; try { off = sessionStorage.getItem('ais_fox_off') === '1'; } catch (e) {}
