@@ -136,6 +136,7 @@ def switch_engine(which):
         return False, "switch disabled"
     with _eng_lock:
         e, other = _ENG[which], _ENG["i23d" if which == "vton" else "vton"]
+        _stop_lhm()
         if _healthy(e["port"]) and not _healthy(other["port"]):
             return True, "already running"
         subprocess.run(["powershell", "-NoProfile", "-Command",
@@ -169,6 +170,95 @@ def switch_engine(which):
                 return True, "started"
             time.sleep(2)
         return False, "engine did not become ready"
+
+
+# ---- LHM++ realistic human (NON-COMMERCIAL demo only: LHMPP weights CC BY-NC 4.0, EG3D research-only, SMPL-X non-commercial). Not for a commercial service. ----
+_LHM_DIR = Path(os.environ.get("AIS_LHM_DIR", r"C:\dev\ais_local\lhmpp"))
+_LHM_RUN = os.environ.get("AIS_LHM_RUN", str(Path(__file__).resolve().parent / "lhm_run.py"))
+_LHM_FIX = Path(__file__).resolve().parent / "lhm_ply_fix.py"
+_LHM_JOBS = {}
+_lhm_lock = __import__("threading").Lock()
+
+
+def _docker(*a, timeout=120):
+    return subprocess.run(["docker", *a], capture_output=True, text=True, timeout=timeout, creationflags=0x08000000)
+
+
+def _lhm_running():
+    try:
+        return "lhmpp" in _docker("ps", "--filter", "name=^lhmpp$", "--format", "{{.Names}}", timeout=20).stdout
+    except Exception:
+        return False
+
+
+def _stop_lhm():
+    if _lhm_running():
+        try:
+            _docker("stop", "-t", "5", "lhmpp", timeout=60)
+        except Exception:
+            pass
+
+
+def _lhm_ready():
+    try:
+        return urllib.request.urlopen("http://127.0.0.1:7860/", timeout=3).status == 200
+    except Exception:
+        return False
+
+
+def _lhm_job(jid, raw):
+    import shutil
+    J = _LHM_JOBS[jid]
+    try:
+        with _lhm_lock:
+            J.update(state="swap")
+            subprocess.run(["powershell", "-NoProfile", "-Command",
+                            "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Where-Object {$_.CommandLine -match 'local_qwen_service|local_vton_service|local_i23d_service'} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"],
+                           capture_output=True, timeout=30, creationflags=0x08000000)
+            try:
+                urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8188/free", data=b'{"unload_models":true,"free_memory":true}',
+                                       headers={"Content-Type": "application/json"}), timeout=10)
+            except Exception:
+                pass
+            time.sleep(3)
+            if not _lhm_running():
+                r = _docker("start", "lhmpp", timeout=90)
+                if r.returncode:
+                    raise RuntimeError("docker start failed: " + (r.stderr or "")[-120:])
+            J.update(state="loading")
+            for _ in range(300):
+                if _lhm_ready():
+                    break
+                time.sleep(2)
+            else:
+                raise RuntimeError("engine did not become ready")
+            J.update(state="running")
+            work = _LHM_DIR / "jobs" / jid
+            work.mkdir(parents=True, exist_ok=True)
+            src = work / "in.png"
+            try:
+                from PIL import Image
+                import io as _io
+                Image.open(_io.BytesIO(raw)).convert("RGB").save(src)
+            except Exception:
+                src.write_bytes(raw)
+            out_ply = _LHM_DIR / "out" / "model.ply"
+            t0 = time.time()
+            py = shutil.which("python") or sys.executable
+            r = subprocess.run([py, _LHM_RUN, str(src), str(_LHM_DIR / "TaiChi.mp4"), str(work / "out.mp4")],
+                               capture_output=True, text=True, timeout=900, creationflags=0x08000000)
+            if not out_ply.is_file() or out_ply.stat().st_mtime < t0 - 2:
+                raise RuntimeError("no ply produced: " + ((r.stderr or "") + (r.stdout or ""))[-200:])
+            shutil.copy(out_ply, work / "model_raw.ply")
+            # the model emits compressed, green-cast colours: restore contrast / neutral balance (see tools/lhm_ply_fix.py)
+            rf = subprocess.run([py, str(_LHM_FIX), str(work / "model_raw.ply"), str(work / "model.ply"), "2", "98", "1.0", "0"],
+                                capture_output=True, text=True, timeout=120, creationflags=0x08000000)
+            if rf.returncode or not (work / "model.ply").is_file():
+                shutil.copy(out_ply, work / "model.ply")
+            J.update(state="done", ply=str(work / "model.ply"), secs=round(time.time() - t0))
+    except Exception as e:
+        J.update(state="error", msg=(type(e).__name__ + ": " + str(e))[:240])
+
 
 
 class H(http.server.SimpleHTTPRequestHandler):
@@ -222,6 +312,19 @@ class H(http.server.SimpleHTTPRequestHandler):
     def do_POST(self):
         if self.path.startswith("/__angle") and self.headers.get("X-Ais-Demo") == "1":
             return self._angle_proxy("POST")
+        if self.path.startswith("/__lhm/new") and self.headers.get("X-Ais-Demo") == "1":
+            if not ENGINE_SWITCH:
+                return self._json(403, {"error": "switch disabled"})
+            n = int(self.headers.get("Content-Length") or 0)
+            if n <= 0 or n > 20 * 1024 * 1024:
+                return self._json(413, {"error": "bad size"})
+            raw = self.rfile.read(n)
+            if any(j.get("state") in ("queued", "swap", "loading", "running") for j in _LHM_JOBS.values()):
+                return self._json(409, {"error": "busy"})
+            jid = secrets.token_hex(6)
+            _LHM_JOBS[jid] = {"state": "queued", "t": time.time()}
+            __import__("threading").Thread(target=_lhm_job, args=(jid, raw), daemon=True).start()
+            return self._json(200, {"id": jid})
         if self.path.startswith("/__tryon/new") and self.headers.get("X-Ais-Demo") == "1":
             try:   # local demo only: multipart (person, garment, category, color...) goes straight to the PC engine; poll/result reuse /__angle/status|result
                 n = int(self.headers.get("Content-Length") or 0)
@@ -238,6 +341,18 @@ class H(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.startswith("/__angle/"):
             return self._angle_proxy("GET")
+        if self.path.startswith("/__lhm/"):
+            parts = self.path.split("?")[0].split("/")
+            J = _LHM_JOBS.get(parts[3]) if len(parts) > 3 else None
+            if not J or not re.fullmatch(r"[0-9a-f]{12}", parts[3]):
+                return self._json(404, {"error": "no such job"})
+            if parts[2] == "status":
+                return self._json(200, {"state": J.get("state"), "msg": J.get("msg", ""), "secs": J.get("secs", 0), "elapsed": round(time.time() - J.get("t", time.time()))})
+            if parts[2] == "ply" and J.get("state") == "done":
+                data = Path(J["ply"]).read_bytes()
+                self.send_response(200); self.send_header("Content-Type", "application/octet-stream"); self.send_header("Content-Length", str(len(data))); self.end_headers(); self.wfile.write(data)
+                return
+            return self._json(404, {"error": "not ready"})
         if self.path.startswith("/__engine/"):
             ok, info = (False, "forbidden")
             if self.headers.get("X-Ais-Demo") == "1":
