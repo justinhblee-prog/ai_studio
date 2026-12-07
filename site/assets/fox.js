@@ -3,11 +3,18 @@
   if (window.top !== window || /[?&]embed=1/.test(location.search)) return;
   var pg = (document.body && document.body.getAttribute('data-page')) || '';
   if (/^ops/.test(pg)) return;
-  try { if (sessionStorage.getItem('ais_fox_off') === '1') return; } catch (e) {}
+  var off = false; try { off = sessionStorage.getItem('ais_fox_off') === '1'; } catch (e) {}
   var ALL = window.AIS_FOX_DATA; if (!ALL) return;
   var D = ALL[/^en/i.test(document.documentElement.lang || '') ? 'en' : 'ko'];
   var BASE = ((document.currentScript && document.currentScript.src) || '').replace(/[^\/]*$/, '');
   var lk = document.createElement('link'); lk.rel = 'stylesheet'; lk.href = BASE + 'fox.css'; document.head.appendChild(lk);
+  function backBtn() {
+    var b = document.createElement('button'); b.type = 'button'; b.id = 'foxBack'; b.setAttribute('aria-label', D.show); b.title = D.show;
+    b.innerHTML = '<img alt="" src="' + BASE + '../img/fox-1.webp"><span>' + D.show + '</span>';
+    b.addEventListener('click', function () { try { sessionStorage.removeItem('ais_fox_off'); } catch (e) {} location.reload(); });
+    document.body.appendChild(b);
+  }
+  if (off) { backBtn(); return; }
   var calm = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   var IMG = { idle: BASE + '../img/fox-2.webp', hi: BASE + '../img/fox-1.webp', run: BASE + '../img/fox-run.webp' };
   var fox = document.createElement('button');
@@ -106,7 +113,7 @@
   fox.addEventListener('pointerup', endDrag); fox.addEventListener('pointercancel', endDrag);
   fox.addEventListener('click', function () { if (moved) { moved = false; return; } open ? closePan() : openPan(); });
   pan.querySelector('.fp-x').addEventListener('click', closePan);
-  pan.querySelector('.fp-off').addEventListener('click', function () { try { sessionStorage.setItem('ais_fox_off', '1'); } catch (e) {} clearTimeout(timer); fox.remove(); bub.remove(); pan.remove(); });
+  pan.querySelector('.fp-off').addEventListener('click', function () { try { sessionStorage.setItem('ais_fox_off', '1'); } catch (e) {} clearTimeout(timer); fox.remove(); bub.remove(); pan.remove(); backBtn(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePan(); });
   addEventListener('resize', function () { size(); var nx = Math.min(x, Math.max(8, innerWidth - W - 8)), ny = Math.min(y, Math.max(76, innerHeight - H - 8)); pos(nx, ny, 0); });
 
