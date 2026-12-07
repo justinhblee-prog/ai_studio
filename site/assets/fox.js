@@ -82,7 +82,29 @@
     go(tx, ty, function () { img.src = IMG.hi; }); inp.focus({ preventScroll: true });
   }
   function closePan() { if (!open) return; open = false; pan.hidden = true; img.src = IMG.idle; fox.focus({ preventScroll: true }); timer = setTimeout(wander, 1500); }
-  fox.addEventListener('click', function () { open ? closePan() : openPan(); });
+  var drag = null, moved = false;
+  fox.addEventListener('pointerdown', function (e) {
+    if (e.button > 0) return;
+    var r = fox.getBoundingClientRect();
+    drag = { sx: e.clientX, sy: e.clientY, ox: r.left, oy: r.top, on: false, id: e.pointerId };
+    try { fox.setPointerCapture(e.pointerId); } catch (er) {}
+  });
+  fox.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    var dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if (!drag.on) {
+      if (Math.hypot(dx, dy) < 6) return;
+      drag.on = true; moved = true; clearTimeout(timer); clearTimeout(go.t); doneCb = null; moving = false;
+      img.src = IMG.hi; img.style.transform = 'none'; fox.classList.add('drag'); bub.classList.remove('on');
+    }
+    pos(Math.min(Math.max(0, drag.ox + dx), innerWidth - W), Math.min(Math.max(0, drag.oy + dy), innerHeight - H), 0);
+  });
+  function endDrag() {
+    if (!drag) return; var was = drag.on; drag = null; fox.classList.remove('drag');
+    if (was) { img.src = IMG.idle; if (!open) timer = setTimeout(wander, 30000); setTimeout(function () { moved = false; }, 0); } else moved = false;
+  }
+  fox.addEventListener('pointerup', endDrag); fox.addEventListener('pointercancel', endDrag);
+  fox.addEventListener('click', function () { if (moved) { moved = false; return; } open ? closePan() : openPan(); });
   pan.querySelector('.fp-x').addEventListener('click', closePan);
   pan.querySelector('.fp-off').addEventListener('click', function () { try { sessionStorage.setItem('ais_fox_off', '1'); } catch (e) {} clearTimeout(timer); fox.remove(); bub.remove(); pan.remove(); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closePan(); });
