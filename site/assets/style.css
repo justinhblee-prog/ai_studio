@@ -2363,3 +2363,5 @@ body .pk-stage.pk-stage.pk-stage .pk-pnl.pk-pnl{left:8px!important;right:8px!imp
 /*wsf-3d*/body:has(.fz-pnl.on) .wsf-btn.in,body:has(.fz-pnl.open) .wsf-btn.in{right:352px}
 
 /*pk-open-fan*/.pk-stage.pk-pnl-open .pk-rail .pk-slot{opacity:1;pointer-events:auto}
+/* fan: slot name labels flip to the left when the rail sits at the right edge (panel open), so the stage's overflow:hidden never cuts them */
+body .pk-stage.pk-pnl-open .pk-rail.pk-fan .pk-slot small{left:auto;right:56px}
