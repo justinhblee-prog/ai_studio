@@ -27,7 +27,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run_tryon_2511 as q   # graph(), upload(), PROMPT, ComfyUI address
 
-CATEGORIES = {"tops", "bottoms", "one-pieces"}
+CATEGORIES = {"tops", "bottoms", "one-pieces", "hat", "bag"}
 MAX_BYTES, MAX_PIXELS, KEEP_JOBS = 15 * 1024 * 1024, 40_000_000, 50
 _ID = re.compile(r"^[0-9a-f]{32}$")
 _TAIL = ("Do not add or remove any detail. Keep the person's face, hair, body shape, pose, hands, shoes and the background exactly unchanged. "
@@ -41,6 +41,11 @@ PROMPTS = {
     "outfit": ("Virtual try-on. Image 1 is the person. Image 2 is ONE picture that shows several separate garments side by side (for example a top and bottoms, "
                "possibly outerwear or a dress). Dress the person in image 1 in ALL the garments shown in image 2 at the same time, each worn in its natural place, "
                "with the same color, fabric, pattern, length and details as in image 2. Do not add anything that is not in image 2. If image 2 also shows shoes, a bag, a hat or other accessories, put them on the person too, worn naturally (shoes on the feet). " + _TAIL_OUTFIT),
+    # Accessories (single product photo): the person keeps everything else; only the accessory is added.
+    "hat": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of a hat. Put exactly the hat from image 2 on the head of the person in image 1, "
+            "worn naturally, with the same shape, color, fabric and details. Do not change the clothes. " + _TAIL),
+    "bag": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of a bag. Make the person in image 1 carry exactly the bag from image 2 naturally "
+            "(handle in one hand or on the shoulder, whichever fits the bag), with the same shape, color, material and details. Do not change the clothes. " + _TAIL),
     "bottoms": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of bottoms (pants or skirt). Dress the person in image 1 in exactly the "
                 "bottoms from image 2, with the same length, fit, color, fabric and waistband, keeping her current top. " + _TAIL),
 }
@@ -405,7 +410,9 @@ def _worker():
                     opts = dict(opts, color_target="garment")
             out = _comfy(person, garment, category, int(opts.get("seed") or os.environ.get("VTON_SEED", "42")), int(opts.get("steps") or 4), _extra)
             _t1 = time.time()
-            if (opts.get("restore") or os.environ.get("VTON_RESTORE", "1")) in ("1", "true"):
+            if category in ("hat", "bag"):   # no garment region to restore: the model changed the accessory area only (prompt keeps the rest)
+                out = out.resize(person.size, Image.LANCZOS)
+            elif (opts.get("restore") or os.environ.get("VTON_RESTORE", "1")) in ("1", "true"):
                 try:
                     out = _restore(person, out, category, opts.get("slots") or "", opts.get("props") or "")
                 except Exception:   # never lose the result because of the extra step
