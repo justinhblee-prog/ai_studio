@@ -2380,3 +2380,8 @@ body .pk-stage.pk-pnl-open .pk-rail.pk-fan .pk-slot small{left:auto;right:56px}
 
 .wt-c.wt-model{background-color:#d7d7dd;background-size:auto 100%;background-position:26% 60%}
 @media (max-width:900px){.wt-c.wt-model{background-size:cover;background-position:center 20%}}
+
+/* review buttons centered */
+.rev{text-align:center}
+.rev .row{justify-content:center}
+.rev input{display:block;margin-inline:auto;max-width:100%}
