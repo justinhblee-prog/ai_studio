@@ -78,6 +78,10 @@ add({id:'ma2',kind:'model',name:'엘레나',en:'Elena',src:'/_blob/4857eb900b9fc
 add({id:'ma3',kind:'model',name:'한스',en:'Hans',src:'/_blob/2094302dba4c551e2936cb64dfe7ee96',full:'/_blob/2094302dba4c551e2936cb64dfe7ee96',origin:'ai',gen:'gemini',attrs:{g:'m',age:'60대',body:'보통',skin:'라이트',hair:'짧은 회색 머리',type:'남성'},sk:0});
 add({id:'ma4',kind:'model',name:'라니',en:'Rani',src:'/_blob/224366b673962e82d46d0a1c34d60e12',full:'/_blob/224366b673962e82d46d0a1c34d60e12',origin:'ai',gen:'gemini',attrs:{g:'f',age:'70대',body:'보통',skin:'웜',hair:'은발 올림머리',type:'여성'},sk:1});
 add({id:'ma5',kind:'model',name:'겐지',en:'Kenji',src:'/_blob/447ed65310ec9bd9486e42ff093ddd3d',full:'/_blob/447ed65310ec9bd9486e42ff093ddd3d',origin:'ai',gen:'gemini',attrs:{g:'m',age:'70대',body:'보통',skin:'라이트',hair:'흰 짧은 머리',type:'남성'},sk:0});
+add({id:'ma6',kind:'model',name:'지안',en:'Jian',src:'../img/model-af30-480.webp',full:'../img/model-af30-960.webp',origin:'ai',gen:'qwen',attrs:{g:'f',age:'30대',body:'보통',skin:'라이트',hair:'단발',type:'정면'},sk:0});
+add({id:'ma7',kind:'model',name:'수진',en:'Sujin',src:'../img/model-af40-480.webp',full:'../img/model-af40-960.webp',origin:'ai',gen:'qwen',attrs:{g:'f',age:'40대',body:'보통',skin:'라이트',hair:'단발',type:'정면'},sk:0});
+add({id:'ma8',kind:'model',name:'다니엘',en:'Daniel',src:'../img/model-am30-480.webp',full:'../img/model-am30-960.webp',origin:'ai',gen:'qwen',attrs:{g:'m',age:'30대',body:'보통',skin:'다크',hair:'짧은 머리',type:'정면'},sk:2});
+add({id:'ma9',kind:'model',name:'마이클',en:'Michael',src:'../img/model-am40-480.webp',full:'../img/model-am40-960.webp',origin:'ai',gen:'qwen',attrs:{g:'m',age:'40대',body:'보통',skin:'다크',hair:'짧은 머리',type:'정면'},sk:2});
 /* 실사 의류 36벌(2026-11-22 생성, 자산 저장소) */
 [['tee','화이트 티셔츠','White T-shirt','상의','#f4f4f2','사계절','d21430873f30ddb973ddd1fe3cc50d8f'],
 ['tee','블랙 티셔츠','Black T-shirt','상의','#1c1c1e','사계절','c0b4ba7e3894f3748ed01c6b65860dcb'],
