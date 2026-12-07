@@ -422,6 +422,11 @@ def _worker():
                     out = _recolor(person, out, category, _hx, _hx2, _dr)
                 except Exception:
                     pass
+            if opts.get("bg_color"):
+                try:
+                    out = _solid_bg(out, opts["bg_color"])
+                except Exception:   # keep the try-on result if the matte step is unavailable
+                    pass
             print(f"[timing] job={job_id[:8]} cat={category} comfy={_t1-_t0:.1f}s restore={time.time()-_t1:.1f}s", flush=True)
             buf = io.BytesIO()
             out.save(buf, format="PNG")
@@ -434,6 +439,30 @@ def _worker():
             _evict()
 
 
+_U2 = None
+_U2_PATH = os.environ.get("VTON_U2NET", os.path.join(os.path.expanduser("~"), ".u2net", "u2net.onnx"))   # U2-Net (Apache-2.0) person matte, CPU, ~0.3 s
+
+
+def _solid_bg(im: Image.Image, hexc: str) -> Image.Image:
+    """Replace the background with a plain colour (exact #RRGGBB): U2-Net matte -> composite. Never raises into the job."""
+    global _U2
+    import numpy as np
+    import onnxruntime as ort
+    from PIL import ImageFilter
+    if _U2 is None:
+        _U2 = ort.InferenceSession(_U2_PATH, providers=["CPUExecutionProvider"])
+    im = im.convert("RGB")
+    w, h = im.size
+    x = np.asarray(im.resize((320, 320), Image.BILINEAR), dtype=np.float32) / 255.0
+    x = ((x - [0.485, 0.456, 0.406]) / [0.229, 0.224, 0.225]).transpose(2, 0, 1)[None].astype(np.float32)
+    y = _U2.run(None, {_U2.get_inputs()[0].name: x})[0][0, 0]
+    y = (y - y.min()) / (y.max() - y.min() + 1e-8)
+    a = Image.fromarray((y * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)
+    a = a.point(lambda v: 0 if v < 40 else (255 if v > 215 else int((v - 40) * 255 / 175))).filter(ImageFilter.GaussianBlur(1.2))
+    c = tuple(int(hexc[i:i + 2], 16) for i in (1, 3, 5))
+    return Image.composite(im, Image.new("RGB", im.size, c), a)
+
+
 @app.get("/health")
 def health():
     return {"ok": True, "model_loaded": _hp is not None, "engine": "qwen-image-edit-2511"}
@@ -442,18 +471,20 @@ def health():
 @app.post("/jobs")
 def create_job(person: UploadFile = File(...), garment: UploadFile = File(...), category: str = Form(...),
                steps: str = Form(""), guidance: str = Form(""), segfree: str = Form(""), gtype: str = Form(""), noprep: str = Form(""),
-               seed: str = Form(""), restore: str = Form(""), sr: str = Form(""), color: str = Form(""), color_target: str = Form(""), color_names: str = Form(""), color_items: str = Form(""), slots: str = Form(""), props: str = Form(""), x_local_token: str | None = Header(default=None)):
+               seed: str = Form(""), restore: str = Form(""), sr: str = Form(""), color: str = Form(""), color_target: str = Form(""), color_names: str = Form(""), color_items: str = Form(""), slots: str = Form(""), props: str = Form(""), bg_color: str = Form(""), x_local_token: str | None = Header(default=None)):
     _auth(x_local_token)
     if category not in CATEGORIES:
         raise HTTPException(422, f"category must be one of {sorted(CATEGORIES)}")
     if color and not _HEX.match(color):
         raise HTTPException(422, "color must be #RRGGBB")
+    if bg_color and not _HEX.match(bg_color):
+        raise HTTPException(422, "bg_color must be #RRGGBB")
     p, g = _load(person, "person"), _load(garment, "garment")
     job_id = secrets.token_hex(16)
     with _lock:
         _jobs[job_id] = {"status": "queued", "error": None}
     try:
-        _queue.put_nowait((job_id, p, g, category, {"steps": steps, "seed": seed, "restore": restore, "color": color, "color_target": color_target, "color_names": color_names[:120], "color_items": color_items[:2000], "slots": slots[:40], "props": props[:60]}))
+        _queue.put_nowait((job_id, p, g, category, {"steps": steps, "seed": seed, "restore": restore, "color": color, "color_target": color_target, "color_names": color_names[:120], "color_items": color_items[:2000], "slots": slots[:40], "props": props[:60], "bg_color": bg_color}))
     except queue.Full:
         with _lock:
             _jobs.pop(job_id, None)
