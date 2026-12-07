@@ -342,8 +342,7 @@ L.mount=function(el,o){
  el.classList.add('lp');window.addEventListener('ais-libscope',function(){draw()});
  function emit(){if(o.onChange)o.onChange(sel)}
  function items(){return L.all().filter(function(x){return x.kind===tab}).filter(function(x){if(q&&(x.name+' '+Object.keys(x.attrs).map(function(k){return x.attrs[k]}).join(' ')).toLowerCase().indexOf(q)<0)return false;for(var k in fl){if(fl[k]&&x.attrs[k]!==fl[k])return false}return true})}
- function draw(){
-  el.innerHTML='';el.appendChild(L.scopeBar());
+ var _lastTab=null;function draw(){var _sv=[];if(_lastTab===tab){var _n=el;while(_n&&_n!==document.documentElement){if(_n.scrollHeight>_n.clientHeight&&_n.scrollTop>0)_sv.push([_n,_n.scrollTop,false]);_n=_n.parentElement}var _og=el.querySelector('#lpgrid');if(_og&&_og.scrollTop>0)_sv.push([_og,_og.scrollTop,true])}el.innerHTML='';el.appendChild(L.scopeBar());
   var tb=document.createElement('div');tb.className='lp-tabs';kinds.forEach(function(k){var n=L.all().filter(function(x){return x.kind===k}).length;var b=document.createElement('button');b.type='button';b.className='lp-tab'+(k===tab?' on':'');b.innerHTML=L.kinds[k]+' <span>'+n+'</span>'+(sel[k].length?' <i>'+sel[k].length+'</i>':'');b.onclick=function(){tab=k;fl={};draw()};tb.appendChild(b)});el.appendChild(tb);
   var bar=document.createElement('div');bar.className='lp-bar';var s=document.createElement('input');s.type='search';s.placeholder=T('이름·태그 검색','Search name or tag');s.value=q;s.oninput=function(){q=s.value.trim().toLowerCase();grid()};bar.appendChild(s);
   (L.chips[tab]||[]).forEach(function(c){var vals={};L.all().filter(function(x){return x.kind===tab&&x.attrs[c[0]]}).forEach(function(x){vals[x.attrs[c[0]]]=1});if(!Object.keys(vals).length)return;var se=document.createElement('select');se.setAttribute('aria-label',c[1]);var op=document.createElement('option');op.value='';op.textContent=c[1];se.appendChild(op);Object.keys(vals).forEach(function(v){var po=document.createElement('option');po.value=v;po.textContent=v;se.appendChild(po)});se.value=fl[c[0]]||'';se.onchange=function(){fl[c[0]]=se.value;grid()};bar.appendChild(se)});
@@ -359,8 +358,8 @@ L.mount=function(el,o){
    d.appendChild(w);el.appendChild(d)})();
   var g=document.createElement('div');g.className='lp-grid';g.id='lpgrid';el.appendChild(g);
   var note=document.createElement('p');note.className='fine';note.textContent=T('"내 업로드"는 직접 올린 사진입니다.','"Mine" marks photos you uploaded.');el.appendChild(note);
-  grid()};
- function grid(){var g=el.querySelector('#lpgrid');g.innerHTML='';var a=items();if(!a.length){g.innerHTML='<p class="fine" style="grid-column:1/-1">'+T('조건에 맞는 항목이 없습니다. 필터를 줄여 보세요.','Nothing matches. Try fewer filters.')+'</p>';return}
+  grid();_lastTab=tab;_sv.forEach(function(a){try{var t=a[0];if(a[2])t=el.querySelector('#lpgrid');if(t)t.scrollTop=a[1]}catch(_e){}})};
+  function grid(){var _g=el.querySelector('#lpgrid'),_st=_g?_g.scrollTop:0,_n=_g?_g.children.length:0;try{grid0()}finally{if(_g&&_st&&_g.children.length===_n)_g.scrollTop=_st}}function grid0(){var g=el.querySelector('#lpgrid');g.innerHTML='';var a=items();if(!a.length){g.innerHTML='<p class="fine" style="grid-column:1/-1">'+T('조건에 맞는 항목이 없습니다. 필터를 줄여 보세요.','Nothing matches. Try fewer filters.')+'</p>';return}
   a.forEach(function(x){var b=document.createElement('button');b.type='button';var on=sel[tab].indexOf(x.id)>=0;b.className='lp-card'+(on?' on':'');b.setAttribute('aria-pressed',on);var asp=x.kind==='model'?'3/4':'1/1';b.innerHTML='<span class="lp-im" style="aspect-ratio:'+asp+'"><img alt="" src="'+x.src+'">'+(x.origin==='upload'?'<em class="up">'+T('내 업로드','Mine')+'</em>':(x.origin==='work'?'<em class="up">'+T('작업 결과','Result')+'</em>':''))+'</span><b>'+x.name+'</b><small>'+Object.keys(x.attrs).filter(function(k){return k!=='color'&&k!=='sku'&&k!=='collection'}).map(function(k){return x.attrs[k]}).slice(0,3).join(' · ')+'</small>';
    b.onclick=function(){var m=o.multi&&o.multi[tab];var i=sel[tab].indexOf(x.id);if(m){if(i>=0)sel[tab].splice(i,1);else sel[tab].push(x.id)}else sel[tab]=i>=0?[]:[x.id];emit();draw()};g.appendChild(b)})}
  draw();
