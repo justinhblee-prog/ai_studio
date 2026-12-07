@@ -2385,3 +2385,14 @@ body .pk-stage.pk-pnl-open .pk-rail.pk-fan .pk-slot small{left:auto;right:56px}
 .rev{text-align:center}
 .rev .row{justify-content:center}
 .rev input{display:block;margin-inline:auto;max-width:100%}
+
+/*footer-compact*/
+footer{padding-block:28px 32px;margin-top:56px}
+footer .cols{grid-template-columns:1.1fr 1.7fr 1fr 1.2fr;gap:20px 28px;margin-bottom:16px}
+footer .cols>div:nth-child(2) ul{display:grid;grid-template-columns:1fr 1fr;column-gap:20px}
+footer ul{gap:0}
+footer ul a{min-height:28px}
+footer h4{margin:0 0 4px}
+footer .cols p{margin:6px 0 0}
+@media (pointer:coarse){footer ul a{min-height:40px}}
+@media (max-width:860px){footer .cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}footer .cols>div:nth-child(2){grid-column:1/-1}}
