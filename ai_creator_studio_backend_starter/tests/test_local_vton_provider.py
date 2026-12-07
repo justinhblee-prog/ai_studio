@@ -54,7 +54,7 @@ def test_only_library_pictures_and_no_edits(engine):
     assert provider.needs_public_input_urls is False
 
 
-@pytest.mark.parametrize("category, sent", [("tops", "tops"), ("bottoms", "bottoms"), ("one-pieces", "one-pieces"), ("outerwear", "tops"), ("auto", "tops")])
+@pytest.mark.parametrize("category, sent", [("tops", "tops"), ("bottoms", "bottoms"), ("one-pieces", "one-pieces"), ("outerwear", "tops"), ("hat", "hat"), ("bag", "bag"), ("auto", "tops")])
 def test_start_sends_both_pictures_the_token_and_the_mapped_category(engine, category, sent):
     seen = engine(lambda request: httpx.Response(200, json={"id": JOB_ID}))
     started = run(local_vton.LocalVtonProvider().start({**PAYLOAD, "category": category}))

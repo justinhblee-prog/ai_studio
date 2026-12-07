@@ -20,8 +20,8 @@ from app.providers.base import ProviderAdapterError
 PSEUDO_HOST = "local-vton.invalid"          # reserved name (RFC 2606): never resolves; output_store maps it to LOCAL_VTON_BASE_URL
 MAX_INPUT_BYTES = 15 * 1024 * 1024
 _ID = re.compile(r"^[0-9a-f]{32}$")
-# The engine knows tops / bottoms / one-pieces only. "outerwear" and the default "auto" are run as "tops" (a limit, not a guess about the garment).
-_CATEGORY = {"tops": "tops", "bottoms": "bottoms", "one-pieces": "one-pieces", "outerwear": "tops", "auto": "tops"}
+# The engine knows tops / bottoms / one-pieces plus the accessory categories hat / bag. "outerwear" and the default "auto" are run as "tops" (a limit, not a guess about the garment).
+_CATEGORY = {"tops": "tops", "bottoms": "bottoms", "one-pieces": "one-pieces", "outerwear": "tops", "hat": "hat", "bag": "bag", "auto": "tops"}
 
 
 def _read_item(payload: dict, side: str) -> bytes:
