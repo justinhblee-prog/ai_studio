@@ -2365,3 +2365,15 @@ body .pk-stage.pk-stage.pk-stage .pk-pnl.pk-pnl{left:8px!important;right:8px!imp
 /*pk-open-fan*/.pk-stage.pk-pnl-open .pk-rail .pk-slot{opacity:1;pointer-events:auto}
 /* fan: slot name labels flip to the left when the rail sits at the right edge (panel open), so the stage's overflow:hidden never cuts them */
 body .pk-stage.pk-pnl-open .pk-rail.pk-fan .pk-slot small{left:auto;right:56px}
+
+/*wt-fan: try-on tour mock shows the fan rail and the library panel*/
+.wt-c.wt-open{background-position:22% center;background-size:auto 112%}
+.wt-fan{position:absolute;right:2%;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:.55em;z-index:2}
+.wt-fan span{width:2.5em;height:2.5em;border-radius:50%;background:var(--paper);border:1px solid var(--line);display:grid;place-items:center;font-weight:700;font-size:1em;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.wt-fan span:nth-child(1),.wt-fan span:nth-child(6){margin-right:-.9em}.wt-fan span:nth-child(3),.wt-fan span:nth-child(4){margin-right:.9em}
+.wt-fan span.on{background:var(--violet);color:#fff;border-color:var(--violet)}
+.wt-pn{position:absolute;right:11%;top:22%;width:36%;background:var(--paper);border:1px solid var(--line);border-radius:1em;padding:.7em;box-shadow:0 12px 30px rgba(0,0,0,.18);z-index:2}
+.wt-pn b{font-size:1.05em}.wt-pn small{color:var(--muted)}
+.wt-pg{display:grid;grid-template-columns:repeat(3,1fr);gap:.5em;margin-top:.55em}
+.wt-pg i{aspect-ratio:3/4;border-radius:.6em;background:var(--chip)}.wt-pg i.on{outline:2px solid var(--violet);background:color-mix(in srgb,var(--violet) 22%,var(--chip))}
+@media (max-width:900px){.wt-fan,.wt-pn{display:none}.wt-c.wt-open{background-position:center;background-size:cover}}
