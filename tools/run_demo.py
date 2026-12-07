@@ -28,8 +28,9 @@ EXTRA = []
 if PROVIDER == "local_vton":
     EXTRA = ["--add-host", "host.docker.internal:host-gateway",
              "-e", "LOCAL_VTON_BASE_URL=" + os.environ.get("AIS_LOCAL_VTON_URL", "http://host.docker.internal:8900")]
-    if os.environ.get("AIS_LOCAL_VTON_TOKEN"):
-        EXTRA += ["-e", "LOCAL_VTON_TOKEN=" + os.environ["AIS_LOCAL_VTON_TOKEN"]]
+    # The engine started below listens with --token (AIS_LOCAL_TOKEN, default demo-local-qwen); the engine container must send the same one.
+    _vt = os.environ.get("AIS_LOCAL_VTON_TOKEN") or os.environ.get("AIS_LOCAL_TOKEN", "demo-local-qwen")
+    EXTRA += ["-e", "LOCAL_VTON_TOKEN=" + _vt]
     if os.environ.get("AIS_LOCAL_I23D_URL"):   # picture -> 3D (tools/local_i23d_service.py); without it lane 5 stays on the mock
         EXTRA += ["-e", "LOCAL_I23D_BASE_URL=" + os.environ["AIS_LOCAL_I23D_URL"]]
         if os.environ.get("AIS_LOCAL_I23D_TOKEN"):
