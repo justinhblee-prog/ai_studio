@@ -27,7 +27,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run_tryon_2511 as q   # graph(), upload(), PROMPT, ComfyUI address
 
-CATEGORIES = {"tops", "bottoms", "one-pieces", "hat", "bag", "shoes"}
+CATEGORIES = {"tops", "bottoms", "one-pieces", "hat", "bag", "shoes", "expression"}
 MAX_BYTES, MAX_PIXELS, KEEP_JOBS = 15 * 1024 * 1024, 40_000_000, 50
 _ID = re.compile(r"^[0-9a-f]{32}$")
 _TAIL = ("Do not add or remove any detail. Keep the person's face, hair, body shape, pose, hands, shoes and the background exactly unchanged. "
@@ -46,6 +46,9 @@ PROMPTS = {
             "worn naturally, with the same shape, color, fabric and details. Do not change the clothes. " + _TAIL),
     "bag": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of a bag. Make the person in image 1 carry exactly the bag from image 2 naturally "
             "(handle in one hand or on the shoulder, whichever fits the bag), with the same shape, color, material and details. Do not change the clothes. " + _TAIL),
+    # Facial expression: the same photo goes in twice (image 2 is only there because the graph has two inputs); only the face area is taken back from the answer
+    "expression": ("Image 1 is the person. Image 2 is the same photo and can be ignored. Change ONLY the facial expression of the person in image 1. Keep exactly the same person: "
+                   "same face shape, eyes, nose, hair, skin tone, makeup, clothes, accessories, pose, hands, body and background. Do not add or remove any detail. Photorealistic fashion e-commerce photo."),
     # Shoes (single product photo): only the footwear changes; everything else stays as in image 1.
     "shoes": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of a pair of shoes. Replace the shoes the person wears in image 1 with exactly the shoes from image 2, "
               "on both feet, worn naturally, with the same shape, color, material and details. Do not change the clothes. Do not add or remove any detail. "
@@ -53,9 +56,13 @@ PROMPTS = {
     "bottoms": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of bottoms (pants or skirt). Dress the person in image 1 in exactly the "
                 "bottoms from image 2, with the same length, fit, color, fabric and waistband, keeping her current top. If image 2 is a skirt, completely remove the person's current pants and put on the skirt instead: the skirt must have the same silhouette and hem length as in image 2 and the person's bare legs must be visible below the hem. " + _TAIL),
 }
-_EXTRA = {"tops": ["arms", "hands"], "one-pieces": ["arms", "hands", "legs"], "bottoms": ["legs"], "outfit": ["arms", "hands", "legs", "feet"], "shoes": ["feet"], "hat": ["hat"], "bag": ["bag"]}
+_EXTRA = {"tops": ["arms", "hands"], "one-pieces": ["arms", "hands", "legs"], "bottoms": ["legs"], "outfit": ["arms", "hands", "legs", "feet"], "shoes": ["feet"], "hat": ["hat"], "bag": ["bag"], "expression": ["face"]}
 # The site's outfit mode puts several garment pictures side by side in ONE wide picture (see site/ko/tryon-studio.html applyMod). Wider than this = an outfit sheet.
 OUTFIT_ASPECT = 1.5
+
+_MOODS = {"calm": "a calm, relaxed neutral expression with a soft gaze", "smile": "a natural gentle smile", "serious": "a serious, focused expression with a closed mouth",
+          "confident": "a confident expression with a slight smile and a direct gaze", "warm": "a warm, kind smile with soft eyes", "chic": "a cool, chic, slightly aloof expression with a closed mouth",
+          "playful": "a playful, cheerful expression with a bright smile", "elegant": "an elegant, serene expression with a subtle smile", "natural": "a natural, effortless, candid expression"}
 
 app = FastAPI(title="local-qwen-service")
 _token = ""
@@ -127,7 +134,7 @@ def _restore(person: Image.Image, result: Image.Image, category: str, slots: str
     from fashn_human_parser import BODY_COVERAGE_TO_LABELS, CATEGORY_TO_BODY_COVERAGE, LABELS_TO_IDS
     w, h = person.size
     res = result.convert("RGB").resize((w, h), Image.LANCZOS)
-    cats = ["tops", "bottoms", "one-pieces"] if category == "outfit" else ([] if category in ("shoes", "hat", "bag") else [category])
+    cats = ["tops", "bottoms", "one-pieces"] if category == "outfit" else ([] if category in ("shoes", "hat", "bag", "expression") else [category])
     sl = {x.strip() for x in (slots or "").split(",") if x.strip()}
     extra_keys = list(_EXTRA[category])
     if category == "outfit" and sl:   # only replace the kinds of garment the user actually picked; keep the rest of the person untouched
@@ -461,6 +468,8 @@ def _worker():
             _t0 = time.time()
             _hx = opts.get("color") or ""
             _extra = _color_extra(_hx, opts.get("color_target") or "garment", opts.get("color_names") or "") if _hx else ""
+            if category == "expression":
+                _extra = " The new expression: " + _MOODS.get((opts.get("mood") or "").strip().lower(), _MOODS["natural"]) + "."
             _hx2, _dr = "", "v"
             _items = _parse_items(opts.get("color_items") or "")
             if _items:
@@ -530,7 +539,7 @@ def health():
 @app.post("/jobs")
 def create_job(person: UploadFile = File(...), garment: UploadFile = File(...), category: str = Form(...),
                steps: str = Form(""), guidance: str = Form(""), segfree: str = Form(""), gtype: str = Form(""), noprep: str = Form(""),
-               seed: str = Form(""), restore: str = Form(""), sr: str = Form(""), color: str = Form(""), color_target: str = Form(""), color_names: str = Form(""), color_items: str = Form(""), slots: str = Form(""), props: str = Form(""), bg_color: str = Form(""), x_local_token: str | None = Header(default=None)):
+               seed: str = Form(""), restore: str = Form(""), sr: str = Form(""), color: str = Form(""), color_target: str = Form(""), color_names: str = Form(""), color_items: str = Form(""), slots: str = Form(""), props: str = Form(""), mood: str = Form(""), bg_color: str = Form(""), x_local_token: str | None = Header(default=None)):
     _auth(x_local_token)
     if category not in CATEGORIES:
         raise HTTPException(422, f"category must be one of {sorted(CATEGORIES)}")
@@ -543,7 +552,7 @@ def create_job(person: UploadFile = File(...), garment: UploadFile = File(...), 
     with _lock:
         _jobs[job_id] = {"status": "queued", "error": None}
     try:
-        _queue.put_nowait((job_id, p, g, category, {"steps": steps, "seed": seed, "restore": restore, "color": color, "color_target": color_target, "color_names": color_names[:120], "color_items": color_items[:2000], "slots": slots[:40], "props": props[:60], "bg_color": bg_color, "sr": sr}))
+        _queue.put_nowait((job_id, p, g, category, {"steps": steps, "seed": seed, "restore": restore, "color": color, "color_target": color_target, "color_names": color_names[:120], "color_items": color_items[:2000], "slots": slots[:40], "props": props[:60], "bg_color": bg_color, "sr": sr, "mood": mood[:20]}))
     except queue.Full:
         with _lock:
             _jobs.pop(job_id, None)
