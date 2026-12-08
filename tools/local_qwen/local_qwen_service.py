@@ -195,6 +195,8 @@ def _restore(person: Image.Image, result: Image.Image, category: str, slots: str
                 else:
                     _band[min(h - 1, _by1 - _my):min(h, _by1 + int(2.2 * (_by1 - _by0))), :] = 1
                 m0 = (m0 * _band).astype(np.uint8)   # keep only what lies where this accessory can be
+                if category == "jewelry" and m0.sum() > 0.004 * w * h:   # too big for a ring / watch: a drawn hand, keep the photo
+                    m0[:] = 0
         except Exception as e:
             print(f"[band] skipped: {e}", flush=True)
     if category in ("earrings", "necklace") and m0.sum() < 0.0004 * w * h:   # tiny accessory: parser found (almost) nothing (no diff fallback for glasses / ring / watch)
@@ -399,6 +401,40 @@ def _up(base, path):
         return requests.post(base + "/upload/image", files={"image": (uuid.uuid4().hex[:8] + ".png", f, "image/png")}, data={"overwrite": "true"}, timeout=60).json()["name"]
 
 
+def _glasses_crop(person: Image.Image, garment: Image.Image, seed: int, steps: int, extra: str) -> Image.Image:
+    """Glasses on a full-body picture are a few dozen pixels wide and the model skips them: edit a crop of the head instead and put only the glasses back."""
+    import cv2
+    import numpy as np
+    from fashn_human_parser import LABELS_TO_IDS
+    w, h = person.size
+    seg = np.asarray(_hp.predict(person))
+    if seg.shape != (h, w):
+        seg = cv2.resize(seg.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST)
+    head = np.isin(seg, [LABELS_TO_IDS.get("face", -1), LABELS_TO_IDS.get("hair", -1)])
+    ys, xs = np.where(head)
+    if not len(ys):
+        return person
+    cx, cy = (xs.min() + xs.max()) / 2, (ys.min() + ys.max()) / 2
+    side = int(max(xs.max() - xs.min(), ys.max() - ys.min()) * 1.7)
+    x0, y0 = int(max(0, min(w - side, cx - side / 2))), int(max(0, min(h - side, cy - side / 2)))
+    box = (x0, y0, min(w, x0 + side), min(h, y0 + side))
+    crop = person.crop(box)
+    res = _comfy(crop, garment, "glasses", seed, steps, extra).convert("RGB").resize(crop.size, Image.LANCZOS)
+    sr = np.asarray(_hp.predict(res))
+    if sr.shape != (crop.size[1], crop.size[0]):
+        sr = cv2.resize(sr.astype(np.uint8), crop.size, interpolation=cv2.INTER_NEAREST)
+    gl = (sr == LABELS_TO_IDS.get("glasses", -1)).astype(np.uint8)
+    if gl.sum() < 0.0008 * gl.size or gl.sum() > 0.06 * gl.size:   # nothing, or a blob that is not a pair of glasses: keep the photo
+        print(f"[glasses] not applied (area {int(gl.sum())})", flush=True)
+        return person
+    m = cv2.GaussianBlur(cv2.dilate(gl, np.ones((7, 7), np.uint8)).astype(np.float32), (0, 0), 1.2)[..., None]
+    a = np.asarray(crop).astype(np.float32); b = np.asarray(res).astype(np.float32)
+    merged = Image.fromarray(np.clip(b * m + a * (1 - m) + 0.5, 0, 255).astype(np.uint8))
+    out = person.convert("RGB").copy()
+    out.paste(merged, box[:2])
+    return out
+
+
 def _comfy(person: Image.Image, garment: Image.Image, category: str, seed: int, steps: int, extra: str = "") -> Image.Image:
     import tempfile
     import time
@@ -527,9 +563,12 @@ def _worker():
                 if not _hx and len(_g) == 1 and category != "outfit":
                     _hx, _hx2, _dr = _g[0]["hex"], _g[0]["hex2"], _g[0]["dir"]
                     opts = dict(opts, color_target="garment")
-            out = _comfy(person, garment, category, int(opts.get("seed") or os.environ.get("VTON_SEED", "42")), int(opts.get("steps") or 4), _extra)
+            if category == "glasses":
+                out = _glasses_crop(person, garment, int(opts.get("seed") or os.environ.get("VTON_SEED", "42")), int(opts.get("steps") or 4), _extra)
+            else:
+                out = _comfy(person, garment, category, int(opts.get("seed") or os.environ.get("VTON_SEED", "42")), int(opts.get("steps") or 4), _extra)
             _t1 = time.time()
-            if (opts.get("restore") or os.environ.get("VTON_RESTORE", "1")) in ("1", "true"):
+            if category != "glasses" and (opts.get("restore") or os.environ.get("VTON_RESTORE", "1")) in ("1", "true"):
                 try:
                     out = _restore(person, out, category, opts.get("slots") or "", opts.get("props") or "", (opts.get("sr") or "1").lower() not in ("0", "false", "off"))
                 except Exception:   # never lose the result because of the extra step
