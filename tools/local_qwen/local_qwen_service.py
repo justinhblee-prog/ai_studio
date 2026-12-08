@@ -27,7 +27,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run_tryon_2511 as q   # graph(), upload(), PROMPT, ComfyUI address
 
-CATEGORIES = {"tops", "bottoms", "one-pieces", "hat", "bag"}
+CATEGORIES = {"tops", "bottoms", "one-pieces", "hat", "bag", "shoes"}
 MAX_BYTES, MAX_PIXELS, KEEP_JOBS = 15 * 1024 * 1024, 40_000_000, 50
 _ID = re.compile(r"^[0-9a-f]{32}$")
 _TAIL = ("Do not add or remove any detail. Keep the person's face, hair, body shape, pose, hands, shoes and the background exactly unchanged. "
@@ -46,10 +46,14 @@ PROMPTS = {
             "worn naturally, with the same shape, color, fabric and details. Do not change the clothes. " + _TAIL),
     "bag": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of a bag. Make the person in image 1 carry exactly the bag from image 2 naturally "
             "(handle in one hand or on the shoulder, whichever fits the bag), with the same shape, color, material and details. Do not change the clothes. " + _TAIL),
+    # Shoes (single product photo): only the footwear changes; everything else stays as in image 1.
+    "shoes": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of a pair of shoes. Replace the shoes the person wears in image 1 with exactly the shoes from image 2, "
+              "on both feet, worn naturally, with the same shape, color, material and details. Do not change the clothes. Do not add or remove any detail. "
+              "Keep the person's face, hair, body shape, pose, hands and the background exactly unchanged. Photorealistic fashion e-commerce photo."),
     "bottoms": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of bottoms (pants or skirt). Dress the person in image 1 in exactly the "
                 "bottoms from image 2, with the same length, fit, color, fabric and waistband, keeping her current top. If image 2 is a skirt, completely remove the person's current pants and put on the skirt instead: the skirt must have the same silhouette and hem length as in image 2 and the person's bare legs must be visible below the hem. " + _TAIL),
 }
-_EXTRA = {"tops": ["arms", "hands"], "one-pieces": ["arms", "hands", "legs"], "bottoms": ["legs"], "outfit": ["arms", "hands", "legs", "feet"]}
+_EXTRA = {"tops": ["arms", "hands"], "one-pieces": ["arms", "hands", "legs"], "bottoms": ["legs"], "outfit": ["arms", "hands", "legs", "feet"], "shoes": ["feet"], "hat": ["hat"], "bag": ["bag"]}
 # The site's outfit mode puts several garment pictures side by side in ONE wide picture (see site/ko/tryon-studio.html applyMod). Wider than this = an outfit sheet.
 OUTFIT_ASPECT = 1.5
 
@@ -88,14 +92,42 @@ def _set(job_id, **f):
             _jobs[job_id].update(f)
 
 
-def _restore(person: Image.Image, result: Image.Image, category: str, slots: str = "", props: str = "") -> Image.Image:
+_sr_model = None
+
+
+def _sr_up(img: Image.Image, tile: int = 256, pad: int = 16) -> Image.Image:
+    """x4 super-resolution (Real-ESRGAN x4plus via spandrel), tiled to stay within ~1GB of GPU memory. Weights: VTON_SR_WEIGHTS."""
+    import numpy as np
+    import torch
+    global _sr_model
+    if _sr_model is None:
+        from spandrel import ModelLoader
+        wp = os.environ.get("VTON_SR_WEIGHTS", r"C:\dev\ais_local\sr\RealESRGAN_x4plus.pth")
+        _sr_model = ModelLoader().load_from_file(wp).to("cuda").eval().half()
+    a = torch.from_numpy(np.asarray(img.convert("RGB")).astype(np.float32) / 255).permute(2, 0, 1)[None].half()
+    _, _, H, W = a.shape
+    out = torch.zeros(1, 3, H * 4, W * 4, dtype=torch.float16)
+    for y in range(0, H, tile):
+        for x in range(0, W, tile):
+            y0, x0 = max(0, y - pad), max(0, x - pad)
+            y1, x1 = min(H, y + tile + pad), min(W, x + tile + pad)
+            with torch.no_grad():
+                o = _sr_model(a[:, :, y0:y1, x0:x1].to("cuda")).cpu()
+            oy, ox = (y - y0) * 4, (x - x0) * 4
+            hh, ww = min(tile, H - y) * 4, min(tile, W - x) * 4
+            out[:, :, y * 4:y * 4 + hh, x * 4:x * 4 + ww] = o[:, :, oy:oy + hh, ox:ox + ww]
+    r = (out[0].float().clamp(0, 1).permute(1, 2, 0).numpy() * 255 + 0.5).astype(np.uint8)
+    return Image.fromarray(r)
+
+
+def _restore(person: Image.Image, result: Image.Image, category: str, slots: str = "", props: str = "", sr_on: bool = False) -> Image.Image:
     """Original pixels everywhere except the garment area, plus low-frequency colour harmonisation (same as restore_q2.py)."""
     import cv2
     import numpy as np
     from fashn_human_parser import BODY_COVERAGE_TO_LABELS, CATEGORY_TO_BODY_COVERAGE, LABELS_TO_IDS
     w, h = person.size
     res = result.convert("RGB").resize((w, h), Image.LANCZOS)
-    cats = ["tops", "bottoms", "one-pieces"] if category == "outfit" else [category]
+    cats = ["tops", "bottoms", "one-pieces"] if category == "outfit" else ([] if category in ("shoes", "hat", "bag") else [category])
     sl = {x.strip() for x in (slots or "").split(",") if x.strip()}
     extra_keys = list(_EXTRA[category])
     if category == "outfit" and sl:   # only replace the kinds of garment the user actually picked; keep the rest of the person untouched
@@ -107,11 +139,18 @@ def _restore(person: Image.Image, result: Image.Image, category: str, slots: str
     names += [n for n in extra_keys if n not in names]
     ids = [LABELS_TO_IDS[n] for n in names if n in LABELS_TO_IDS]
 
+    _segs = {}
+
+    def seg_of(img):
+        if id(img) not in _segs:
+            seg = np.asarray(_hp.predict(img))
+            if seg.shape != (h, w):
+                seg = cv2.resize(seg.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST)
+            _segs[id(img)] = seg
+        return _segs[id(img)]
+
     def parse(img):
-        seg = np.asarray(_hp.predict(img))
-        if seg.shape != (h, w):
-            seg = cv2.resize(seg.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST)
-        return np.isin(seg, ids)
+        return np.isin(seg_of(img), ids)
 
     pa, ra = np.asarray(person).astype(np.float32), np.asarray(res).astype(np.float32)
     # Only touch pixels near the person: the model sometimes draws the garment picture itself into the result (outfit sheets), and the parser would
@@ -119,16 +158,38 @@ def _restore(person: Image.Image, result: Image.Image, category: str, slots: str
     seg_p = np.asarray(_hp.predict(person))
     if seg_p.shape != (h, w):
         seg_p = cv2.resize(seg_p.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST)
-    near = cv2.dilate((seg_p != 0).astype(np.uint8), np.ones((61, 61), np.uint8)).astype(bool)
+    nk = 151 if category in ("hat", "bag") else 61   # a hat / bag sticks out far beyond the person silhouette
+    near = cv2.dilate((seg_p != 0).astype(np.uint8), np.ones((nk, nk), np.uint8)).astype(bool)
     m0 = ((parse(person) | parse(res)) & near).astype(np.uint8)
-    if category in ("bottoms", "one-pieces", "outfit"):
+    if category in ("bottoms", "one-pieces", "outfit", "shoes"):
         # old trousers leave thin unlabeled edge lines next to the legs when the new garment is shorter/narrower: widen the replaced area
         m0 = (cv2.dilate(m0, np.ones((17, 17), np.uint8)).astype(bool) & near).astype(np.uint8)
+    if sr_on and result.width < w * 0.95:   # sr crop: the model answers at ~1 megapixel; sharpen x4 only the box that is taken from it, not the whole picture
+        try:
+            ys, xs = np.where(m0 > 0)
+            if len(ys):
+                x0, x1 = max(0, int(xs.min()) - 24), min(w, int(xs.max()) + 25)
+                y0, y1 = max(0, int(ys.min()) - 24), min(h, int(ys.max()) + 25)
+                sx, sy = result.width / w, result.height / h
+                crop = result.convert("RGB").crop((int(x0 * sx), int(y0 * sy), min(result.width, int(x1 * sx) + 1), min(result.height, int(y1 * sy) + 1)))
+                res.paste(_sr_up(crop).resize((x1 - x0, y1 - y0), Image.LANCZOS), (x0, y0))
+                ra = np.asarray(res).astype(np.float32)
+        except Exception as e:   # no spandrel / weights / GPU memory: keep the plain resize
+            print(f"[sr] skipped: {e}", flush=True)
     far = 1 - cv2.dilate(m0, np.ones((41, 41), np.uint8)).astype(np.float32)
     s = 40
     num = cv2.GaussianBlur((pa - ra) * far[..., None], (0, 0), s)
     den = cv2.GaussianBlur(far, (0, 0), s)[..., None] + 1e-4
     ra2 = np.clip(ra + (num / den) * np.clip(den * 4, 0, 1), 0, 255)
+    try:   # halo fix: the model redraws the background a little lighter/darker than the photo; that showed as a pale outline around the new clothes
+        seg_r = seg_of(res)
+        bgb = ((seg_p == 0) & (seg_r == 0)).astype(np.float32)
+        cb = cv2.GaussianBlur((pa - ra) * bgb[..., None], (0, 0), 10) / (cv2.GaussianBlur(bgb, (0, 0), 10)[..., None] + 1e-4)
+        ra_bg = np.clip(ra + np.clip(cb, -40, 40), 0, 255)
+        repl = np.where((seg_p == 0)[..., None], pa, ra_bg)
+        ra2 = np.where((seg_r == 0)[..., None], repl, ra2)
+    except Exception as e:   # never lose the result because of the extra step
+        print(f"[halo] skipped: {e}", flush=True)
     m = cv2.GaussianBlur(m0.astype(np.float32), (0, 0), 1.5)[..., None]
     return Image.fromarray(np.clip(ra2 * m + pa * (1 - m) + 0.5, 0, 255).astype(np.uint8))
 
@@ -410,11 +471,9 @@ def _worker():
                     opts = dict(opts, color_target="garment")
             out = _comfy(person, garment, category, int(opts.get("seed") or os.environ.get("VTON_SEED", "42")), int(opts.get("steps") or 4), _extra)
             _t1 = time.time()
-            if category in ("hat", "bag"):   # no garment region to restore: the model changed the accessory area only (prompt keeps the rest)
-                out = out.resize(person.size, Image.LANCZOS)
-            elif (opts.get("restore") or os.environ.get("VTON_RESTORE", "1")) in ("1", "true"):
+            if (opts.get("restore") or os.environ.get("VTON_RESTORE", "1")) in ("1", "true"):
                 try:
-                    out = _restore(person, out, category, opts.get("slots") or "", opts.get("props") or "")
+                    out = _restore(person, out, category, opts.get("slots") or "", opts.get("props") or "", (opts.get("sr") or "1").lower() not in ("0", "false", "off"))
                 except Exception:   # never lose the result because of the extra step
                     out = out.resize(person.size, Image.LANCZOS)
             if _hx and (opts.get("color_target") or "garment") == "garment":
@@ -484,7 +543,7 @@ def create_job(person: UploadFile = File(...), garment: UploadFile = File(...), 
     with _lock:
         _jobs[job_id] = {"status": "queued", "error": None}
     try:
-        _queue.put_nowait((job_id, p, g, category, {"steps": steps, "seed": seed, "restore": restore, "color": color, "color_target": color_target, "color_names": color_names[:120], "color_items": color_items[:2000], "slots": slots[:40], "props": props[:60], "bg_color": bg_color}))
+        _queue.put_nowait((job_id, p, g, category, {"steps": steps, "seed": seed, "restore": restore, "color": color, "color_target": color_target, "color_names": color_names[:120], "color_items": color_items[:2000], "slots": slots[:40], "props": props[:60], "bg_color": bg_color, "sr": sr}))
     except queue.Full:
         with _lock:
             _jobs.pop(job_id, None)
