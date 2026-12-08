@@ -191,3 +191,11 @@ $env:AIS_ENGINE_SWITCH='1'
 - ?섏〈?? ?쒖갑 ?붿쭊 venv??`pip install spandrel` 異붽?(`requests` ???놁쓬 -> ?쒗뿕 ?ㅽ겕由쏀듃??i23d venv濡??ㅽ뻾). 媛以묒튂??PC ?대뜑???덉쑝硫???μ냼???ｌ? ?딆븯??
 - 媛숈? ?ъ쭊 鍮꾧탳: `cmp\tryon_v6_nosr.png`(?? / `cmp\tryon_v5_sr.png`(??, ?쒗듃 `sr\sr_before_after.png`.
 - ?⑥? ?쒓퀎: ??湲몄씠/???? 鍮④컙 ?곌? 吏㏐쾶 ?섏샂)? 紐⑤뜽???뺥븳?? ?ㅼ젣 ?곹뭹 ?ъ쭊 ?됯????꾩쭅 ???? 珥덊빐?곸? 吏덇컧??留뚮뱾???대?濡??먮떒 臾대뒳媛 誘몄꽭?섍쾶 ?щ씪吏????덉쓬(?곹뭹 ?뺥솗?꾧? 以묒슂??寃쎌슦 `sr=0` 鍮꾧탳 ?꾩슂).
+
+## 13. 추가 (2026-12-08): 실사 얼굴 3D (LHM++, 비상업 시연 전용)
+
+- 6.3의 "LHM 사용 불가(14GB 이상)"는 더 이상 맞지 않는다. 사용자가 "비상업용으로 하자"고 결정해서 LHM++를 Docker 컨테이너 `lhmpp`(포트 7860)로 연동했고, 이 PC(8GB)에서 동작한다. 상세는 `docs/LOCAL_ENGINE_DEMO_20261205.md` 10장.
+- 커밋 `e82efc6`. 새 파일: `site/assets/lhm3d.js`, `site/lhm-viewer.html`, `tools/lhm_run.py`, `tools/lhm_ply_fix.py`. `tools/run_demo.py`에 `/__lhm/new|status|ply` 경로와 엔진 전환 시 `lhmpp` 정지(`_stop_lhm`)가 추가됨.
+- LHM++ 작업은 시착·Qwen·3D 엔진과 GPU를 같이 못 쓴다. 작업 시작 때 다른 엔진을 끄고, `switch_engine`이 호출되면 `lhmpp`를 멈춘다.
+- 시험 때 주의: 사용자가 쓰는 중에 전환하면 끊긴다. 검증은 한 번에 하나만.
+- 푸시는 PC에서 한다. 이 시점에 브랜치는 origin보다 14커밋 앞서 있었다.

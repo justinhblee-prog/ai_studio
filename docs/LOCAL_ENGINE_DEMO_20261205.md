@@ -135,3 +135,16 @@ python tools\run_demo.py        # 페이지: http://127.0.0.1:4782/ko/tryon-stud
 - ?섏〈?? ?쒖갑 ?붿쭊 venv??`pip install spandrel` 異붽?(`requests` ???놁쓬 -> ?쒗뿕 ?ㅽ겕由쏀듃??i23d venv濡??ㅽ뻾). 媛以묒튂??PC ?대뜑???덉쑝硫???μ냼???ｌ? ?딆븯??
 - 媛숈? ?ъ쭊 鍮꾧탳: `cmp\tryon_v6_nosr.png`(?? / `cmp\tryon_v5_sr.png`(??, ?쒗듃 `sr\sr_before_after.png`.
 - ?⑥? ?쒓퀎: ??湲몄씠/???? 鍮④컙 ?곌? 吏㏐쾶 ?섏샂)? 紐⑤뜽???뺥븳?? ?ㅼ젣 ?곹뭹 ?ъ쭊 ?됯????꾩쭅 ???? 珥덊빐?곸? 吏덇컧??留뚮뱾???대?濡??먮떒 臾대뒳媛 誘몄꽭?섍쾶 ?щ씪吏????덉쓬(?곹뭹 ?뺥솗?꾧? 以묒슂??寃쎌슦 `sr=0` 鍮꾧탳 ?꾩슂).
+
+## 10. 실사 얼굴 3D (LHM++) — 비상업 시연 전용 (2026-12-08)
+
+- 결정: 3D 사람 얼굴 엔진은 외부 유료 API 대신 비상업 라이선스 모델(LHM++)을 시연용으로 3D 스튜디오에 연동한다.
+- 커밋: `e82efc6` (브랜치 `local-vton-provider`). 변경 파일: `site/assets/lhm3d.js`, `site/lhm-viewer.html`, `site/ko|en/studio-3d.html`(스크립트 1줄), `tools/lhm_run.py`, `tools/lhm_ply_fix.py`, `tools/run_demo.py`.
+- 구성: Docker 컨테이너 `lhmpp`(Gradio, 포트 7860), 작업 폴더 `C:\dev\ais_local\lhmpp` (`jobs\<id>\`, `out\`, `TaiChi.mp4`).
+- 동작: 3D Studio의 "실사 얼굴 3D" 버튼(데모 서버에서만 표시) → 전신 사진 1장 + 권리 확인 → `POST /__lhm/new`(헤더 `X-Ais-Demo: 1`) → 다른 엔진(시착·Qwen·3D)을 끄고 ComfyUI 메모리 해제 후 `lhmpp` 컨테이너 시작 → `lhm_run.py`가 Gradio로 변환 → `lhm_ply_fix.py`가 색 보정(2~98 백분위 대비, 녹색 기운 제거) → `GET /__lhm/status|ply/<id>`.
+- 직접 확인한 것: 2회 실행 모두 `model.ply` 약 10.9MB 생성, 변환 약 34~35초(컨테이너가 켜져 있을 때). GPU 사용 약 5.8GB / 8GB. 컨테이너 기동 후 첫 실행은 모델 로딩 때문에 수 분.
+- 미확인: 브라우저에서 버튼부터 결과 화면까지의 전체 흐름(이 문서 작성 시점), 얼굴 품질에 대한 사용자 평가, 다른 엔진으로 복귀 시 자동 재기동.
+- 라이선스(상업 서비스 금지): LHM++ 가중치 CC BY-NC 4.0, EG3D 연구용, SMPL-X 비상업. 화면에도 "비상업 · 시연 전용" 표시와 안내문이 들어 있다. 결과는 AI 생성 3D.
+- 주의: 이전 문서의 "LHM 사용 불가(14GB 이상)" 판단은 이 연동으로 대체됨(8GB GPU에서 컨테이너로 동작 확인).
+
+- 2026-12-08 서버 경로 재검증(브라우저 아님): `POST /__lhm/new`(model-01.png) → status swap→running→done 49초(변환 44초), `GET /__lhm/ply/<id>` 10,880,416바이트. 브라우저 버튼~결과 화면 흐름은 여전히 미확인.
