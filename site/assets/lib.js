@@ -215,7 +215,7 @@ L.dock=function(stage,o){if(!stage)return null;var modes=o.modes||[],cur=0;var d
  function draw(){var R=results(),last=R[R.length-1];
   d.innerHTML='<div class="sd-modes" role="tablist">'+modes.map(function(m,i){return '<button type="button" role="tab" aria-selected="'+(i===cur)+'" class="'+(i===cur?'on':'')+'" data-i="'+i+'">'+m.label+'</button>'}).join('')+'</div><div class="sd-row"><span class="sd-sp"></span><button type="button" class="sd-shut" aria-label="'+modes[cur].label+'"><span>'+sv(modes[cur].icon)+'</span></button><a class="sd-res" href="library.html" title="'+T('작업 결과 보기','Open results')+'">'+(last&&last.src?'<img alt="" src="'+last.src+'">':'<i></i>')+'<b>'+R.length+'</b></a></div><small class="sd-tip">'+(modes[cur].tip||'')+'</small>'}
  function fire(){var m=modes[cur];d.classList.add('fire');setTimeout(function(){d.classList.remove('fire')},380);var b=m.btn&&document.getElementById(m.btn);if(b)b.click();else if(m.run)m.run();setTimeout(draw,1200);setTimeout(draw,4000)}
-  d.addEventListener('click',function(e){var t=e.target.closest('button');if(!t)return;if(t.hasAttribute('data-i')){cur=+t.getAttribute('data-i');draw();fire();return}
+  d.addEventListener('click',function(e){var t=e.target.closest('button');if(!t)return;if(t.hasAttribute('data-i')){cur=+t.getAttribute('data-i');draw();if(!(o.selectOnlyBtn&&modes[cur].btn))fire();return}
   if(t.classList.contains('sd-shut'))fire()});
  d.addEventListener('wheel',function(e){if(Math.abs(e.deltaX)+Math.abs(e.deltaY)<20)return;e.preventDefault();cur=(cur+(e.deltaY>0||e.deltaX>0?1:-1)+modes.length)%modes.length;draw()},{passive:false});
  window.addEventListener('ais-lib-changed',draw);draw();
