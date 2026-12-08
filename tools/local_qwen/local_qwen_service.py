@@ -27,7 +27,8 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run_tryon_2511 as q   # graph(), upload(), PROMPT, ComfyUI address
 
-CATEGORIES = {"tops", "bottoms", "one-pieces", "hat", "bag", "shoes", "expression"}
+CATEGORIES = {"tops", "bottoms", "one-pieces", "hat", "bag", "shoes", "expression", "earrings", "necklace", "glasses", "scarf", "belt", "jewelry"}
+_NOGARMENT = {"shoes", "hat", "bag", "expression", "earrings", "necklace", "glasses", "scarf", "belt", "jewelry"}   # one product photo, no garment region: only that accessory is taken from the answer
 MAX_BYTES, MAX_PIXELS, KEEP_JOBS = 15 * 1024 * 1024, 40_000_000, 50
 _ID = re.compile(r"^[0-9a-f]{32}$")
 _TAIL = ("Do not add or remove any detail. Keep the person's face, hair, body shape, pose, hands, shoes and the background exactly unchanged. "
@@ -49,6 +50,13 @@ PROMPTS = {
     # Facial expression: the same photo goes in twice (image 2 is only there because the graph has two inputs); only the face area is taken back from the answer
     "expression": ("Image 1 is the person. Image 2 is the same photo and can be ignored. Change ONLY the facial expression of the person in image 1. Keep exactly the same person: "
                    "same face shape, eyes, nose, hair, skin tone, makeup, clothes, accessories, pose, hands, body and background. Do not add or remove any detail. Photorealistic fashion e-commerce photo."),
+    # Small accessories (single product photo)
+    "earrings": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of earrings. Put exactly the earrings from image 2 in the ears of the person in image 1 (one on each visible ear), natural size, with the same shape, color, material and details. Do not change the clothes, hair, face or anything else. " + _TAIL),
+    "necklace": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of a necklace. Put exactly the necklace from image 2 around the neck of the person in image 1, hanging naturally, with the same shape, color, material and details. Do not change the clothes, hair, face or anything else. " + _TAIL),
+    "glasses": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of glasses. Put exactly the glasses from image 2 on the face of the person in image 1, resting naturally on the nose and ears, with the same frame, lens color and details. Do not change the clothes, hair, face shape or anything else. " + _TAIL),
+    "scarf": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of a scarf. Put exactly the scarf from image 2 around the neck of the person in image 1, styled naturally, with the same pattern, color and fabric. Do not change the clothes, hair, face or anything else. " + _TAIL),
+    "belt": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of a belt. Put exactly the belt from image 2 around the waist of the person in image 1, with the same buckle, color and material. Do not change the clothes, hair, face or anything else. " + _TAIL),
+    "jewelry": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of a piece of jewelry (ring, bracelet or watch). Put exactly that item from image 2 on the matching place of the person in image 1 (finger or wrist), with the same shape, color, material and details. Do not change the clothes, hair, face or anything else. " + _TAIL),
     # Shoes (single product photo): only the footwear changes; everything else stays as in image 1.
     "shoes": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of a pair of shoes. Replace the shoes the person wears in image 1 with exactly the shoes from image 2, "
               "on both feet, worn naturally, with the same shape, color, material and details. Do not change the clothes. Do not add or remove any detail. "
@@ -56,7 +64,7 @@ PROMPTS = {
     "bottoms": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of bottoms (pants or skirt). Dress the person in image 1 in exactly the "
                 "bottoms from image 2, with the same length, fit, color, fabric and waistband, keeping her current top. If image 2 is a skirt, completely remove the person's current pants and put on the skirt instead: the skirt must have the same silhouette and hem length as in image 2 and the person's bare legs must be visible below the hem. " + _TAIL),
 }
-_EXTRA = {"tops": ["arms", "hands"], "one-pieces": ["arms", "hands", "legs"], "bottoms": ["legs"], "outfit": ["arms", "hands", "legs", "feet"], "shoes": ["feet"], "hat": ["hat"], "bag": ["bag"], "expression": ["face"]}
+_EXTRA = {"tops": ["arms", "hands"], "one-pieces": ["arms", "hands", "legs"], "bottoms": ["legs"], "outfit": ["arms", "hands", "legs", "feet"], "shoes": ["feet"], "hat": ["hat"], "bag": ["bag"], "expression": ["face"], "earrings": ["jewelry"], "necklace": ["jewelry"], "glasses": ["glasses"], "scarf": ["scarf"], "belt": ["belt"], "jewelry": ["jewelry", "hands"]}
 # The site's outfit mode puts several garment pictures side by side in ONE wide picture (see site/ko/tryon-studio.html applyMod). Wider than this = an outfit sheet.
 OUTFIT_ASPECT = 1.5
 
@@ -134,7 +142,7 @@ def _restore(person: Image.Image, result: Image.Image, category: str, slots: str
     from fashn_human_parser import BODY_COVERAGE_TO_LABELS, CATEGORY_TO_BODY_COVERAGE, LABELS_TO_IDS
     w, h = person.size
     res = result.convert("RGB").resize((w, h), Image.LANCZOS)
-    cats = ["tops", "bottoms", "one-pieces"] if category == "outfit" else ([] if category in ("shoes", "hat", "bag", "expression") else [category])
+    cats = ["tops", "bottoms", "one-pieces"] if category == "outfit" else ([] if category in _NOGARMENT else [category])
     sl = {x.strip() for x in (slots or "").split(",") if x.strip()}
     extra_keys = list(_EXTRA[category])
     if category == "outfit" and sl:   # only replace the kinds of garment the user actually picked; keep the rest of the person untouched
@@ -168,7 +176,7 @@ def _restore(person: Image.Image, result: Image.Image, category: str, slots: str
     nk = 151 if category in ("hat", "bag") else 61   # a hat / bag sticks out far beyond the person silhouette
     near = cv2.dilate((seg_p != 0).astype(np.uint8), np.ones((nk, nk), np.uint8)).astype(bool)
     m0 = ((parse(person) | parse(res)) & near).astype(np.uint8)
-    if category in ("bottoms", "one-pieces", "outfit", "shoes"):
+    if category in ("bottoms", "one-pieces", "outfit", "shoes", "earrings", "necklace", "jewelry"):
         # old trousers leave thin unlabeled edge lines next to the legs when the new garment is shorter/narrower: widen the replaced area
         m0 = (cv2.dilate(m0, np.ones((17, 17), np.uint8)).astype(bool) & near).astype(np.uint8)
     if sr_on and result.width < w * 0.95:   # sr crop: the model answers at ~1 megapixel; sharpen x4 only the box that is taken from it, not the whole picture
@@ -495,6 +503,13 @@ def _worker():
                     out = _solid_bg(out, opts["bg_color"])
                 except Exception:   # keep the try-on result if the matte step is unavailable
                     pass
+            try:   # sharper zoom: library photos are often only ~768x1024; give the result at least `up` px on the long side (Real-ESRGAN x4, then down to the target)
+                _up = int(opts.get("up") or os.environ.get("VTON_UP", "2048") or 0)   # default 2048 px on the long side; VTON_UP=0 turns it off
+                if _up and category != "angle" and max(out.size) < _up:
+                    _k = _up / max(out.size)
+                    out = _sr_up(out.convert("RGB")).resize((round(out.width * _k), round(out.height * _k)), Image.LANCZOS)
+            except Exception as e:   # never lose the result because of the extra step
+                print(f"[up] skipped: {e}", flush=True)
             print(f"[timing] job={job_id[:8]} cat={category} comfy={_t1-_t0:.1f}s restore={time.time()-_t1:.1f}s", flush=True)
             buf = io.BytesIO()
             out.save(buf, format="PNG")
@@ -539,7 +554,7 @@ def health():
 @app.post("/jobs")
 def create_job(person: UploadFile = File(...), garment: UploadFile = File(...), category: str = Form(...),
                steps: str = Form(""), guidance: str = Form(""), segfree: str = Form(""), gtype: str = Form(""), noprep: str = Form(""),
-               seed: str = Form(""), restore: str = Form(""), sr: str = Form(""), color: str = Form(""), color_target: str = Form(""), color_names: str = Form(""), color_items: str = Form(""), slots: str = Form(""), props: str = Form(""), mood: str = Form(""), bg_color: str = Form(""), x_local_token: str | None = Header(default=None)):
+               seed: str = Form(""), restore: str = Form(""), sr: str = Form(""), color: str = Form(""), color_target: str = Form(""), color_names: str = Form(""), color_items: str = Form(""), slots: str = Form(""), props: str = Form(""), mood: str = Form(""), up: str = Form(""), bg_color: str = Form(""), x_local_token: str | None = Header(default=None)):
     _auth(x_local_token)
     if category not in CATEGORIES:
         raise HTTPException(422, f"category must be one of {sorted(CATEGORIES)}")
@@ -552,7 +567,7 @@ def create_job(person: UploadFile = File(...), garment: UploadFile = File(...), 
     with _lock:
         _jobs[job_id] = {"status": "queued", "error": None}
     try:
-        _queue.put_nowait((job_id, p, g, category, {"steps": steps, "seed": seed, "restore": restore, "color": color, "color_target": color_target, "color_names": color_names[:120], "color_items": color_items[:2000], "slots": slots[:40], "props": props[:60], "bg_color": bg_color, "sr": sr, "mood": mood[:20]}))
+        _queue.put_nowait((job_id, p, g, category, {"steps": steps, "seed": seed, "restore": restore, "color": color, "color_target": color_target, "color_names": color_names[:120], "color_items": color_items[:2000], "slots": slots[:40], "props": props[:60], "bg_color": bg_color, "sr": sr, "mood": mood[:20], "up": up[:6]}))
     except queue.Full:
         with _lock:
             _jobs.pop(job_id, None)
