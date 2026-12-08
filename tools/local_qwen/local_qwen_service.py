@@ -178,7 +178,8 @@ def _restore(person: Image.Image, result: Image.Image, category: str, slots: str
     m0 = ((parse(person) | parse(res)) & near).astype(np.uint8)
     if category in ("bottoms", "one-pieces", "outfit", "shoes", "earrings", "necklace", "jewelry"):
         # old trousers leave thin unlabeled edge lines next to the legs when the new garment is shorter/narrower: widen the replaced area
-        m0 = (cv2.dilate(m0, np.ones((17, 17), np.uint8)).astype(bool) & near).astype(np.uint8)
+        _dk = 17
+        m0 = (cv2.dilate(m0, np.ones((_dk, _dk), np.uint8)).astype(bool) & near).astype(np.uint8)
     if category in ("earrings", "necklace", "jewelry", "glasses"):   # keep only what lies where this accessory can be (sunglasses were landing on the hips)
         try:
             _head = np.isin(seg_p, [LABELS_TO_IDS.get("face", -1), LABELS_TO_IDS.get("hair", -1)])
@@ -243,7 +244,9 @@ def _restore(person: Image.Image, result: Image.Image, category: str, slots: str
         bgb = ((seg_p == 0) & (seg_r == 0)).astype(np.float32)
         cb = cv2.GaussianBlur((pa - ra) * bgb[..., None], (0, 0), 10) / (cv2.GaussianBlur(bgb, (0, 0), 10)[..., None] + 1e-4)
         ra_bg = np.clip(ra + np.clip(cb, -40, 40), 0, 255)
-        repl = np.where((seg_p == 0)[..., None], pa, ra_bg)
+        bgmed = cv2.medianBlur(pa.astype(np.uint8), 31).astype(np.float32)   # ~ the plain background colour around each pixel
+        keep = (seg_p == 0) & (np.abs(pa - bgmed).sum(axis=2) < 45)         # background that really is plain: thin bright fringe lines of the old clothes are not
+        repl = np.where(keep[..., None], pa, ra_bg)
         ra2 = np.where((seg_r == 0)[..., None], repl, ra2)
     except Exception as e:   # never lose the result because of the extra step
         print(f"[halo] skipped: {e}", flush=True)
