@@ -53,7 +53,7 @@ PROMPTS = {
     # Small accessories (single product photo)
     "earrings": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of earrings. Put exactly the earrings from image 2 in the ears of the person in image 1 (one on each visible ear), natural size, with the same shape, color, material and details. Do not change the clothes, hair, face or anything else. " + _TAIL),
     "necklace": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of a necklace. Put exactly the necklace from image 2 around the neck of the person in image 1, hanging naturally, with the same shape, color, material and details. Do not change the clothes, hair, face or anything else. " + _TAIL),
-    "glasses": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of glasses. Put exactly the glasses from image 2 on the face of the person in image 1, resting naturally on the nose and ears, with the same frame, lens color and details. Do not change the clothes, hair, face shape or anything else. " + _TAIL),
+    "glasses": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of glasses. Put exactly the glasses from image 2 on the face of the person in image 1, resting naturally on the nose and ears, with the same frame, lens color and details. Keep the head facing exactly the same direction as in image 1, looking at the camera; do not rotate or redraw the person. Do not change the clothes, hair, face shape or anything else. " + _TAIL),
     "scarf": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of a scarf. Put exactly the scarf from image 2 around the neck of the person in image 1, styled naturally, with the same pattern, color and fabric. Do not change the clothes, hair, face or anything else. " + _TAIL),
     "belt": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of a belt. Put exactly the belt from image 2 around the waist of the person in image 1, with the same buckle, color and material. Do not change the clothes, hair, face or anything else. " + _TAIL),
     "jewelry": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of a piece of jewelry (ring, bracelet or watch). Put exactly that item from image 2 on the matching place of the person in image 1 (finger or wrist), with the same shape, color, material and details. Do not change the clothes, hair, face or anything else. " + _TAIL),
@@ -179,6 +179,46 @@ def _restore(person: Image.Image, result: Image.Image, category: str, slots: str
     if category in ("bottoms", "one-pieces", "outfit", "shoes", "earrings", "necklace", "jewelry"):
         # old trousers leave thin unlabeled edge lines next to the legs when the new garment is shorter/narrower: widen the replaced area
         m0 = (cv2.dilate(m0, np.ones((17, 17), np.uint8)).astype(bool) & near).astype(np.uint8)
+    if category in ("earrings", "necklace", "jewelry", "glasses"):   # keep only what lies where this accessory can be (sunglasses were landing on the hips)
+        try:
+            _head = np.isin(seg_p, [LABELS_TO_IDS.get("face", -1), LABELS_TO_IDS.get("hair", -1)])
+            _ys, _xs = np.where(_head)
+            if len(_ys):
+                _bx0, _bx1, _by0, _by1 = _xs.min(), _xs.max(), _ys.min(), _ys.max()
+                _mx, _my = int(0.12 * (_bx1 - _bx0)), int(0.10 * (_by1 - _by0))
+                _band = np.zeros((h, w), np.uint8)
+                if category in ("earrings", "glasses"):
+                    _band[max(0, _by0 - _my):min(h, _by1 + _my), max(0, _bx0 - _mx):min(w, _bx1 + _mx)] = 1
+                elif category == "jewelry":   # ring / watch: only around the real hands
+                    _hd = np.isin(seg_p, [LABELS_TO_IDS.get("hands", -1)]).astype(np.uint8)
+                    _band = (cv2.dilate(_hd, np.ones((41, 41), np.uint8)) > 0).astype(np.uint8)
+                else:
+                    _band[min(h - 1, _by1 - _my):min(h, _by1 + int(2.2 * (_by1 - _by0))), :] = 1
+                m0 = (m0 * _band).astype(np.uint8)   # keep only what lies where this accessory can be
+        except Exception as e:
+            print(f"[band] skipped: {e}", flush=True)
+    if category in ("earrings", "necklace") and m0.sum() < 0.0004 * w * h:   # tiny accessory: parser found (almost) nothing (no diff fallback for glasses / ring / watch)
+        try:
+            seg_r0 = seg_of(res)
+            dsum = np.abs(pa - ra).sum(axis=2)
+            dsum = cv2.GaussianBlur(dsum.astype(np.float32), (0, 0), 2)
+            band = np.zeros((h, w), bool)
+            head = np.isin(seg_p, [LABELS_TO_IDS.get("face", -1), LABELS_TO_IDS.get("hair", -1)])
+            ys_h, xs_h = np.where(head)
+            if len(ys_h):
+                hx0, hx1, hy0, hy1 = xs_h.min(), xs_h.max(), ys_h.min(), ys_h.max()
+                mx, my = int(0.12 * (hx1 - hx0)), int(0.10 * (hy1 - hy0))
+                if category == "earrings" or category == "glasses":   # ears / eyes: the head box
+                    band[max(0, hy0 - my):min(h, hy1 + my), max(0, hx0 - mx):min(w, hx1 + mx)] = True
+                else:   # necklace / ring / watch: below the chin down to the hips
+                    band[min(h - 1, hy1 - my):min(h, hy1 + int(2.2 * (hy1 - hy0))), :] = True
+            cand = ((dsum > 90) & band).astype(np.uint8)
+            cand = cv2.morphologyEx(cand, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+            if cand.sum() > 0.006 * w * h:   # a big changed area is a bad drawing, not an earring: keep the photo
+                cand[:] = 0
+            m0 = np.maximum(m0, cv2.dilate(cand, np.ones((9, 9), np.uint8)))   # tiny accessory: changed pixels near the body part
+        except Exception as e:
+            print(f"[tiny] skipped: {e}", flush=True)
     if sr_on and result.width < w * 0.95:   # sr crop: the model answers at ~1 megapixel; sharpen x4 only the box that is taken from it, not the whole picture
         try:
             ys, xs = np.where(m0 > 0)
@@ -402,6 +442,7 @@ def _comfy(person: Image.Image, garment: Image.Image, category: str, seed: int, 
 ANGLES = {   # Qwen-Image-Edit-2511 Multiple-Angles LoRA (fal, Apache-2.0) prompt format: <sks> [azimuth] [elevation] [distance]
     "right45": "<sks> front-right quarter view eye-level shot medium shot",
     "right": "<sks> right side view eye-level shot medium shot",
+    "backright": "<sks> back-right quarter view eye-level shot medium shot",
     "back": "<sks> back view eye-level shot medium shot",
     "left": "<sks> left side view eye-level shot medium shot",
     "left45": "<sks> front-left quarter view eye-level shot medium shot",
