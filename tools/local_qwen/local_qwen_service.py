@@ -27,8 +27,8 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run_tryon_2511 as q   # graph(), upload(), PROMPT, ComfyUI address
 
-CATEGORIES = {"tops", "bottoms", "one-pieces", "hat", "bag", "shoes", "expression", "earrings", "necklace", "glasses", "scarf", "belt", "jewelry", "hair", "pose"}
-_NOGARMENT = {"shoes", "hat", "bag", "expression", "earrings", "necklace", "glasses", "scarf", "belt", "jewelry", "hair", "pose"}   # one product photo, no garment region: only that accessory is taken from the answer
+CATEGORIES = {"tops", "bottoms", "one-pieces", "hat", "bag", "shoes", "expression", "earrings", "necklace", "glasses", "scarf", "belt", "jewelry", "hair", "pose", "posefull"}
+_NOGARMENT = {"shoes", "hat", "bag", "expression", "earrings", "necklace", "glasses", "scarf", "belt", "jewelry", "hair", "pose", "posefull"}   # one product photo, no garment region: only that accessory is taken from the answer
 MAX_BYTES, MAX_PIXELS, KEEP_JOBS = 15 * 1024 * 1024, 40_000_000, 50
 _ID = re.compile(r"^[0-9a-f]{32}$")
 _TAIL = ("Do not add or remove any detail. Keep the person's face, hair, body shape, pose, hands, shoes and the background exactly unchanged. "
@@ -46,12 +46,13 @@ PROMPTS = {
     "hat": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of a hat. Put exactly the hat from image 2 on the head of the person in image 1, "
             "worn naturally, with the same shape, color, fabric and details. Do not change the clothes. " + _TAIL),
     "bag": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of a bag. Make the person in image 1 carry exactly the bag from image 2 naturally "
-            "(handle in one hand or on the shoulder, whichever fits the bag), with the same shape, color, material and details. Do not change the clothes. " + _TAIL),
+            "at a realistic everyday size (a tote or shoulder bag is about 35 to 40 cm wide, roughly as wide as the hips). If it has a long strap or long handles, wear it on one shoulder: the strap lies over the shoulder, the bag hangs at the side of the body at hip level and rests against the hip, with the arm hanging naturally beside it. If it has short handles or no strap, hold it by the handle in one hand next to the leg. The bag must not hide the face, the neck or the middle of the torso, and it keeps the same shape, color, material and details as in image 2. Do not change the clothes. " + _TAIL),
     # Facial expression: the same photo goes in twice (image 2 is only there because the graph has two inputs); only the face area is taken back from the answer
     "expression": ("Image 1 is the person. Image 2 is the same photo and can be ignored. Change ONLY the facial expression of the person in image 1. Keep exactly the same person: "
                    "same face shape, eyes, nose, hair, skin tone, makeup, clothes, accessories, pose, hands, body and background. Do not add or remove any detail. Photorealistic fashion e-commerce photo."),
     # Hair (style / colour / texture) and arm pose: the same photo goes in twice, only the hair or the arms are taken back from the answer
     "hair": ("Image 1 is the person. Image 2 is the same photo and can be ignored. Change ONLY the hair of the person in image 1 as described below. Keep exactly the same person: same face, eyes, nose, mouth, skin tone, makeup, clothes, accessories, pose, hands, body and background. Photorealistic fashion e-commerce photo."),
+    "posefull": ("Image 1 is the person. Image 2 is the same photo and can be ignored. Change the whole-body pose of the person in image 1 as described below. Keep exactly the same person: same face, same hair, same body shape, the same clothes, shoes and every accessory (bag, hat, jewelry) exactly as worn now, the same plain studio background and lighting. The person stays fully visible from head to toe and about the same size in the frame. Photorealistic full-length fashion photo."),
     "pose": ("Image 1 is the person. Image 2 is the same photo and can be ignored. Change ONLY the arm pose of the person in image 1 as described below. Keep exactly the same person: same face, hair, clothes, body shape, legs, shoes and background; the head stays where it is. Photorealistic fashion e-commerce photo."),
     # Small accessories (single product photo)
     "earrings": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of earrings. Put exactly the earrings from image 2 in the ears of the person in image 1 (one on each visible ear), natural size, with the same shape, color, material and details. Do not change the clothes, hair, face or anything else. " + _TAIL),
@@ -67,7 +68,7 @@ PROMPTS = {
     "bottoms": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of bottoms (pants or skirt). Dress the person in image 1 in exactly the "
                 "bottoms from image 2, with the same length, fit, color, fabric and waistband, keeping her current top. If image 2 is a skirt, completely remove the person's current pants and put on the skirt instead: the skirt must have the same silhouette and hem length as in image 2 and the person's bare legs must be visible below the hem. " + _TAIL),
 }
-_EXTRA = {"tops": ["arms", "hands"], "one-pieces": ["arms", "hands", "legs"], "bottoms": ["legs"], "outfit": ["arms", "hands", "legs", "feet"], "shoes": ["feet"], "hat": ["hat"], "bag": ["bag"], "expression": ["face"], "earrings": ["jewelry"], "necklace": ["jewelry"], "glasses": ["glasses"], "scarf": ["scarf"], "belt": ["belt"], "jewelry": ["jewelry", "hands"], "hair": ["hair"], "pose": ["arms", "hands"]}
+_EXTRA = {"tops": ["arms", "hands"], "one-pieces": ["arms", "hands", "legs"], "bottoms": ["legs"], "outfit": ["arms", "hands", "legs", "feet"], "shoes": ["feet"], "hat": ["hat"], "bag": ["bag"], "expression": ["face"], "earrings": ["jewelry"], "necklace": ["jewelry"], "glasses": ["glasses"], "scarf": ["scarf"], "belt": ["belt"], "jewelry": ["jewelry", "hands"], "hair": ["hair"], "pose": ["arms", "hands"], "posefull": []}
 # The site's outfit mode puts several garment pictures side by side in ONE wide picture (see site/ko/tryon-studio.html applyMod). Wider than this = an outfit sheet.
 OUTFIT_ASPECT = 1.5
 
@@ -183,6 +184,32 @@ def _restore(person: Image.Image, result: Image.Image, category: str, slots: str
         # old trousers leave thin unlabeled edge lines next to the legs when the new garment is shorter/narrower: widen the replaced area
         _dk = 25 if category in ("hair", "pose") else 17
         m0 = (cv2.dilate(m0, np.ones((_dk, _dk), np.uint8)).astype(bool) & near).astype(np.uint8)
+    if category == "bag":   # the strap lies over the shirt / shoulder and is labelled as clothes: add the pixels that really changed and connect to the bag
+        try:
+            _ds = cv2.GaussianBlur(np.abs(pa - ra).sum(axis=2).astype(np.float32), (0, 0), 2)
+            _cand = cv2.morphologyEx(((_ds > 80) & near).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+            _n, _lab = cv2.connectedComponents(_cand)
+            _seed = cv2.dilate(m0, np.ones((41, 41), np.uint8)) > 0
+            _add = np.zeros((h, w), np.uint8)
+            for _k in range(1, _n):
+                _comp = _lab == _k
+                if (_comp & _seed).any() and _comp.sum() < 0.10 * w * h:
+                    _add[_comp] = 1
+            m0 = np.maximum(m0, cv2.dilate(_add, np.ones((9, 9), np.uint8)))
+        except Exception as e:
+            print(f"[bag diff] skipped: {e}", flush=True)
+    if category == "hair":   # the new hair must not repaint the face: keep the original eyes, nose, mouth and cheeks
+        try:
+            _fc = (seg_p == LABELS_TO_IDS.get("face", -1))
+            _fy, _fx = np.where(_fc)
+            if len(_fy):
+                _f0, _f1 = int(_fy.min()), int(_fy.max())
+                _low = np.zeros((h, w), np.uint8)
+                _low[int(_f0 + 0.28 * (_f1 - _f0)):, :] = 1
+                _keep = cv2.erode((_fc.astype(np.uint8) * _low), np.ones((7, 7), np.uint8)) > 0
+                m0[_keep] = 0
+        except Exception as e:
+            print(f"[face keep] skipped: {e}", flush=True)
     if category in ("earrings", "necklace", "jewelry", "glasses"):   # keep only what lies where this accessory can be (sunglasses were landing on the hips)
         try:
             _head = np.isin(seg_p, [LABELS_TO_IDS.get("face", -1), LABELS_TO_IDS.get("hair", -1)])
@@ -488,6 +515,7 @@ ANGLES = {   # Qwen-Image-Edit-2511 Multiple-Angles LoRA (fal, Apache-2.0) promp
     "back": "<sks> back view eye-level shot medium shot",
     "left": "<sks> left side view eye-level shot medium shot",
     "left45": "<sks> front-left quarter view eye-level shot medium shot",
+    "backleft": "<sks> back-left quarter view eye-level shot medium shot",
 }
 
 
@@ -559,7 +587,7 @@ def _worker():
             _t0 = time.time()
             _hx = opts.get("color") or ""
             _extra = _color_extra(_hx, opts.get("color_target") or "garment", opts.get("color_names") or "") if _hx else ""
-            if category in ("hair", "pose"):
+            if category in ("hair", "pose", "posefull"):
                 _extra = " " + ("The new hair: " if category == "hair" else "The new pose: ") + (opts.get("desc") or "").strip()[:300] + "."
             if category == "expression":
                 _extra = " The new expression: " + _MOODS.get((opts.get("mood") or "").strip().lower(), _MOODS["natural"]) + "."
@@ -576,7 +604,7 @@ def _worker():
             else:
                 out = _comfy(person, garment, category, int(opts.get("seed") or os.environ.get("VTON_SEED", "42")), int(opts.get("steps") or 4), _extra)
             _t1 = time.time()
-            if category != "glasses" and (opts.get("restore") or os.environ.get("VTON_RESTORE", "1")) in ("1", "true"):
+            if category not in ("glasses", "posefull") and (opts.get("restore") or os.environ.get("VTON_RESTORE", "1")) in ("1", "true"):
                 try:
                     out = _restore(person, out, category, opts.get("slots") or "", opts.get("props") or "", (opts.get("sr") or "1").lower() not in ("0", "false", "off"))
                 except Exception:   # never lose the result because of the extra step
