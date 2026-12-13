@@ -26,13 +26,47 @@ function card(x){var c=el('button','lg-card'+(st.pick&&st.pick.id===x.id?' on':'
  c.onclick=function(){st.pick=x;draw();openD(x)};return c}
 function sub(x){if(x._c)return x._c.desc?(KO?x._c.desc:(x._c.descEn||'')):nm(C[x.cat]);var a=x.attrs||{};return [a.type||a.skin,a.hair||a.season,a.sku].filter(Boolean).join(' · ')}
 /* 상단 */
+
+/* 중복 정리: 같은 결과가 여러 장 저장된 것(작업 결과·내 작업)을 찾아, 가장 큰 한 장만 남기고 지우도록 보여 줍니다. 지우기 전에 반드시 확인을 받습니다. */
+function dupLoad(src){return new Promise(function(ok){if(!src)return ok(null);var i=new Image();i.onload=function(){ok(i)};i.onerror=function(){ok(null)};i.src=src})}
+function dupFp(i){var W=32,H=48;function read(src){var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');x.drawImage(src,0,0,W,H);var e=x.getImageData(0,0,W,H).data,col=[];for(var j=0;j<W*H;j++)col.push(e[j*4],e[j*4+1],e[j*4+2]);return {c:col}}
+ if(window.createImageBitmap)return createImageBitmap(i,{resizeWidth:W,resizeHeight:H,resizeQuality:'high'}).then(function(bm){return read(bm)}).catch(function(){return read(i)});return Promise.resolve(read(i))}
+function dupSame(a,b){if(Math.abs(a.ar-b.ar)>.03)return false;var i,s=0,big=0,d,n=a.f.c.length;for(i=0;i<n;i++){d=Math.abs(a.f.c[i]-b.f.c[i]);s+=d;if(d>45)big++}return s/n<=3&&big<=3}
+function dupGroups(items){var G=[],used={};for(var i=0;i<items.length;i++){if(used[i])continue;var g=[items[i]];used[i]=1;for(var j=i+1;j<items.length;j++){if(used[j])continue;var hit=false;for(var k=0;k<g.length&&!hit;k++)hit=dupSame(g[k],items[j]);if(hit){g.push(items[j]);used[j]=1}}if(g.length>1)G.push(g)}
+ G.forEach(function(g){g.sort(function(a,b){return (b.px-a.px)||(b.len-a.len)||(b.t-a.t)})});return G}
+function dupDialog(){
+ var old=document.getElementById('lgDup');if(old)old.remove();
+ var ov=el('div');ov.id='lgDup';ov.setAttribute('role','dialog');ov.style.cssText='position:fixed;inset:0;z-index:99990;background:rgba(15,12,30,.6);display:flex;align-items:center;justify-content:center;padding:18px';
+ var bx=el('div');bx.style.cssText='background:var(--chip,#fff);color:var(--ink,#1a1735);border-radius:18px;width:min(96vw,880px);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.4);overflow:hidden';
+ var hd=el('div');hd.style.cssText='display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid rgba(0,0,0,.08)';hd.appendChild(el('b','',T('중복 정리','Clean up duplicates')));
+ var x=el('button','',  '✕');x.type='button';x.style.cssText='margin-left:auto;border:0;background:transparent;font-size:20px;cursor:pointer;color:inherit';x.onclick=function(){ov.remove()};hd.appendChild(x);
+ var bd=el('div');bd.style.cssText='padding:14px 18px;overflow:auto;flex:1;min-height:120px';var ft=el('div');ft.style.cssText='display:flex;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid rgba(0,0,0,.08)';
+ bx.appendChild(hd);bx.appendChild(bd);bx.appendChild(ft);ov.appendChild(bx);document.body.appendChild(ov);ov.addEventListener('click',function(e){if(e.target===ov)ov.remove()});
+ var msg=el('p','',T('저장된 그림을 비교하는 중입니다…','Comparing saved pictures…'));bd.appendChild(msg);
+ var rs=(AISLIB.all()||[]).filter(function(y){return y.kind==='render'&&y.origin!=='ai'}).map(function(y){return {kind:'render',id:y.id,name:y.name||'',src:y.full||y.src,thumb:y.src||y.full,t:+String(y.id).replace(/\D/g,'').slice(0,13)||0}});
+ var ws=[];try{ws=(window.AIS&&AIS.work&&AIS.work.list?AIS.work.list():[]).filter(function(w){return w&&w.thumb}).map(function(w){return {kind:'work',id:w.id,name:w.title||'',src:(w.data&&w.data.res)||w.thumb,thumb:w.thumb,t:w.updated||0}})}catch(e){}
+ Promise.all(rs.concat(ws).map(function(it){return dupLoad(it.thumb||it.src).then(function(im){if(!im)return null;return dupFp(im).then(function(f){it.f=f;it.ar=im.naturalWidth/Math.max(1,im.naturalHeight);return dupLoad(it.src).then(function(big){var b=big||im;it.px=b.naturalWidth*b.naturalHeight;it.len=(it.src||'').length;return it})})})})).then(function(all){
+  all=all.filter(Boolean);var gr=dupGroups(all.filter(function(i){return i.kind==='render'})).map(function(g){return {t:'render',g:g}}).concat(dupGroups(all.filter(function(i){return i.kind==='work'})).map(function(g){return {t:'work',g:g}}));
+  bd.innerHTML='';
+  if(!gr.length){bd.appendChild(el('p','',T('같은 그림이 여러 장 저장된 것이 없습니다. 비교한 그림: '+all.length+'장','No picture is saved more than once. Compared: '+all.length)));return}
+  bd.appendChild(el('p','',T('같은 그림으로 보이는 묶음 '+gr.length+'개를 찾았습니다. 가장 큰 한 장은 남기고 나머지에 체크해 두었습니다. 지우기 전에 확인해 주세요.','Found '+gr.length+' group(s) that look like the same picture. The largest one is kept and the others are ticked. Please check before deleting.')));
+  var boxes=[];
+  gr.forEach(function(G,gi){var row=el('div');row.style.cssText='display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;padding:10px;margin:8px 0;border:1px solid rgba(0,0,0,.1);border-radius:12px';
+   var tag=el('div','');tag.textContent=(G.t==='work'?T('내 작업','My work'):T('작업 결과','Result'))+' · '+(G.g[0].name||'');tag.style.cssText='width:100%;font-size:12px;opacity:.7';row.appendChild(tag);
+   G.g.forEach(function(it,ix){var c=el('label');c.style.cssText='display:flex;flex-direction:column;gap:4px;align-items:center;font-size:11.5px;cursor:pointer;width:104px';var im=el('img');im.src=it.thumb||it.src;im.alt='';im.style.cssText='width:100px;height:132px;object-fit:cover;border-radius:8px;border:2px solid '+(ix?'rgba(0,0,0,.12)':'#4f3fd9');
+    var cb=el('input');cb.type='checkbox';cb.checked=!!ix;cb._it=it;boxes.push(cb);cb.onchange=upd;var lb=el('span','',ix?T('삭제','Delete'):T('유지(가장 큼)','Keep (largest)'));
+    var sz=el('span','',Math.round(Math.sqrt(it.px*it.ar))+'×'+Math.round(Math.sqrt(it.px/it.ar)));sz.style.opacity='.6';c.appendChild(im);c.appendChild(sz);var l2=el('span');l2.style.cssText='display:flex;gap:4px;align-items:center';l2.appendChild(cb);l2.appendChild(lb);c.appendChild(l2);row.appendChild(c)});bd.appendChild(row)});
+  var go=el('button','btn btn-primary sm','');go.type='button';go.style.color='var(--violet-ink)';var cl=el('button','btn btn-ghost sm',T('닫기','Close'));cl.type='button';cl.onclick=function(){ov.remove()};
+  function upd(){var n=boxes.filter(function(b){return b.checked}).length;go.textContent=T('선택한 '+n+'개 삭제','Delete '+n+' selected');go.disabled=!n}
+  go.onclick=function(){var n=0;boxes.forEach(function(b){if(!b.checked)return;var it=b._it;try{if(it.kind==='work'){if(window.AIS&&AIS.work&&AIS.work.remove)AIS.work.remove(it.id)}else if(AISLIB.removeUser)AISLIB.removeUser(it.id);n++}catch(e){}});ov.remove();window.dispatchEvent(new Event('ais-lib-changed'));st.pick=null;try{closeD()}catch(e){}draw();var note=document.getElementById('libnote');if(note)note.textContent=T(n+'개를 정리했습니다.','Removed '+n+'.')};
+  ft.appendChild(go);ft.appendChild(cl);upd()}).catch(function(){bd.innerHTML='';bd.appendChild(el('p','',T('비교하지 못했습니다. 잠시 뒤 다시 시도해 주세요.','Could not compare. Please try again.')))})}
 function head(m){var h=el('div','lg-head');
  var left=el('div','lg-hl');left.appendChild(AISLIB.scopeBar());h.appendChild(left);
  var sr=el('input','lg-q');sr.type='search';sr.placeholder=T('이름·태그·품번으로 찾기','Search name, tag or SKU');sr.value=st.q;sr.oninput=function(){st.q=sr.value.trim();grid();};h.appendChild(sr);
  var up=el('div','lg-up');var cb=el('label','lg-r','<input type="checkbox" id="librights"> <span>'+T('직접 만들었거나 사용 허락을 받은 사진입니다','I made these or have permission to use them')+'</span>');up.appendChild(cb);
  var bt=el('button','btn btn-primary sm',T('＋ 우리 자료 올리기','＋ Upload ours'));bt.type='button';bt.style.color='var(--violet-ink)';
  bt.onclick=function(){var r=$('librights');if(!r.checked){cb.classList.add('warn');setTimeout(function(){cb.classList.remove('warn')},1600);r.focus();return}var kind=(st.tab==='all'||st.tab==='cat'||st.tab==='render'||st.tab==='3d')?'garment':st.tab;var fi=document.createElement('input');fi.type='file';fi.accept='image/*';fi.multiple=true;fi.onchange=function(){var fs=[].slice.call(fi.files||[]);if(fs.length)AISLIB.register(kind,fs,function(){draw()})};fi.click()};
- up.appendChild(bt);h.appendChild(up);m.appendChild(h)}
+ up.appendChild(bt);var bd=el('button','btn btn-ghost sm',T('중복 정리','Clean up duplicates'));bd.type='button';bd.title=T('같은 그림이 여러 장 저장된 것을 찾아 정리합니다','Find the same picture saved several times');bd.onclick=dupDialog;up.appendChild(bd);h.appendChild(up);m.appendChild(h)}
 function tabs(m){var t=el('div','lg-tabs');TABS.forEach(function(x){var n=x[0]==='cat'?CATS.reduce(function(s,k){return s+(C[k]?C[k].items.filter(typeOk).length:0)},0):(x[0]==='all'?AISLIB.all().length:AISLIB.all().filter(function(y){return y.kind===x[0]}).length);var b=el('button',st.tab===x[0]?'on':'','<span>'+x[1]+'</span><em>'+n+'</em>');b.type='button';b.onclick=function(){st.tab=x[0];st.sub='all';st.pick=null;closeD();draw()};t.appendChild(b)});m.appendChild(t);
  var s=el('div','lg-sub');
  if(st.tab==='model')MSUB.forEach(function(x){var b=el('button','chip',x[1]);b.type='button';b.setAttribute('aria-pressed',st.sub===x[0]);b.onclick=function(){st.sub=x[0];draw()};s.appendChild(b)});
