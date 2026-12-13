@@ -27,8 +27,8 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run_tryon_2511 as q   # graph(), upload(), PROMPT, ComfyUI address
 
-CATEGORIES = {"tops", "bottoms", "one-pieces", "hat", "bag", "shoes", "expression", "earrings", "necklace", "glasses", "scarf", "belt", "jewelry"}
-_NOGARMENT = {"shoes", "hat", "bag", "expression", "earrings", "necklace", "glasses", "scarf", "belt", "jewelry"}   # one product photo, no garment region: only that accessory is taken from the answer
+CATEGORIES = {"tops", "bottoms", "one-pieces", "hat", "bag", "shoes", "expression", "earrings", "necklace", "glasses", "scarf", "belt", "jewelry", "hair", "pose"}
+_NOGARMENT = {"shoes", "hat", "bag", "expression", "earrings", "necklace", "glasses", "scarf", "belt", "jewelry", "hair", "pose"}   # one product photo, no garment region: only that accessory is taken from the answer
 MAX_BYTES, MAX_PIXELS, KEEP_JOBS = 15 * 1024 * 1024, 40_000_000, 50
 _ID = re.compile(r"^[0-9a-f]{32}$")
 _TAIL = ("Do not add or remove any detail. Keep the person's face, hair, body shape, pose, hands, shoes and the background exactly unchanged. "
@@ -50,6 +50,9 @@ PROMPTS = {
     # Facial expression: the same photo goes in twice (image 2 is only there because the graph has two inputs); only the face area is taken back from the answer
     "expression": ("Image 1 is the person. Image 2 is the same photo and can be ignored. Change ONLY the facial expression of the person in image 1. Keep exactly the same person: "
                    "same face shape, eyes, nose, hair, skin tone, makeup, clothes, accessories, pose, hands, body and background. Do not add or remove any detail. Photorealistic fashion e-commerce photo."),
+    # Hair (style / colour / texture) and arm pose: the same photo goes in twice, only the hair or the arms are taken back from the answer
+    "hair": ("Image 1 is the person. Image 2 is the same photo and can be ignored. Change ONLY the hair of the person in image 1 as described below. Keep exactly the same person: same face, eyes, nose, mouth, skin tone, makeup, clothes, accessories, pose, hands, body and background. Photorealistic fashion e-commerce photo."),
+    "pose": ("Image 1 is the person. Image 2 is the same photo and can be ignored. Change ONLY the arm pose of the person in image 1 as described below. Keep exactly the same person: same face, hair, clothes, body shape, legs, shoes and background; the head stays where it is. Photorealistic fashion e-commerce photo."),
     # Small accessories (single product photo)
     "earrings": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of earrings. Put exactly the earrings from image 2 in the ears of the person in image 1 (one on each visible ear), natural size, with the same shape, color, material and details. Do not change the clothes, hair, face or anything else. " + _TAIL),
     "necklace": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of a necklace. Put exactly the necklace from image 2 around the neck of the person in image 1, hanging naturally, with the same shape, color, material and details. Do not change the clothes, hair, face or anything else. " + _TAIL),
@@ -64,7 +67,7 @@ PROMPTS = {
     "bottoms": ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of bottoms (pants or skirt). Dress the person in image 1 in exactly the "
                 "bottoms from image 2, with the same length, fit, color, fabric and waistband, keeping her current top. If image 2 is a skirt, completely remove the person's current pants and put on the skirt instead: the skirt must have the same silhouette and hem length as in image 2 and the person's bare legs must be visible below the hem. " + _TAIL),
 }
-_EXTRA = {"tops": ["arms", "hands"], "one-pieces": ["arms", "hands", "legs"], "bottoms": ["legs"], "outfit": ["arms", "hands", "legs", "feet"], "shoes": ["feet"], "hat": ["hat"], "bag": ["bag"], "expression": ["face"], "earrings": ["jewelry"], "necklace": ["jewelry"], "glasses": ["glasses"], "scarf": ["scarf"], "belt": ["belt"], "jewelry": ["jewelry", "hands"]}
+_EXTRA = {"tops": ["arms", "hands"], "one-pieces": ["arms", "hands", "legs"], "bottoms": ["legs"], "outfit": ["arms", "hands", "legs", "feet"], "shoes": ["feet"], "hat": ["hat"], "bag": ["bag"], "expression": ["face"], "earrings": ["jewelry"], "necklace": ["jewelry"], "glasses": ["glasses"], "scarf": ["scarf"], "belt": ["belt"], "jewelry": ["jewelry", "hands"], "hair": ["hair"], "pose": ["arms", "hands"]}
 # The site's outfit mode puts several garment pictures side by side in ONE wide picture (see site/ko/tryon-studio.html applyMod). Wider than this = an outfit sheet.
 OUTFIT_ASPECT = 1.5
 
@@ -173,12 +176,12 @@ def _restore(person: Image.Image, result: Image.Image, category: str, slots: str
     seg_p = np.asarray(_hp.predict(person))
     if seg_p.shape != (h, w):
         seg_p = cv2.resize(seg_p.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST)
-    nk = 151 if category in ("hat", "bag") else 61   # a hat / bag sticks out far beyond the person silhouette
+    nk = 301 if category == "pose" else (151 if category in ("hat", "bag", "hair") else 61)   # a bent arm reaches far beyond the old silhouette   # a hat / bag sticks out far beyond the person silhouette
     near = cv2.dilate((seg_p != 0).astype(np.uint8), np.ones((nk, nk), np.uint8)).astype(bool)
     m0 = ((parse(person) | parse(res)) & near).astype(np.uint8)
-    if category in ("bottoms", "one-pieces", "outfit", "shoes", "earrings", "necklace", "jewelry"):
+    if category in ("bottoms", "one-pieces", "outfit", "shoes", "earrings", "necklace", "jewelry", "hair", "pose"):
         # old trousers leave thin unlabeled edge lines next to the legs when the new garment is shorter/narrower: widen the replaced area
-        _dk = 17
+        _dk = 25 if category in ("hair", "pose") else 17
         m0 = (cv2.dilate(m0, np.ones((_dk, _dk), np.uint8)).astype(bool) & near).astype(np.uint8)
     if category in ("earrings", "necklace", "jewelry", "glasses"):   # keep only what lies where this accessory can be (sunglasses were landing on the hips)
         try:
@@ -556,6 +559,8 @@ def _worker():
             _t0 = time.time()
             _hx = opts.get("color") or ""
             _extra = _color_extra(_hx, opts.get("color_target") or "garment", opts.get("color_names") or "") if _hx else ""
+            if category in ("hair", "pose"):
+                _extra = " " + ("The new hair: " if category == "hair" else "The new pose: ") + (opts.get("desc") or "").strip()[:300] + "."
             if category == "expression":
                 _extra = " The new expression: " + _MOODS.get((opts.get("mood") or "").strip().lower(), _MOODS["natural"]) + "."
             _hx2, _dr = "", "v"
@@ -637,7 +642,7 @@ def health():
 @app.post("/jobs")
 def create_job(person: UploadFile = File(...), garment: UploadFile = File(...), category: str = Form(...),
                steps: str = Form(""), guidance: str = Form(""), segfree: str = Form(""), gtype: str = Form(""), noprep: str = Form(""),
-               seed: str = Form(""), restore: str = Form(""), sr: str = Form(""), color: str = Form(""), color_target: str = Form(""), color_names: str = Form(""), color_items: str = Form(""), slots: str = Form(""), props: str = Form(""), mood: str = Form(""), up: str = Form(""), bg_color: str = Form(""), x_local_token: str | None = Header(default=None)):
+               seed: str = Form(""), restore: str = Form(""), sr: str = Form(""), color: str = Form(""), color_target: str = Form(""), color_names: str = Form(""), color_items: str = Form(""), slots: str = Form(""), props: str = Form(""), mood: str = Form(""), desc: str = Form(""), up: str = Form(""), bg_color: str = Form(""), x_local_token: str | None = Header(default=None)):
     _auth(x_local_token)
     if category not in CATEGORIES:
         raise HTTPException(422, f"category must be one of {sorted(CATEGORIES)}")
@@ -650,7 +655,7 @@ def create_job(person: UploadFile = File(...), garment: UploadFile = File(...), 
     with _lock:
         _jobs[job_id] = {"status": "queued", "error": None}
     try:
-        _queue.put_nowait((job_id, p, g, category, {"steps": steps, "seed": seed, "restore": restore, "color": color, "color_target": color_target, "color_names": color_names[:120], "color_items": color_items[:2000], "slots": slots[:40], "props": props[:60], "bg_color": bg_color, "sr": sr, "mood": mood[:20], "up": up[:6]}))
+        _queue.put_nowait((job_id, p, g, category, {"steps": steps, "seed": seed, "restore": restore, "color": color, "color_target": color_target, "color_names": color_names[:120], "color_items": color_items[:2000], "slots": slots[:40], "props": props[:60], "bg_color": bg_color, "sr": sr, "mood": mood[:20], "desc": desc[:300], "up": up[:6]}))
     except queue.Full:
         with _lock:
             _jobs.pop(job_id, None)
