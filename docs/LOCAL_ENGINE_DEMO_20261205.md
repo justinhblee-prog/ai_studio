@@ -186,3 +186,12 @@ python tools\run_demo.py        # 페이지: http://127.0.0.1:4782/ko/tryon-stud
 - **주의 — `docker restart ais-engine-demo`만 하면 옷 입히기가 멈춤**: 백엔드 컨테이너의 시작 명령은 API 서버뿐이고, 작업을 실제로 엔진에 넘기는 일꾼 3개는 데모 서버(`tools/run_demo.py`)가 시작할 때 `docker exec -d ais-engine-demo python -m app.worker` / `app.poll_worker` / `app.output_asset_link_worker`로 띄움. 컨테이너만 재시작하면 일꾼이 사라져 작업이 "진행 중"으로만 남음(엔진에는 요청이 가지 않음). 컨테이너를 재시작했다면 데모 서버를 다시 켜거나 위 3개를 직접 실행. (컨테이너 안에서 `host.docker.internal:8900`이 "Network is unreachable"로 보이면 컨테이너 재시작이 필요했던 경우도 있었음.)
 - **라이브러리 "중복 정리" 버튼**(`assets/libpage.js`): 라이브러리 위쪽 업로드 줄에 있음. 저장된 "작업 결과"(와 내 작업)를 서로 비교해, 같은 그림으로 보이는 묶음마다 가장 큰 한 장만 남기고 나머지를 체크해서 보여 주며, 확인 후에만 지움. 비교는 이미지를 32×48 색 격자로 줄여(브라우저 고품질 리사이즈) 평균 차이 3 이하·큰 차이 칸 3개 이하일 때만 같은 그림으로 봄. 크기·JPEG 화질만 다른 사본(2048/1400/1024/900px)은 한 묶음이 되고, 머리 모양만 다른 결과는 따로 남는 것을 확인함.
 - **백엔드 큐 멈춤(시착이 TIMEOUT)**: 데모 백엔드는 작업을 큐에 넣기만 하고 실제 실행은 컨테이너 안의 작업 프로세스 3개(`app.worker`, `app.poll_worker`, `app.output_asset_link_worker`)가 합니다. 이 프로세스는 `docker exec -d`로 띄운 것이라 컨테이너를 재시작하면 같이 죽고, 그러면 작업이 `queued`에서 움직이지 않습니다. `tools/run_demo.py`를 다시 켜거나, 컨테이너를 재시작한 뒤 `docker exec -d ais-engine-demo python -m app.worker`(그리고 `app.poll_worker`, `app.output_asset_link_worker`)를 실행하세요. `docker restart`만으로는 풀리지 않습니다.
+
+### 12-2. 2026-12-14 각도 컷 자동 생성 옵션
+- 각도 컷 버튼 옆의 드롭다운 "각도 자동: 8컷 / 4컷 / 끄기"(`assets/angauto.js`, 선택값은 `localStorage.ais_ang_mode`, 기본 8컷). try-on과 Character Studio 모두 같은 코드.
+- 시착(또는 장면 만들기)이 끝나면 페이지가 `ais-tryon-done` 이벤트를 보내고, `angauto.js`가 1.5초 뒤 각도 컷을 뒤에서 만들기 시작합니다. 버튼에 진행(예: 3/8)이 붙고, 결과(정면)는 먼저 보입니다.
+- 4컷 = 정면·우측면·뒷면·좌측면. 엔진 호출 2번(가방이나 포즈가 있으면 왼쪽도 직접 그려 3번). 8컷 = 엔진 4번(가방·포즈가 있으면 7번).
+- 새 시착을 누르면(`#go`, `.sd-shut`) 아직 시작하지 않은 각도 컷 작업은 멈춥니다. 이미 엔진에 들어간 한 컷은 끝까지 갑니다(최대 약 1분).
+- 만든 컷은 `sessionStorage.ais_ang8`(900px JPEG)에 보관되어, 다른 메뉴를 다녀오면(`ais-result-restored`) 다시 만들지 않고 불러옵니다. 새 결과가 나오면 지웁니다. 3D 스튜디오의 "실사 8측면 보기"도 같은 데이터를 씁니다(4컷도 가능).
+- 돌려보기에서 컷 사이 간격이 60°를 넘으면(4컷) 짧게만 섞어 두 사람이 겹쳐 보이는 것을 줄입니다.
+- Character Studio 모듈(`assets/ang8-ko.js`, `ang8-en.js`)은 try-on 안의 `#ang5js`에서 다시 만든 것입니다. 한쪽을 고치면 다른 쪽도 같이 고치세요.

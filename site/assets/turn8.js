@@ -43,10 +43,11 @@
     c.appendChild(pl); c.appendChild(rg); c.appendChild(lab); body.appendChild(st); body.appendChild(hint); body.appendChild(c);
     var ang = 0, vel = 0, play = true, zm = 1, drag = null, last = 0;
     function ss(v) { v = Math.max(0, Math.min(1, (v - .25) / .5)); return v * v * (3 - 2 * v); }
+    function sw(v) { v = Math.max(0, Math.min(1, (v - .42) / .16)); return v * v * (3 - 2 * v); }
     function draw() {
       var a = ((ang % 360) + 360) % 360, i = 0, K = cuts;
       for (var j = 0; j < K.length; j++) if (K[j].d <= a) i = j;
-      var cu = K[i], nx = K[(i + 1) % K.length], sp = ((nx.d - cu.d) + 360) % 360 || 360, t = ss((((a - cu.d) + 360) % 360) / sp);
+      var cu = K[i], nx = K[(i + 1) % K.length], sp = ((nx.d - cu.d) + 360) % 360 || 360, t = (sp > 60 ? sw : ss)((((a - cu.d) + 360) % 360) / sp);
       if (ia.getAttribute('src') !== cu.u) ia.src = cu.u; if (ib.getAttribute('src') !== nx.u) ib.src = nx.u;
       ia.style.opacity = 1; ib.style.opacity = t; lab.textContent = Math.round(a) + '° · ' + (t < .5 ? cu.n : nx.n) + (zm > 1.001 ? ' · ' + Math.round(zm * 100) + '%' : '');
       rg.value = Math.round(a) % 360; st.style.setProperty('--z', zm);
