@@ -266,8 +266,13 @@ class H(http.server.SimpleHTTPRequestHandler):
         p = path.split("?")[0]
         if p.startswith("/_blob/"):
             _id = p[len("/_blob/"):]
+            _orig = _id
             _id = SRC2FULL.get(_id, _id)   # thumbnail and full picture must show the same person
             _real = folder / "_blob_local" / (_id + ".webp")   # real library pictures fetched from the published site
+            if _orig == _id and re.fullmatch(r"[0-9a-f]{32}", _id):   # the full-size picture itself (not a thumbnail): use the 2x super-resolved copy if tools/upscale_models.py made one
+                _hi = folder / "_blob_hires" / (_id + ".webp")
+                if _hi.is_file():
+                    _real = _hi
             if re.fullmatch(r"[0-9a-f]{32}", _id) and _real.is_file():
                 return str(_real)
             return str(BLOB_MAP.get(_id, LIVE))
