@@ -420,7 +420,7 @@ L.askRights=function(cb,go){cb=cb||L.findRights();if(!cb){if(go)go();return}var 
  function scan(){[].forEach.call(document.querySelectorAll('.msg,[role=status]'),function(el){if(!el._rtw){el._rtw=1;watch(el)}})}
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scan);else scan();setTimeout(scan,1500);setTimeout(scan,4000)})();
 /* v151 작업 흐름: 입히기 → 다듬기 → 영상 (작업실은 나누고, 흐름은 하나로) */
-(function(){var _ar=L.addRender;L.addRender=function(n,s,a){return _ar(n,s,a).then(function(it){try{sessionStorage.setItem('ais_flow',it.id)}catch(e){}try{window.dispatchEvent(new CustomEvent('ais-render-saved',{detail:{id:it.id}}))}catch(e){}return it})}})();
+(function(){var _ar=L.addRender;L.addRender=function(n,s,a){var had={};try{users().forEach(function(x){had[x.id]=1})}catch(e){}return _ar(n,s,a).then(function(it){try{sessionStorage.setItem('ais_flow',it.id)}catch(e){}try{window.dispatchEvent(new CustomEvent('ais-render-saved',{detail:{id:it.id,dup:!!had[it.id]}}))}catch(e){}return it})}})();
 L.flowLast=function(){try{var id=sessionStorage.getItem('ais_flow');return id&&L.get(id)?id:null}catch(e){return null}};
 L.goFlow=function(page,id){location.href=page+(id?(page.indexOf('?')<0?'?':'&')+'add='+encodeURIComponent(id):'')};
 /* 저장 버튼을 눌러 결과를 만든 뒤 다른 작업실로 */
