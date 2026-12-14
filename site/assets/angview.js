@@ -52,33 +52,44 @@
     function onStage() { return !pm.hidden && !!shownSrc(); }
     function matches() { try { var s = window.__ang.src ? window.__ang.src() : ''; return !!s && sig(s) === sig(shownSrc()); } catch (e) { return false; } }
     function cuts() { if (!matches()) return []; try { return window.__ang.cuts().filter(function (c) { return c.d >= 0 && c.u; }).sort(function (x, y) { return x.d - y.d; }); } catch (e) { return []; } }
-    function ss(x) { x = Math.max(0, Math.min(1, (x - .25) / .5)); return x * x * (3 - 2 * x); }
-    function sw(x) { x = Math.max(0, Math.min(1, (x - .42) / .16)); return x * x * (3 - 2 * x); }
+    function ss(x) { x = Math.max(0, Math.min(1, (x - .3) / .4)); return x * x * (3 - 2 * x); }     // blend only in the middle: most of the time one clean view
+    function sw(x) { x = Math.max(0, Math.min(1, (x - .36) / .28)); return x * x * (3 - 2 * x); }
+    function norm(a) { return ((a % 360) + 360) % 360; }
+    function ease(k) { return k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; }
+    var lastDir = 1, autoTimer = 0;
     function active() { return view === '3d' && onStage() && cuts().length >= 2; }
     function place(i) { i.style.left = pm.offsetLeft + 'px'; i.style.top = pm.offsetTop + 'px'; i.style.width = pm.offsetWidth + 'px'; i.style.height = pm.offsetHeight + 'px'; }
     function render() {
       var K = cuts(), a = ((ang % 360) + 360) % 360;
-      if (view !== '3d' || K.length < 2 || !onStage() || a < .4 || a > 359.6) { A.style.display = Bm.style.display = 'none'; A.style.opacity = Bm.style.opacity = 0; }
+      if (view !== '3d' || K.length < 2 || !onStage()) { A.style.display = Bm.style.display = 'none'; A.style.opacity = Bm.style.opacity = 0; }
       else {
         var i = 0; for (var j = 0; j < K.length; j++) if (K[j].d <= a) i = j;
         var c = K[i], n = K[(i + 1) % K.length], sp = ((n.d - c.d) + 360) % 360 || 360, t = (sp > 60 ? sw : ss)((((a - c.d) + 360) % 360) / sp);
         place(A); place(Bm); if (A.getAttribute('src') !== c.u) A.src = c.u; if (Bm.getAttribute('src') !== n.u) Bm.src = n.u;
+        var sq = (1 - 0.06 * Math.sin(Math.PI * t)).toFixed(4); A.style.transform = Bm.style.transform = 'scaleX(' + sq + ')';   // a little narrower while it turns
         A.style.display = Bm.style.display = 'block'; A.style.opacity = 1; Bm.style.opacity = t;
       }
       deg.textContent = Math.round(a) + '° ' + (NAMES[Math.round(a / 45) * 45 % 360] || '');
       var r = a * Math.PI / 180; nd.setAttribute('x2', (C + R * Math.sin(r)).toFixed(1)); nd.setAttribute('y2', (C + R * Math.cos(r)).toFixed(1));
       [].forEach.call(cam.querySelectorAll('.dot'), function (d) { var on = !!readyDeg[+d.getAttribute('data-d')]; d.setAttribute('fill', on ? '#5b3df5' : '#fff'); d.setAttribute('stroke', '#5b3df5'); d.setAttribute('stroke-width', on ? 0 : 1.5); d.style.opacity = on ? 1 : .55; });
     }
-    function stopAuto() { auto = 0; cancelAnimationFrame(autoRaf); cam.querySelector('.al').classList.remove('on'); cam.querySelector('.ar').classList.remove('on'); }
-    function go(to) {
-      stopAuto(); var from = ((ang % 360) + 360) % 360, d = ((to - from + 540) % 360) - 180, t0 = performance.now(), dur = 260; cancelAnimationFrame(tween);
-      (function step(t) { var k = Math.min(1, (t - t0) / dur); k = k * k * (3 - 2 * k); ang = from + d * k; render(); if (k < 1) tween = requestAnimationFrame(step); else ang = ((to % 360) + 360) % 360; })(t0);
+    function stopAuto() { auto = 0; cancelAnimationFrame(autoRaf); clearTimeout(autoTimer); cam.querySelector('.al').classList.remove('on'); cam.querySelector('.ar').classList.remove('on'); }
+    function go(to, ms) {   // shortest way (a half turn goes on in the direction it was turning), eased, longer for longer ways
+      stopAuto(); var from = norm(ang), d = ((to - from + 540) % 360) - 180, t0 = performance.now(); cancelAnimationFrame(tween);
+      if (Math.abs(Math.abs(d) - 180) < .5) d = 180 * lastDir; if (d) lastDir = d > 0 ? 1 : -1;
+      var dur = ms || Math.max(320, Math.min(950, 260 + Math.abs(d) * 3.4));
+      (function s(t) { var k = Math.min(1, (t - t0) / dur); ang = from + d * ease(k); render(); if (k < 1) tween = requestAnimationFrame(s); else ang = norm(to); })(t0);
     }
     function step(dir) { var K = cuts(), a = ((ang % 360) + 360) % 360, ds = K.map(function (c) { return c.d; }); if (!ds.length) return; var best = null;
       for (var i = 0; i < ds.length; i++) { var diff = ((ds[i] - a) * dir + 720) % 360; if (diff > 1 && (best === null || diff < best.diff)) best = { diff: diff, d: ds[i] }; } if (best) go(best.d); }
-    function startAuto(dir) {
-      if (auto === dir) return stopAuto(); stopAuto(); if (!active()) return; auto = dir; cam.querySelector(dir > 0 ? '.ar' : '.al').classList.add('on'); var t0 = performance.now();
-      (function tick(t) { if (!auto) return; ang += auto * 40 * (t - t0) / 1000; t0 = t; render(); autoRaf = requestAnimationFrame(tick); })(t0);
+    function nextCut(a, dir) { var best = null; cuts().forEach(function (c) { var diff = ((c.d - a) * dir + 720) % 360; if (diff > 1 && (best === null || diff < best.diff)) best = { diff: diff, d: c.d }; }); return best; }
+    function startAuto(dir) {   // turntable: move to the next view, rest a moment on it, go on
+      if (auto === dir) return stopAuto(); stopAuto(); if (!active()) return; auto = dir; lastDir = dir; cam.querySelector(dir > 0 ? '.ar' : '.al').classList.add('on');
+      (function next() {
+        if (!auto) return; var a = norm(ang), b = nextCut(a, dir); if (!b) return stopAuto();
+        var from = a, d = dir * b.diff, t0 = performance.now(), dur = Math.max(800, Math.min(1400, b.diff * 18));
+        (function s(t) { if (!auto) return; var k = Math.min(1, (t - t0) / dur); ang = from + d * ease(k); render(); if (k < 1) autoRaf = requestAnimationFrame(s); else { ang = norm(b.d); render(); autoTimer = setTimeout(next, 650); } })(t0);
+      })();
     }
     tin.addEventListener('pointerdown', function (e) {
       var t = e.target; if (e.button || (t !== pm && !(t.classList && t.classList.contains('av-i')))) return;
@@ -86,7 +97,11 @@
       stopAuto(); drag = { x: e.clientX, a: ang }; cancelAnimationFrame(tween); try { tin.setPointerCapture(e.pointerId); } catch (_) { } e.stopPropagation(); e.preventDefault();
     }, true);
     tin.addEventListener('pointermove', function (e) { if (!drag) return; ang = drag.a + (e.clientX - drag.x) * 0.45; render(); e.stopPropagation(); }, true);
-    function end(e) { if (drag) { drag = null; try { tin.releasePointerCapture(e.pointerId); } catch (_) { } } }
+    function end(e) {   // let go: settle on the nearest view (in between there are two pictures on top of each other)
+      if (!drag) return; var moved = ang - drag.a; drag = null; try { tin.releasePointerCapture(e.pointerId); } catch (_) { }
+      if (moved) lastDir = moved > 0 ? 1 : -1; var a = norm(ang), best = null; cuts().forEach(function (c) { var dd = Math.abs(((c.d - a + 540) % 360) - 180); if (best === null || dd < best.dd) best = { dd: dd, d: c.d }; });
+      if (best && best.dd > 1.5) go(best.d, 360);
+    }
     tin.addEventListener('pointerup', end, true); tin.addEventListener('pointercancel', end, true);
     tin.addEventListener('dblclick', function (e) { if (active()) { go(0); e.stopPropagation(); } }, true);
     document.addEventListener('keydown', function (e) {
