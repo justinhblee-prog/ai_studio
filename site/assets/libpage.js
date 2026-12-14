@@ -13,7 +13,7 @@ function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null
 function nm(c){return KO?c.ko:c.en}
 function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
 /* 도감 사진: 선택한 화풍·지역 사진이 없으면 실사·동양 사진으로 대체 */
-function catImg(cat,it){var raw=it.id.replace(/^[a-z]+-/,'');return {a:'../'+AISCAT.img(cat,raw,AISCAT.style(),AISCAT.region()),b:'../'+AISCAT.img(cat,raw,'photo','east')}}
+function catImg(cat,it){var raw=it.id.replace(/^[a-z]+-/,'');return {a:'../'+AISCAT.img(cat,raw,AISCAT.style(),AISCAT.region()),b:'../img/cat/'+cat+'-'+((it.raw&&it.raw[0])||raw)+'.webp'}}
 function typeOk(it){if(!it.t||it.t==='all')return true;if(st.type==='n'||st.type==='c')return true;return it.t===st.type}
 function libItems(){var A=AISLIB.all();if(st.tab==='all')return A.filter(function(x){return x.kind!=='render'||true});return A.filter(function(x){if(x.kind!==st.tab)return false;if(st.tab==='garment'&&st.sub!=='all')return AISLIB.slotOf(x)===st.sub;if(st.tab==='model'&&st.sub!=='all'){var md=x.attrs&&x.attrs.mood;if(st.sub==='러블리')return md==='러블리'||md==='청순';if(/^[fmc]$/.test(st.sub))return mg(x)===st.sub;return md===st.sub}return true})}
 function catItems(){var c=C[st.cat];if(!c)return [];if(AISLIB.scope&&AISLIB.scope()==='ours')return [];try{localStorage.setItem('ais_catg',st.type==='m'?'m':'f')}catch(e){}return c.items.filter(typeOk).map(function(it){var im=catImg(st.cat,it);return {id:it.id,name:KO?it.ko:it.en,src:im.a,alt:im.b,cat:st.cat,_c:it,origin:'ai'}})}
