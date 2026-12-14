@@ -1,7 +1,7 @@
 /* Try-on stage: turn the finished result right on the stage (like the 3D studio).
    - drag the picture sideways to turn it; it stays where you leave it (no auto-spin)
    - camera dial (bottom right): jump to a view, step with the arrows, "front" brings it back
-   - 2D / 3D switch (top right): 2D = this photo set, 3D = open the 3D studio with this result
+   - 2D / 3D switch (top right): 2D = the result as it is (free zoom and pan); 3D = the angle photos turn like a 3D model (drag, camera dial)
    The pictures come from the angle set that assets/angauto.js and the module in tryon-studio.html build (window.__ang.cuts()). */
 (function () {
   var EN = document.documentElement.lang === 'en';
@@ -23,7 +23,7 @@
       '.av-cam{position:absolute;right:14px;bottom:14px;z-index:7;display:none;width:128px;background:rgba(255,255,255,.94);border:1px solid rgba(0,0,0,.12);border-radius:16px;padding:8px 8px 9px;box-shadow:0 2px 12px rgba(0,0,0,.16);font:600 12px system-ui,"Malgun Gothic",sans-serif;color:#2a2548;text-align:center}' +
       '.av-cam svg{display:block;margin:0 auto;width:84px!important;height:84px!important;max-width:none}.av-cam .dot{cursor:pointer}.av-cam .row{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:2px}' +
       '.av-cam .row button,.av-cam .fr{border:0;background:#efedf7;color:#3b3560;border-radius:9px;font:700 12px system-ui,"Malgun Gothic",sans-serif;padding:5px 9px;cursor:pointer}.av-cam .fr{width:100%;margin-top:6px}' +
-      '.av-cam .row{display:flex!important;flex-wrap:nowrap!important;align-items:center}.av-cam .row button{display:inline-flex!important;align-items:center;justify-content:center;width:26px!important;height:26px!important;min-width:0!important;padding:0!important;flex:none;line-height:1}.av-cam .fr{height:28px!important;min-height:0!important;padding:0 9px!important}' +
+      '.av-cam .row{display:flex!important;flex-wrap:nowrap!important;align-items:center}.av-cam .row button{display:inline-flex!important;align-items:center;justify-content:center;width:26px!important;height:26px!important;min-width:0!important;padding:0!important;flex:none;line-height:1}.av-cam .mk,.av-cam .o3{width:100%;margin-top:5px;height:28px!important;min-height:0!important;padding:0 6px!important;font-size:11.5px!important;border:0;background:#efedf7;color:#3b3560;border-radius:9px;cursor:pointer}.av-cam .mk{background:#5b3df5;color:#fff}.av-cam .fr{height:28px!important;min-height:0!important;padding:0 9px!important}' +
       '.av-cam .lab{flex:1;white-space:nowrap;font-size:11.5px;min-width:0}.av-cam .st{margin-top:4px;font-weight:500;opacity:.75;font-size:11px}' +
       '#aisFloat3d{display:none!important}';
     document.head.appendChild(css);
@@ -39,20 +39,20 @@
     cam.innerHTML = '<svg viewBox="0 0 84 84" width="84" height="84"><circle cx="42" cy="42" r="30" fill="none" stroke="#cfc9ee" stroke-width="2"/><circle cx="42" cy="42" r="4" fill="#cfc9ee"/>' + dotsHtml +
       '<line class="nd" x1="42" y1="42" x2="42" y2="72" stroke="#5b3df5" stroke-width="2.5" stroke-linecap="round"/></svg>' +
       '<div class="row"><button type="button" class="pv" aria-label="prev">&#9664;</button><span class="lab"></span><button type="button" class="nx" aria-label="next">&#9654;</button></div>' +
-      '<button type="button" class="fr">' + T('정면으로', 'Back to front') + '</button><div class="st"></div>';
+      '<button type="button" class="fr">' + T('정면으로', 'Back to front') + '</button><button type="button" class="mk" style="display:none">' + T('각도 컷 지금 만들기', 'Make the views now') + '</button><button type="button" class="o3">' + T('3D 스튜디오에서 열기', 'Open in 3D studio') + '</button><div class="st"></div>';
     var lab = cam.querySelector('.lab'), st = cam.querySelector('.st'), nd = cam.querySelector('.nd');
-    var ang = 0, drag = null, tween = 0, readyDeg = {};
+    var ang = 0, drag = null, tween = 0, readyDeg = {}, view = '2d';
     function cuts() { try { return window.__ang.cuts().filter(function (c) { return c.d >= 0 && c.u; }).sort(function (x, y) { return x.d - y.d; }); } catch (e) { return []; } }
     function last() { try { return window.__tryonLast.get(); } catch (e) { return null; } }
     function resultTab() { var b = [].filter.call(document.querySelectorAll('button'), function (x) { return /^(결과|Result)$/i.test((x.textContent || '').trim()); })[0]; return !b || b.getAttribute('aria-pressed') !== 'false'; }
     function zoomed() { var m = /matrix\(([-\d.]+)/.exec(getComputedStyle(tin).transform || ''); return !!m && Math.abs(+m[1] - 1) > 0.02; }
     function ss(x) { x = Math.max(0, Math.min(1, (x - .25) / .5)); return x * x * (3 - 2 * x); }
     function sw(x) { x = Math.max(0, Math.min(1, (x - .42) / .16)); return x * x * (3 - 2 * x); }
-    function active() { return !!last() && resultTab() && cuts().length >= 2; }
+    function active() { return view === '3d' && !!last() && resultTab() && cuts().length >= 2; }
     function place(i) { i.style.left = pm.offsetLeft + 'px'; i.style.top = pm.offsetTop + 'px'; i.style.width = pm.offsetWidth + 'px'; i.style.height = pm.offsetHeight + 'px'; }
     function render() {
       var K = cuts(), a = ((ang % 360) + 360) % 360;
-      if (K.length < 2 || !last() || !resultTab() || a < .4 || a > 359.6) { A.style.display = Bm.style.display = 'none'; A.style.opacity = Bm.style.opacity = 0; }
+      if (view !== '3d' || K.length < 2 || !last() || !resultTab() || a < .4 || a > 359.6) { A.style.display = Bm.style.display = 'none'; A.style.opacity = Bm.style.opacity = 0; }
       else {
         var i = 0; for (var j = 0; j < K.length; j++) if (K[j].d <= a) i = j;
         var c = K[i], n = K[(i + 1) % K.length], sp = ((n.d - c.d) + 360) % 360 || 360, t = (sp > 60 ? sw : ss)((((a - c.d) + 360) % 360) / sp);
@@ -84,14 +84,17 @@
       if (e.target.closest('.pv')) return step(-1); if (e.target.closest('.nx')) return step(1); if (e.target.closest('.fr')) return go(0);
     });
     mode.addEventListener('click', function (e) {
-      var b = e.target.closest('button'); if (!b || b.getAttribute('data-m') !== '3d') return;
-      var f = document.getElementById('aisFloat3d'); if (f) f.click(); else location.href = 'studio-3d.html';
+      var b = e.target.closest('button'); if (!b) return; view = b.getAttribute('data-m') === '3d' ? '3d' : '2d'; ang = 0; cancelAnimationFrame(tween);
+      [].forEach.call(mode.querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); }); refresh();
     });
+    cam.querySelector('.o3').addEventListener('click', function () { var f = document.getElementById('aisFloat3d'); if (f) f.click(); else location.href = 'studio-3d.html'; });
+    cam.querySelector('.mk').addEventListener('click', function () { try { window.__ang.auto(); } catch (e) { } });
     function refresh() {
       var K = cuts(), has = !!last() && resultTab(); readyDeg = {}; K.forEach(function (c) { readyDeg[c.d] = 1; });
-      mode.style.display = has ? 'block' : 'none'; cam.style.display = has ? 'block' : 'none';
+      mode.style.display = has ? 'block' : 'none'; cam.style.display = has && view === '3d' ? 'block' : 'none';
       var n = 0; try { n = window.__ang.count(); } catch (e) { } var tot = (window.__angMode && window.__angMode() === '4') ? 4 : 8, off = window.__angMode && window.__angMode() === 'off';
       st.textContent = K.length >= 2 ? (n < tot && !off ? T('각도 컷 만드는 중 ', 'Making views ') + n + '/' + tot : T('끌어서 돌려 보세요', 'Drag to turn')) : (off ? T('각도 자동 생성이 꺼져 있어요', 'Automatic angle views are off') : (n ? T('각도 컷 만드는 중 ', 'Making views ') + n + '/' + tot : T('각도 컷은 시착 직후 만들어져요', 'Views are made right after a result')));
+      cam.querySelector('.mk').style.display = (K.length < 2 && !n) ? 'block' : 'none';
       pm.classList.toggle('av-grab', active());
       if (!has) ang = 0; render();
     }
