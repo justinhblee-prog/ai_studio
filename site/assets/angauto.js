@@ -34,13 +34,17 @@
     lbl();
   }
   // a finished result: forget the previous set, then build the new one behind the scenes (unless it is switched off)
+  var busyFrom = 0;
   window.addEventListener('ais-tryon-done', function (e) {
     var src = e.detail && e.detail.src;
     try { sessionStorage.removeItem('ais_ang8'); } catch (_) { }
     if (window.__ang) window.__ang.cancel();
     if (!src || mode() === 'off') return;
     setTimeout(function () { if (window.__ang && mode() !== 'off') window.__ang.auto(src); }, 1500);
+    busyFrom = Date.now();
   });
+  // true while the angle views of the newest result are still being made (the 3D hand-off waits for them)
+  window.__angBusy = function () { if (!busyFrom || mode() === 'off') return false; var tot = mode() === '4' ? 4 : 8, n = window.__ang ? window.__ang.count() : 0; if (n >= tot || Date.now() - busyFrom > 900000) { busyFrom = 0; return false; } return true; };
   // the user's own try-on has priority over the angle views: stop queueing angle work when a new one is started
   document.addEventListener('click', function (e) {
     var t = e.target;

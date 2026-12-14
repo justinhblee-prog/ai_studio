@@ -107,6 +107,7 @@
       refresh();
     });
     function refresh() {
+      rebind();
       var has = onStage(), K = cuts(), m = matches(); readyDeg = {}; K.forEach(function (c) { readyDeg[c.d] = 1; });
       mode.style.display = has ? 'block' : 'none'; cam.style.display = has && view === '3d' ? 'block' : 'none';
       var n = 0; try { n = m ? window.__ang.count() : 0; } catch (e) { } var tot = (window.__angMode && window.__angMode() === '4') ? 4 : 8;
@@ -135,6 +136,23 @@
       if (window.__keepRes) return;   // a restore after a menu trip brings back its own result
       var it = id && AISLIB.get(id); if (it && it.kind === 'render') { var src = it.full || it.src; if (src && window.__tryonShowResult) { window.__tryonShowResult(src); window.__angOpenSaved(id); } }
     }, 400);
+    /* back from another menu: the result is put back in a moment (full size), after the views were attached to the picture shown first; attach them to the final picture */
+    var restoredAt = 0; window.addEventListener('ais-result-restored', function () { restoredAt = Date.now(); });
+    function rebind() {
+      if (!restoredAt || Date.now() - restoredAt > 30000 || matches() || !onStage()) return;
+      var im = document.getElementById('resimg'); if (!im || !im.getAttribute('src') || sig(im.getAttribute('src')) !== sig(shownSrc())) return;   // only while the result is on the stage
+      var o = null; try { o = JSON.parse(sessionStorage.getItem('ais_ang8') || 'null'); } catch (e) { } if (!o || !o.cuts || o.cuts.length < 2) return;
+      try { window.__ang.load(o.cuts, shownSrc()); } catch (e) { }
+    }
+    /* sending the result to the 3D studio switches the engine and stops the angle views that are still being made: ask for a second press */
+    var guardAt = 0;
+    document.addEventListener('click', function (e) {
+      var tg = e.target.closest && e.target.closest('#to3d,#aisFloat3d'); if (!tg || !window.__angBusy || !window.__angBusy()) return;
+      if (Date.now() - guardAt < 8000) return;   // second press: go on
+      guardAt = Date.now(); e.stopImmediatePropagation(); e.preventDefault();
+      var m = document.getElementById('msg'), n = 0; try { n = window.__ang.count(); } catch (x) { }
+      if (m) m.textContent = T('각도 컷을 아직 만드는 중이에요(' + n + '장). 3D로 보내면 남은 컷이 만들어지지 않아요. 그래도 보내려면 한 번 더 누르세요.', 'The angle views are still being made (' + n + '). Sending to 3D now stops the rest. Press again to send anyway.');
+    }, true);
     window.addEventListener('ais-lib-changed', refresh); setInterval(refresh, 500); refresh();
     window.__angView = { go: go, angle: function () { return ((ang % 360) + 360) % 360; }, view: function () { return view; } };
   }
