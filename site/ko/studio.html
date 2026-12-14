@@ -310,7 +310,7 @@ document.addEventListener('pointerdown',function(e){if(!ring.hidden&&!ring.conta
 var tip=document.createElement('div');tip.className='ph-tip';tip.textContent=T('사진의 배경이나 상품을 누르면 위쪽에 바로 고치는 버튼이 나와요','Tap the background or the product for quick fixes at the top');stage.appendChild(tip);(function chk(){tip.hidden=!(cres.width>0&&!(cres.width===300&&cres.height===150));if(tip.hidden)setTimeout(chk,800);else setTimeout(function(){tip.hidden=true},6000)})()}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',go);else go()})();
 </script>
-<script>/*v151 다른 작업실 결과 받기*/(function(){var m=/[?&]add=([^&]+)/.exec(location.search);if(!m)return;var id=decodeURIComponent(m[1]),n=0;(function t(){var it=window.AISLIB&&AISLIB.get(id);if(!window.__phx||!__phx.load||!it){if(++n<30)setTimeout(t,200);return}__phx.load(it.full||it.src,it.name);var mm=document.getElementById('msg');if(mm)mm.textContent='보낸 결과를 불러왔습니다. 사진을 눌러 바로 다듬어 보세요.'})()})();</script>
+<script>/*v151 다른 작업실 결과 받기*/(function(){var m=/[?&]add=([^&]+)/.exec(location.search);if(!m)return;var id=decodeURIComponent(m[1]),n=0;(function t(){var it=window.AISLIB&&AISLIB.get(id);if(!window.__phx||!__phx.load||!it){if(++n<30)setTimeout(t,200);return}(AISLIB.ready||Promise.resolve()).then(function(){var i2=AISLIB.get(id)||it;__phx.load(i2.full||i2.src,i2.name)});var mm=document.getElementById('msg');if(mm)mm.textContent='보낸 결과를 불러왔습니다. 사진을 눌러 바로 다듬어 보세요.'})()})();</script>
 <script>/*v155 PSD 주고받기*/(function(){
 var EN=(document.documentElement.lang||'').indexOf('en')===0;function T(k,e){return EN?e:k}
 var $=function(i){return document.getElementById(i)};

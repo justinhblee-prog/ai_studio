@@ -213,3 +213,10 @@ python tools\run_demo.py        # 페이지: http://127.0.0.1:4782/ko/tryon-stud
 - Photo: `?add=`로 넘어온 결과가 데모 샘플에 덮이지 않고, 사진은 긴 변 2048px까지 유지됩니다(`MAXS`).
 - Character Studio: 모델을 고르기 전에는 "모델을 골라 주세요"를 보여 주고 만들기를 막습니다. 몸 전체 포즈 완료 메시지에 "얼굴이 조금 달라질 수 있어요" 안내가 붙습니다.
 - 메인 화면 서비스 문구(가상 착장·3D 카드)를 위 기능에 맞게 고쳤습니다.
+
+### 12-5. 2026-12-14 저장 용량 제한 없애기, 2D/3D
+- 라이브러리에 저장하는 작업 결과(kind render)의 원본(최대 2048px)은 IndexedDB(`ais_lib_img`)에 두고, localStorage(`ais_lib_user`)에는 작은 미리보기(`src`, 640px)와 `idb:1`만 둡니다. 브라우저 저장 한도(약 5MB) 때문에 오래된 결과가 지워지거나 새 결과가 1024px로 줄던 문제가 없어집니다.
+- `AISLIB.get(id).full`은 페이지가 열린 직후 잠깐은 미리보기이고, 원본이 읽히면(`AISLIB.ready`) 원본이 됩니다. 페이지 로드 시점에 원본이 필요한 곳은 `AISLIB.ready`를 기다리거나 `AISLIB.fullOf(id)`(Promise)를 씁니다(Photo의 `?add=`, try-on의 모델 적용은 이미 그렇게 함).
+- 예전 방식으로 저장된 결과는 페이지를 열 때 자동으로 옮깁니다(`migrate`). IndexedDB를 쓸 수 없는 브라우저는 예전 방식(`addRenderLegacy`)으로 저장합니다. 결과를 지우면 IndexedDB의 원본도 같이 지워집니다.
+- 업로드한 모델·의류(kind model/garment 등)는 아직 localStorage에 그대로 저장합니다(필요하면 같은 방식으로 옮길 수 있음).
+- try-on 무대: 2D는 결과 그대로(확대·이동 자유), 3D는 각도 컷을 마우스로 돌려 보기(`assets/angview.js`). 3D 스튜디오는 3D 보기 안의 "3D 스튜디오에서 열기"로 갑니다.
