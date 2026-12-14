@@ -1,8 +1,8 @@
-/* Try-on stage: turn the finished result right on the stage (like the 3D studio).
-   - drag the picture sideways to turn it; it stays where you leave it (no auto-spin)
-   - camera dial (bottom right): jump to a view, step with the arrows, "front" brings it back
-   - 2D / 3D switch (top right): 2D = the result as it is (free zoom and pan); 3D = the angle photos turn like a 3D model (drag, camera dial)
-   The pictures come from the angle set that assets/angauto.js and the module in tryon-studio.html build (window.__ang.cuts()). */
+/* Try-on stage: 2D / 3D view of whatever is on the stage (a library model or a finished result).
+   2D = the picture as it is (free zoom and pan).
+   3D = the angle photos (made by the engine from this picture) turn like a 3D model:
+        drag the picture, camera panel (dial, left / right, auto turn to the left or to the right, zoom, back to front).
+   The pictures come from the angle set that the module in tryon-studio.html and assets/angauto.js build (window.__ang). */
 (function () {
   var EN = document.documentElement.lang === 'en';
   function T(ko, en) { return EN ? en : ko; }
@@ -11,7 +11,7 @@
     var pm = document.getElementById('pm');
     if (!pm || !window.__tryonLast || !window.__ang || !window.__ang.cuts) return setTimeout(boot, 600);
     if (document.getElementById('avMode')) return;
-    // the zoom layer (.tz-in inside .tz-frame) wraps the stage picture a moment after load: put the overlay into it so it zooms and pans with the picture
+    // the zoom layer (.tz-in inside .tz-frame) wraps the stage picture a moment after load: put the overlay into it so it zooms with the picture
     if (!(pm.parentElement && pm.parentElement.classList.contains('tz-in')) && (boot.n = (boot.n || 0) + 1) < 24) return setTimeout(boot, 500);
     var tin = pm.parentElement, frame = pm.closest('.tz-frame') || tin.parentElement;
     if (getComputedStyle(frame).position === 'static') frame.style.position = 'relative';
@@ -20,12 +20,14 @@
       '.av-grab{cursor:grab!important}.av-grab:active{cursor:grabbing!important}' +
       '.av-mode{position:absolute;top:12px;right:14px;z-index:7;display:none;background:rgba(255,255,255,.94);border:1px solid rgba(0,0,0,.12);border-radius:999px;padding:3px;box-shadow:0 2px 10px rgba(0,0,0,.14)}' +
       '.av-mode button{border:0;background:transparent;font:700 12.5px system-ui,"Malgun Gothic",sans-serif;padding:6px 14px;border-radius:999px;cursor:pointer;color:#3b3560}.av-mode button.on{background:#5b3df5;color:#fff}' +
-      '.av-cam{position:absolute;right:14px;bottom:14px;z-index:7;display:none;width:128px;background:rgba(255,255,255,.94);border:1px solid rgba(0,0,0,.12);border-radius:16px;padding:8px 8px 9px;box-shadow:0 2px 12px rgba(0,0,0,.16);font:600 12px system-ui,"Malgun Gothic",sans-serif;color:#2a2548;text-align:center}' +
-      '.av-cam svg{display:block;margin:0 auto;width:84px!important;height:84px!important;max-width:none}.av-cam .dot{cursor:pointer}.av-cam .row{display:flex;align-items:center;justify-content:space-between;gap:4px;margin-top:2px}' +
-      '.av-cam .row button,.av-cam .fr{border:0;background:#efedf7;color:#3b3560;border-radius:9px;font:700 12px system-ui,"Malgun Gothic",sans-serif;padding:5px 9px;cursor:pointer}.av-cam .fr{width:100%;margin-top:6px}' +
-      '.av-cam .row{display:flex!important;flex-wrap:nowrap!important;align-items:center}.av-cam .row button{display:inline-flex!important;align-items:center;justify-content:center;width:26px!important;height:26px!important;min-width:0!important;padding:0!important;flex:none;line-height:1}.av-cam .mk,.av-cam .o3{width:100%;margin-top:5px;height:28px!important;min-height:0!important;padding:0 6px!important;font-size:11.5px!important;border:0;background:#efedf7;color:#3b3560;border-radius:9px;cursor:pointer}.av-cam .mk{background:#5b3df5;color:#fff}.av-cam .fr{height:28px!important;min-height:0!important;padding:0 9px!important}' +
-      '.av-cam .lab{flex:1;white-space:nowrap;font-size:11.5px;min-width:0}.av-cam .st{margin-top:4px;font-weight:500;opacity:.75;font-size:11px}' +
-      '#aisFloat3d{display:none!important}';
+      '.av-cam{position:absolute;right:14px;bottom:14px;z-index:7;display:none;width:148px;background:rgba(255,255,255,.95);border:1px solid rgba(0,0,0,.12);border-radius:16px;padding:8px 8px 9px;box-shadow:0 2px 12px rgba(0,0,0,.16);font:600 12px system-ui,"Malgun Gothic",sans-serif;color:#2a2548;text-align:center}' +
+      '.av-cam .hd{display:flex;justify-content:space-between;align-items:center;padding:0 3px 2px;font-size:12px}.av-cam .hd span{color:#5b3df5}' +
+      '.av-cam svg{display:block;margin:0 auto;width:84px!important;height:84px!important;max-width:none}.av-cam .dot{cursor:pointer}' +
+      '.av-cam .row{display:flex!important;flex-wrap:nowrap!important;gap:4px;margin-top:5px}' +
+      '.av-cam button{display:inline-flex!important;align-items:center;justify-content:center;flex:1;min-width:0!important;height:27px!important;min-height:0!important;padding:0 4px!important;border:0;border-radius:9px;background:#efedf7;color:#3b3560;font:700 11.5px system-ui,"Malgun Gothic",sans-serif!important;cursor:pointer;line-height:1;white-space:nowrap}' +
+      '.av-cam button.on{background:#5b3df5;color:#fff}.av-cam .mk{width:100%;margin-top:5px;background:#5b3df5;color:#fff}.av-cam .fr,.av-cam .o3{width:100%;margin-top:5px}' +
+      '.av-cam .st{margin-top:5px;font-weight:500;opacity:.78;font-size:11px;line-height:1.35}' +
+      '.av-cam button[hidden]{display:none!important}#aisFloat3d{display:none!important}';
     document.head.appendChild(css);
     function mk(cls) { var i = document.createElement('img'); i.className = 'av-i ' + cls; i.alt = ''; i.draggable = false; tin.appendChild(i); return i; }
     var A = mk('a'), Bm = mk('b');
@@ -36,78 +38,90 @@
     [0, 45, 90, 135, 180, 225, 270, 315].forEach(function (d) {
       var r = d * Math.PI / 180; dotsHtml += '<circle class="dot" data-d="' + d + '" cx="' + (C + R * Math.sin(r)).toFixed(1) + '" cy="' + (C + R * Math.cos(r)).toFixed(1) + '" r="5.5"><title>' + NAMES[d] + '</title></circle>';
     });
-    cam.innerHTML = '<svg viewBox="0 0 84 84" width="84" height="84"><circle cx="42" cy="42" r="30" fill="none" stroke="#cfc9ee" stroke-width="2"/><circle cx="42" cy="42" r="4" fill="#cfc9ee"/>' + dotsHtml +
+    cam.innerHTML = '<div class="hd"><b>' + T('카메라', 'Camera') + '</b><span class="deg">0°</span></div>' +
+      '<svg viewBox="0 0 84 84"><circle cx="42" cy="42" r="30" fill="none" stroke="#cfc9ee" stroke-width="2"/><circle cx="42" cy="42" r="4" fill="#cfc9ee"/>' + dotsHtml +
       '<line class="nd" x1="42" y1="42" x2="42" y2="72" stroke="#5b3df5" stroke-width="2.5" stroke-linecap="round"/></svg>' +
-      '<div class="row"><button type="button" class="pv" aria-label="prev">&#9664;</button><span class="lab"></span><button type="button" class="nx" aria-label="next">&#9654;</button></div>' +
-      '<button type="button" class="fr">' + T('정면으로', 'Back to front') + '</button><button type="button" class="mk" style="display:none">' + T('각도 컷 지금 만들기', 'Make the views now') + '</button><button type="button" class="o3">' + T('3D 스튜디오에서 열기', 'Open in 3D studio') + '</button><div class="st"></div>';
-    var lab = cam.querySelector('.lab'), st = cam.querySelector('.st'), nd = cam.querySelector('.nd');
-    var ang = 0, drag = null, tween = 0, readyDeg = {}, view = '2d';
-    function cuts() { try { return window.__ang.cuts().filter(function (c) { return c.d >= 0 && c.u; }).sort(function (x, y) { return x.d - y.d; }); } catch (e) { return []; } }
-    function last() { try { return window.__tryonLast.get(); } catch (e) { return null; } }
-    function resultTab() { var b = [].filter.call(document.querySelectorAll('button'), function (x) { return /^(결과|Result)$/i.test((x.textContent || '').trim()); })[0]; return !b || b.getAttribute('aria-pressed') !== 'false'; }
-    function zoomed() { var m = /matrix\(([-\d.]+)/.exec(getComputedStyle(tin).transform || ''); return !!m && Math.abs(+m[1] - 1) > 0.02; }
+      '<div class="row"><button type="button" class="pv" title="' + T('왼쪽 방향 한 칸', 'One step to the left') + '">&#9664; ' + T('좌', 'L') + '</button><button type="button" class="nx" title="' + T('오른쪽 방향 한 칸', 'One step to the right') + '">' + T('우', 'R') + ' &#9654;</button></div>' +
+      '<div class="row"><button type="button" class="al" title="' + T('왼쪽으로 계속 돌기', 'Keep turning to the left') + '">&#9664;&#9664; ' + T('자동', 'auto') + '</button><button type="button" class="ar" title="' + T('오른쪽으로 계속 돌기', 'Keep turning to the right') + '">' + T('자동', 'auto') + ' &#9654;&#9654;</button></div>' +
+      '<div class="row"><button type="button" class="zm" title="' + T('축소', 'Zoom out') + '">&minus;</button><button type="button" class="zp" title="' + T('확대', 'Zoom in') + '">+</button><button type="button" class="fr">' + T('정면', 'Front') + '</button></div>' +
+      '<button type="button" class="mk" hidden>' + T('이 사진의 각도 컷 만들기', 'Make views of this picture') + '</button>' +
+      '<button type="button" class="o3">' + T('3D 스튜디오에서 열기', 'Open in 3D studio') + '</button><div class="st"></div>';
+    var deg = cam.querySelector('.deg'), st = cam.querySelector('.st'), nd = cam.querySelector('.nd'), mkb = cam.querySelector('.mk');
+    var ang = 0, drag = null, tween = 0, auto = 0, autoRaf = 0, readyDeg = {}, view = '2d', asked = '';
+    function sig(s) { s = s || ''; return s.length + ':' + s.slice(-64); }
+    function shownSrc() { return pm.getAttribute('src') || ''; }
+    function onStage() { return !pm.hidden && !!shownSrc(); }
+    function matches() { try { var s = window.__ang.src ? window.__ang.src() : ''; return !!s && sig(s) === sig(shownSrc()); } catch (e) { return false; } }
+    function cuts() { if (!matches()) return []; try { return window.__ang.cuts().filter(function (c) { return c.d >= 0 && c.u; }).sort(function (x, y) { return x.d - y.d; }); } catch (e) { return []; } }
     function ss(x) { x = Math.max(0, Math.min(1, (x - .25) / .5)); return x * x * (3 - 2 * x); }
     function sw(x) { x = Math.max(0, Math.min(1, (x - .42) / .16)); return x * x * (3 - 2 * x); }
-    function active() { return view === '3d' && !!last() && resultTab() && cuts().length >= 2; }
+    function active() { return view === '3d' && onStage() && cuts().length >= 2; }
     function place(i) { i.style.left = pm.offsetLeft + 'px'; i.style.top = pm.offsetTop + 'px'; i.style.width = pm.offsetWidth + 'px'; i.style.height = pm.offsetHeight + 'px'; }
     function render() {
       var K = cuts(), a = ((ang % 360) + 360) % 360;
-      if (view !== '3d' || K.length < 2 || !last() || !resultTab() || a < .4 || a > 359.6) { A.style.display = Bm.style.display = 'none'; A.style.opacity = Bm.style.opacity = 0; }
+      if (view !== '3d' || K.length < 2 || !onStage() || a < .4 || a > 359.6) { A.style.display = Bm.style.display = 'none'; A.style.opacity = Bm.style.opacity = 0; }
       else {
         var i = 0; for (var j = 0; j < K.length; j++) if (K[j].d <= a) i = j;
         var c = K[i], n = K[(i + 1) % K.length], sp = ((n.d - c.d) + 360) % 360 || 360, t = (sp > 60 ? sw : ss)((((a - c.d) + 360) % 360) / sp);
         place(A); place(Bm); if (A.getAttribute('src') !== c.u) A.src = c.u; if (Bm.getAttribute('src') !== n.u) Bm.src = n.u;
         A.style.display = Bm.style.display = 'block'; A.style.opacity = 1; Bm.style.opacity = t;
       }
-      var shown = a < .5 || a > 359.5 ? 0 : Math.round(a / 45) * 45 % 360, near = Math.round(a);
-      lab.textContent = near + '° ' + (NAMES[Math.round(a / 45) * 45 % 360] || '');
+      deg.textContent = Math.round(a) + '° ' + (NAMES[Math.round(a / 45) * 45 % 360] || '');
       var r = a * Math.PI / 180; nd.setAttribute('x2', (C + R * Math.sin(r)).toFixed(1)); nd.setAttribute('y2', (C + R * Math.cos(r)).toFixed(1));
       [].forEach.call(cam.querySelectorAll('.dot'), function (d) { var on = !!readyDeg[+d.getAttribute('data-d')]; d.setAttribute('fill', on ? '#5b3df5' : '#fff'); d.setAttribute('stroke', '#5b3df5'); d.setAttribute('stroke-width', on ? 0 : 1.5); d.style.opacity = on ? 1 : .55; });
     }
+    function stopAuto() { auto = 0; cancelAnimationFrame(autoRaf); cam.querySelector('.al').classList.remove('on'); cam.querySelector('.ar').classList.remove('on'); }
     function go(to) {
-      var from = ((ang % 360) + 360) % 360, d = ((to - from + 540) % 360) - 180, t0 = performance.now(), dur = 260; cancelAnimationFrame(tween);
+      stopAuto(); var from = ((ang % 360) + 360) % 360, d = ((to - from + 540) % 360) - 180, t0 = performance.now(), dur = 260; cancelAnimationFrame(tween);
       (function step(t) { var k = Math.min(1, (t - t0) / dur); k = k * k * (3 - 2 * k); ang = from + d * k; render(); if (k < 1) tween = requestAnimationFrame(step); else ang = ((to % 360) + 360) % 360; })(t0);
     }
     function step(dir) { var K = cuts(), a = ((ang % 360) + 360) % 360, ds = K.map(function (c) { return c.d; }); if (!ds.length) return; var best = null;
       for (var i = 0; i < ds.length; i++) { var diff = ((ds[i] - a) * dir + 720) % 360; if (diff > 1 && (best === null || diff < best.diff)) best = { diff: diff, d: ds[i] }; } if (best) go(best.d); }
+    function startAuto(dir) {
+      if (auto === dir) return stopAuto(); stopAuto(); if (!active()) return; auto = dir; cam.querySelector(dir > 0 ? '.ar' : '.al').classList.add('on'); var t0 = performance.now();
+      (function tick(t) { if (!auto) return; ang += auto * 40 * (t - t0) / 1000; t0 = t; render(); autoRaf = requestAnimationFrame(tick); })(t0);
+    }
+    function ask() {   // the views of this picture: ask the engine for them
+      asked = sig(shownSrc()); try { window.__ang.auto(shownSrc(), true); } catch (e) { }
+    }
     tin.addEventListener('pointerdown', function (e) {
       var t = e.target; if (e.button || (t !== pm && !(t.classList && t.classList.contains('av-i')))) return;
-      if (!active() || zoomed()) return;
-      drag = { x: e.clientX, a: ang }; cancelAnimationFrame(tween); try { tin.setPointerCapture(e.pointerId); } catch (_) { } e.stopPropagation(); e.preventDefault();
+      if (!active()) return;
+      stopAuto(); drag = { x: e.clientX, a: ang }; cancelAnimationFrame(tween); try { tin.setPointerCapture(e.pointerId); } catch (_) { } e.stopPropagation(); e.preventDefault();
     }, true);
     tin.addEventListener('pointermove', function (e) { if (!drag) return; ang = drag.a + (e.clientX - drag.x) * 0.45; render(); e.stopPropagation(); }, true);
     function end(e) { if (drag) { drag = null; try { tin.releasePointerCapture(e.pointerId); } catch (_) { } } }
     tin.addEventListener('pointerup', end, true); tin.addEventListener('pointercancel', end, true);
     tin.addEventListener('dblclick', function (e) { if (active()) { go(0); e.stopPropagation(); } }, true);
+    document.addEventListener('keydown', function (e) {
+      if (!active() || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || '')) || e.target.isContentEditable) return;
+      if (e.key === 'ArrowLeft') { step(-1); e.preventDefault(); } else if (e.key === 'ArrowRight') { step(1); e.preventDefault(); }
+    });
+    function zoomBtn(k) { var b = document.querySelector('.ch-zoom [data-z="' + k + '"]'); if (b) b.click(); }
     cam.addEventListener('click', function (e) {
       var d = e.target.closest && e.target.closest('.dot'); if (d) return go(+d.getAttribute('data-d'));
-      if (e.target.closest('.pv')) return step(-1); if (e.target.closest('.nx')) return step(1); if (e.target.closest('.fr')) return go(0);
+      if (e.target.closest('.pv')) { stopAuto(); return step(-1); } if (e.target.closest('.nx')) { stopAuto(); return step(1); }
+      if (e.target.closest('.al')) return startAuto(-1); if (e.target.closest('.ar')) return startAuto(1);
+      if (e.target.closest('.zp')) return zoomBtn('+'); if (e.target.closest('.zm')) return zoomBtn('-'); if (e.target.closest('.fr')) return go(0);
+      if (e.target.closest('.mk')) return ask();
+      if (e.target.closest('.o3')) { var f = document.getElementById('aisFloat3d'); if (f) f.click(); else location.href = 'studio-3d.html'; }
     });
     mode.addEventListener('click', function (e) {
-      var b = e.target.closest('button'); if (!b) return; view = b.getAttribute('data-m') === '3d' ? '3d' : '2d'; ang = 0; cancelAnimationFrame(tween);
-      [].forEach.call(mode.querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); }); refresh();
+      var b = e.target.closest('button'); if (!b) return; view = b.getAttribute('data-m') === '3d' ? '3d' : '2d'; ang = 0; stopAuto(); cancelAnimationFrame(tween);
+      [].forEach.call(mode.querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); });
+      if (view === '3d' && onStage() && !matches() && asked !== sig(shownSrc())) ask();   // first time in 3D for this picture: make its views
+      refresh();
     });
-    cam.querySelector('.o3').addEventListener('click', function () { var f = document.getElementById('aisFloat3d'); if (f) f.click(); else location.href = 'studio-3d.html'; });
-    cam.querySelector('.mk').addEventListener('click', function () { try { window.__ang.auto(); } catch (e) { } });
     function refresh() {
-      var K = cuts(), has = !!last() && resultTab(); readyDeg = {}; K.forEach(function (c) { readyDeg[c.d] = 1; });
+      var has = onStage(), K = cuts(), m = matches(); readyDeg = {}; K.forEach(function (c) { readyDeg[c.d] = 1; });
       mode.style.display = has ? 'block' : 'none'; cam.style.display = has && view === '3d' ? 'block' : 'none';
-      var n = 0; try { n = window.__ang.count(); } catch (e) { } var tot = (window.__angMode && window.__angMode() === '4') ? 4 : 8, off = window.__angMode && window.__angMode() === 'off';
-      st.textContent = K.length >= 2 ? (n < tot && !off ? T('각도 컷 만드는 중 ', 'Making views ') + n + '/' + tot : T('끌어서 돌려 보세요', 'Drag to turn')) : (off ? T('각도 자동 생성이 꺼져 있어요', 'Automatic angle views are off') : (n ? T('각도 컷 만드는 중 ', 'Making views ') + n + '/' + tot : T('각도 컷은 시착 직후 만들어져요', 'Views are made right after a result')));
-      cam.querySelector('.mk').style.display = (K.length < 2 && !n) ? 'block' : 'none';
-      pm.classList.toggle('av-grab', active());
-      if (!has) ang = 0; render();
+      var n = 0; try { n = m ? window.__ang.count() : 0; } catch (e) { } var tot = (window.__angMode && window.__angMode() === '4') ? 4 : 8;
+      st.textContent = K.length >= 2 ? (n < tot ? T('각도 컷 만드는 중 ', 'Making views ') + n + '/' + tot : T('끌어서 돌려 보세요', 'Drag to turn')) : (m && n ? T('각도 컷 만드는 중 ', 'Making views ') + n + '/' + tot : T('이 사진의 각도 컷이 아직 없어요', 'No views of this picture yet'));
+      mkb.hidden = !((!m && has) || (m && !n && K.length < 2));
+      pm.classList.toggle('av-grab', active()); if (!has) { ang = 0; stopAuto(); } render();
     }
     window.addEventListener('ais-lib-changed', refresh); setInterval(refresh, 500); refresh();
-    // a saved result chosen from the library (Ours / All -> Model) is the current result too: regenerate, video, angles, export and Photo all work on it
-    var lpm = document.getElementById('lpmount'), seenModel = null;
-    setInterval(function () {
-      var lp = lpm && lpm._lp; if (!lp || !window.AISLIB) return;
-      var id = (lp.sel.model || [])[0] || ''; if (seenModel === null) { seenModel = id; return; } if (id === seenModel) return; seenModel = id;
-      if (window.__keepRes) return;   // a restore after a menu trip brings back its own result
-      var it = id && AISLIB.get(id); if (it && it.kind === 'render') { var src = it.full || it.src; if (src && window.__tryonShowResult) window.__tryonShowResult(src); }
-    }, 400);
-    window.__angView = { go: go, angle: function () { return ((ang % 360) + 360) % 360; } };
+    window.__angView = { go: go, angle: function () { return ((ang % 360) + 360) % 360; }, view: function () { return view; } };
   }
   boot();
 })();
