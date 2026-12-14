@@ -195,3 +195,8 @@ python tools\run_demo.py        # 페이지: http://127.0.0.1:4782/ko/tryon-stud
 - 만든 컷은 `sessionStorage.ais_ang8`(900px JPEG)에 보관되어, 다른 메뉴를 다녀오면(`ais-result-restored`) 다시 만들지 않고 불러옵니다. 새 결과가 나오면 지웁니다. 3D 스튜디오의 "실사 8측면 보기"도 같은 데이터를 씁니다(4컷도 가능).
 - 돌려보기에서 컷 사이 간격이 60°를 넘으면(4컷) 짧게만 섞어 두 사람이 겹쳐 보이는 것을 줄입니다.
 - Character Studio 모듈(`assets/ang8-ko.js`, `ang8-en.js`)은 try-on 안의 `#ang5js`에서 다시 만든 것입니다. 한쪽을 고치면 다른 쪽도 같이 고치세요.
+
+### 12-3. 2026-12-14 스타일 도감 사진 복구, 카메라 구도 사진, Photo로 보내기
+- 스타일 도감의 얼굴형·눈·눈썹·코·입술·체형·나이 사진은 `catalog.js`에서 `/_blob/<해시>`로 불러오는데, 이 사본에는 그 파일이 없어 빈 칸으로 나왔습니다. 원본은 프로젝트 폴더(`1. AI Studio\fem_out`, `sk6`)에 있어서 `tools/build_catalog_blobs.py`가 640px webp로 만들어 `site/_blob_cat/<해시>.webp`에 둡니다. `tools/run_demo.py`가 `/_blob/<해시>`를 그 폴더에서 답합니다. 원본이 없는 항목(남성 피부톤·헤어 질감·헤어 컬러·헤어·분위기, 코 중 14장)은 `img/cat`의 기본 사진으로 대신 보입니다(`libpage.js`의 대체 경로).
+- 카메라 구도 4장(`img/cat/cam-closeup|bust|half|full.webp`)은 "표정과 분위기"의 인물(`mood-calm`)을 기준으로 로컬 엔진(ComfyUI Qwen-Image-Edit)에서 다시 만든 480x640 사진입니다. 예전 사진은 `C:\dev\ais_local\cmp\cam\orig`에 있습니다.
+- Photo에서 `?add=`로 넘어온 결과가 데모 티셔츠 샘플에 덮이던 문제를 고쳤습니다(`studio.html`). 넘어간 사진은 라이브러리에 저장된 900px 사본입니다.

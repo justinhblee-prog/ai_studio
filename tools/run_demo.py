@@ -273,6 +273,10 @@ class H(http.server.SimpleHTTPRequestHandler):
                 _hi = folder / "_blob_hires" / (_id + ".webp")
                 if _hi.is_file():
                     _real = _hi
+            if re.fullmatch(r"[0-9a-f]{32}", _id) and not _real.is_file():   # style-catalog pictures (face shape, eyes, nose, lips, brows, body, age): cut from the originals in the project folder by tools/build_catalog_blobs.py
+                _cc = folder / "_blob_cat" / (_id + ".webp")
+                if _cc.is_file():
+                    _real = _cc
             if re.fullmatch(r"[0-9a-f]{32}", _id) and _real.is_file():
                 return str(_real)
             return str(BLOB_MAP.get(_id, LIVE))
