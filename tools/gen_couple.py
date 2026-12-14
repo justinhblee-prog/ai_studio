@@ -51,7 +51,7 @@ def run(nm, prompt, seed):
         time.sleep(2)
     raise RuntimeError("timeout")
 def bg_of(im): return tuple(int(sum(im.getpixel(p)[i] for p in [(5, 5), (im.width - 6, 5)]) / 2) for i in range(3))
-wom = Image.open(SITE / "img/cat/mood-calm.webp").convert("RGB"); man = Image.open(r"C:\Users\justo\OneDrive\Documents\0. Project\1. AI Studio\sk6\jun_ref.png").convert("RGB")
+wom = Image.open(SITE / "img/cat/mood-calm.webp").convert("RGB"); man = Image.open(r"C:\dev\ais_local\jun_ref_clean.png").convert("RGB")
 canvas = Image.new("RGB", (768, 1024), bg_of(wom))
 wc = wom.crop((60, 0, 420, 480)).resize((400, 533), Image.LANCZOS); mc = man.resize((400, 536), Image.LANCZOS)
 canvas.paste(wc, (0, 250)); canvas.paste(mc, (368, 250)); canvas.save(RAW / "_source.png"); NM = upload(canvas, "couple_src.png")

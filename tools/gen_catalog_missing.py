@@ -74,7 +74,7 @@ def run(nm, prompt, seed):
             im = h[pid]["outputs"]["17"]["images"][0]; return Image.open(io.BytesIO(requests.get(B + "/view", params=im, timeout=60).content)).convert("RGB")
         time.sleep(2)
     raise RuntimeError("timeout")
-SRC = {"woman": Image.open(SITE / "img/cat/mood-elegant.webp").convert("RGB").resize((1024, 1024), Image.LANCZOS), "man": Image.open(r"C:\Users\justo\OneDrive\Documents\0. Project\1. AI Studio\sk6\jun_ref.png").convert("RGB")}
+SRC = {"woman": Image.open(SITE / "img/cat/mood-elegant.webp").convert("RGB").resize((1024, 1024), Image.LANCZOS), "man": Image.open(r"C:\dev\ais_local\jun_ref_clean.png").convert("RGB")}
 NM = {k: upload(v, f"catgen_{k}.png") for k, v in SRC.items()}
 def to34(im):
     W, H = im.size; th = round(W * 4 / 3)
