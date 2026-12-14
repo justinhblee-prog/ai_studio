@@ -200,3 +200,16 @@ python tools\run_demo.py        # 페이지: http://127.0.0.1:4782/ko/tryon-stud
 - 스타일 도감의 얼굴형·눈·눈썹·코·입술·체형·나이 사진은 `catalog.js`에서 `/_blob/<해시>`로 불러오는데, 이 사본에는 그 파일이 없어 빈 칸으로 나왔습니다. 원본은 프로젝트 폴더(`1. AI Studio\fem_out`, `sk6`)에 있어서 `tools/build_catalog_blobs.py`가 640px webp로 만들어 `site/_blob_cat/<해시>.webp`에 둡니다. `tools/run_demo.py`가 `/_blob/<해시>`를 그 폴더에서 답합니다. 원본이 없는 항목(남성 피부톤·헤어 질감·헤어 컬러·헤어·분위기, 코 중 14장)은 `img/cat`의 기본 사진으로 대신 보입니다(`libpage.js`의 대체 경로).
 - 카메라 구도 4장(`img/cat/cam-closeup|bust|half|full.webp`)은 "표정과 분위기"의 인물(`mood-calm`)을 기준으로 로컬 엔진(ComfyUI Qwen-Image-Edit)에서 다시 만든 480x640 사진입니다. 예전 사진은 `C:\dev\ais_local\cmp\cam\orig`에 있습니다.
 - Photo에서 `?add=`로 넘어온 결과가 데모 티셔츠 샘플에 덮이던 문제를 고쳤습니다(`studio.html`). 넘어간 사진은 라이브러리에 저장된 900px 사본입니다.
+
+### 12-4. 2026-12-14 스타일 도감 성별 구성(여성·남성·커플), 각도 옵션, 화면 정리
+- 성별 구성: 여성·남성·커플을 각각 따로 만듭니다(중성은 없앰). 도감(라이브러리)의 세 번째 버튼과 Character Studio의 세 번째 성별이 "커플"입니다. 선택값은 `localStorage.ais_catg`(f/m/c).
+- 여성 코 15장: "표정과 분위기" 인물(`mood-elegant`)로 다시 그림 (`tools/gen_catalog_missing.py`, `site/img/cat/nose-XX.webp` + `site/_blob_cat`).
+- 남성 72장(코 15·표정 9·헤어스타일 18·헤어 질감 15·헤어 컬러 15 완료, 피부톤 8·피부 질감 15는 아직 안 만듦): 기준 인물 `sk6/jun_ref.png`에서 생성 AI의 별 모양을 지운 사본(`jun_ref_clean.png`)으로 만들었습니다. 결과는 `site/_blob_cat/<해시>.webp`(해시는 `catalog.js`의 `C._male`).
+- 커플 82장(얼굴형·표정·나이·피부톤·피부 질감·헤어 질감·헤어 컬러; **아직 한 장도 안 만듦**): 여성(`mood-calm`)과 남성(`jun_ref_clean`)을 한 장에 놓고 옵션을 두 사람에게 같이 적용 (`tools/gen_couple.py`). 결과는 `site/img/cat/couple/<분류>-<id>.webp`, 목록과 연결 코드는 `site/assets/catalog_couple.js`(생성 때마다 다시 씀). 커플에 없는 항목(눈·눈썹·입술·코·체형·헤어스타일)은 여성 사진으로 보입니다.
+- 이어서 만들기(GPU가 비었을 때, 이미 있는 파일은 건너뜀): `C:\dev\eval\vton_20261122\venv\Scripts\python.exe -u tools\gen_catalog_missing.py ""`(남성 나머지), 그다음 `... tools\gen_couple.py`(커플). 장당 약 1분, 끝나면 `site/_blob_cat`, `site/img/cat/couple`, `site/assets/catalog_couple.js`를 커밋.
+- 복원한 기존 사진 142장에서 별 모양 표시를 기준 별과 맞춰 찾아 지웠습니다(`tools/remove_catalog_sparkle.py`). 새로 도감 사진을 추가할 때는 같은 검사를 돌려 보세요.
+- 각도 컷: 시착·장면이 끝나면 `assets/angauto.js`가 8컷(기본)/4컷/끄기 옵션에 따라 뒤에서 만들고, 버튼을 누르면 돌려보기가 바로 열립니다(12-2).
+- Try-on dock: 영상으로·Photo에서 다듬기 칩은 선택만 되고, 이동 확인은 카메라 버튼에서만 묻습니다(`selectOnlyBtn`).
+- Photo: `?add=`로 넘어온 결과가 데모 샘플에 덮이지 않고, 사진은 긴 변 2048px까지 유지됩니다(`MAXS`).
+- Character Studio: 모델을 고르기 전에는 "모델을 골라 주세요"를 보여 주고 만들기를 막습니다. 몸 전체 포즈 완료 메시지에 "얼굴이 조금 달라질 수 있어요" 안내가 붙습니다.
+- 메인 화면 서비스 문구(가상 착장·3D 카드)를 위 기능에 맞게 고쳤습니다.
