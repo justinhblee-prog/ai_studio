@@ -227,3 +227,9 @@ python tools\run_demo.py        # 페이지: http://127.0.0.1:4782/ko/tryon-stud
 - 결과를 라이브러리에 저장하면 그 결과의 각도 컷(900px)도 함께 IndexedDB(`ais_lib_cuts`)에 저장되고(`AISLIB.cutsPut/cutsGet/cutsDel`), 저장한 결과를 모델 목록에서 열면 컷이 돌아와 바로 3D로 볼 수 있습니다. 결과를 지우면 컷도 지워집니다.
 - 라이브러리 화면: 각도 컷이 저장된 작업 결과는 카드에 "3D" 표시가 붙고, 열면 2D(사진) / 3D · 8컷(마우스로 돌리기, 좌·우·정면) 전환이 있습니다(`libpage.js`의 `mount3d`, 컷 목록은 `AISLIB.cutsKeys`). 컷이 없는 결과는 2D만 보입니다.
 - 실제 시착으로 확인: 결과 135초(엔진 처음 켠 직후), 각도 컷 8장 175초(엔진 4번 호출, 좌측은 우측을 뒤집어 사용), 3D에서 정면·우측면·뒷면 돌리기 정상.
+
+### 12-7. 2026-12-14 저장한 결과 = 2D 사진 + 3D 각도 컷을 한 묶음으로
+- 한 번 저장한 작업 결과는 한 묶음입니다: 2D 사진(최대 2048px) + 각도 컷(8장/4장, 900px) + 정보(이름·속성). 브라우저의 IndexedDB `ais_lib_img`(버전 2) 안의 두 저장소 `full`(사진)·`cuts`(각도 컷)에 같은 id로 들어가고, 목록용 작은 미리보기와 `v3`(각도 컷 장수)만 localStorage `ais_lib_user`에 둡니다.
+- 지우면 한 트랜잭션으로 사진과 각도 컷을 함께 지웁니다(`AISLIB.bundleDel`). 시작할 때 짝 없는 항목은 정리합니다. 이전 버전(별도 DB `ais_lib_cuts`, IndexedDB 버전 1)에 저장된 것은 처음 열 때 자동으로 옮기고 옛 DB는 지웁니다.
+- 읽기: `AISLIB.bundle(id)` → `{item, full, cuts}`, `AISLIB.fullOf(id)`(2D), `AISLIB.cutsGet(id)`(3D). 라이브러리·Photo·영상은 2D, try-on과 라이브러리 3D 보기는 각도 컷을 읽습니다.
+- 내보내기/불러오기: 라이브러리 상세의 "묶음 내보내기 (2D + 3D 파일)"가 `<이름>.ais-bundle.json` 한 파일(포맷 `ais-bundle` v1: 사진 + 각도 컷 + 정보, 약 3.5MB)로 내려받고, 라이브러리 위쪽 "묶음 불러오기"가 같은 파일을 읽어 새 항목으로 저장합니다(`AISLIB.exportBundle` / `importBundle`). 이미지 형식(jpeg/png/webp 데이터 주소)과 형식 표시를 확인하고, 맞지 않는 파일은 거절합니다.
