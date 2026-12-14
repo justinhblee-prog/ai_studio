@@ -87,7 +87,7 @@ var GROUPS=[
 {p:'base',k:'skin',l:'Skin tone',t:'sw',o:sw(SK)},
 {p:'base',k:'body',l:'Body type',t:'tile',o:[['slim','Slim',silG(20)],['regular','Regular',silG(26)],['plus','Plus',silG(34)],['tall','Tall',silG(24)],['athletic','Athletic',silG(28)],['curvy','Curvy',silG(30)],['petite','Petite',silG(18)]]},
 {p:'base',k:'sty',l:'Style',t:'chip',o:[['photo','Real photo'],['webtoon','Webtoon'],['anime','Animation'],['render3d','3D Render'],['illust','Illustration']]},
-{p:'base',k:'gen',l:'Gender expression',t:'chip',o:[['f','Female'],['m','Male'],['n','Neutral · genderless']]},
+{p:'base',k:'gen',l:'Gender expression',t:'chip',o:[['f','Female'],['m','Male'],['c','Couple']]},
 {p:'base',k:'age',l:'Age range (adult)',t:'chip',o:[['20s','20s'],['30s','30s'],['40s','40s'],['50s','50s'],['60s','60s'],['70s','70s and over']]},
 {p:'base',k:'ht',l:'Height impression',t:'chip',o:[['petite','Petite (about 155–162)'],['avg','Average (about 163–172)'],['tallm','Tall (about 173–180)'],['runway','Runway (180+)']]},
 {p:'base',k:'reg',l:'Regional style',t:'chip',o:[['east-asia','East Asia'],['se-asia','Southeast Asia'],['south-asia','South Asia'],['mena','Middle East and North Africa'],['europe','Europe'],['n-america','North America'],['l-america','Latin America'],['africa','Sub-Saharan Africa'],['oceania','Oceania and Pacific'],['global','Global mix']]},
@@ -111,7 +111,7 @@ var PANS=[['base','Default'],['face','Face'],['hair','Hair'],['mood','Expression
 var ITEMS=[{id:'model-01',skin:2,hair:'brown',hs:0,body:'regular',age:'20s',reg:'east-asia'},{id:'model-02',skin:1,hair:'brown',hs:2,body:'slim',age:'20s',reg:'east-asia'},{id:'model-03',skin:3,hair:'brown',hs:3,body:'plus',age:'30s',reg:'global'},{id:'mk-model',skin:0,hair:'brown',hs:1,body:'regular',age:'20s',reg:'global'},{id:'card-character',skin:0,hair:'silver',hs:0,body:'slim',age:'20s',reg:'global'},{id:'card-3d',skin:1,hair:'blonde',hs:1,body:'regular',age:'20s',reg:'global'}];
 var V={},sel=ITEMS[0],cur='base',ptxtEdited=false;
 var CMAP={face:'face',eyes:'eyes',brow:'brow',nose:'nose',lips:'lip',hs:'hair',htex:'htex',stex:'skin',body:'body'};
-function catOpts(g){var c=AISCAT.cats[CMAP[g.k]];var gm=V.gen==='m'?'m':'f';return c.items.filter(function(x){return g.k!=='hs'||x.t==='all'||x.t===gm||V.gen==='n'}).map(function(x){return [x.id,LANGKO?x.ko:x.en,x.art]})}
+function catOpts(g){var c=AISCAT.cats[CMAP[g.k]];var gm=V.gen==='m'?'m':'f';return c.items.filter(function(x){return g.k!=='hs'||x.t==='all'||x.t===gm||V.gen==='c'}).map(function(x){return [x.id,LANGKO?x.ko:x.en,x.art]})}
 function refreshCat(){GROUPS.forEach(function(g){if(CMAP[g.k]){g.t='tile';g.o=catOpts(g)}})}
 function toCat(g){if(CMAP[g.k])AISCAT.assign(CMAP[g.k],V[g.k]===undefined?null:V[g.k]);else if(g.k==='hair')AISCAT.assign('hcolor',typeof V.hair!=='number'?null:'hc-c'+('0'+(V.hair+1)).slice(-2));else if(g.k==='skin')AISCAT.assign('tone',typeof V.skin!=='number'?null:'sk-s'+(V.skin+1));else if(g.k==='body')AISCAT.assign('body',V.body?'bd-'+V.body:null);else if(g.k==='mood')AISCAT.assign('mood',V.mood?'md-'+V.mood:null)}
 (function(){var P=AISCAT.get();V.sty=AISCAT.style();Object.keys(CMAP).forEach(function(k){if(P[CMAP[k]])V[k]=P[CMAP[k]]});if(P.hcolor)V.hair=parseInt(P.hcolor.slice(4),10)-1;if(P.tone)V.skin=parseInt(P.tone.slice(4),10)-1;if(P.body)V.body=P.body.slice(3);if(P.mood)V.mood=P.mood.slice(3)})();

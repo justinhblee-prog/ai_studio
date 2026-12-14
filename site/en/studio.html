@@ -98,7 +98,7 @@ var T={noimg:'Please pick a photo first.',ver:'Version',saved:'Saved as a versio
  looks:['Original','Sharp','Warm','Cool','B&W','Vintage','High-key','Low-key']};
 var $=function(i){return document.getElementById(i)};
 if(!AIS.gate())return;
-var bgimg=null,src=[],cur=-1,vers=[],status='draft',MAXS=1200,wid=AIS.work.param();
+var bgimg=null,src=[],cur=-1,vers=[],status='draft',MAXS=2048,wid=AIS.work.param();
 var cres=$('cres'),corg=$('corg'),stage=$('stage');
 function msg(s){$('msg').textContent=s||''}
 /* ---------- state ---------- */

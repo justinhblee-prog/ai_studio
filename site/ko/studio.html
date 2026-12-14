@@ -98,7 +98,7 @@ var T={noimg:'사진을 먼저 골라 주세요.',ver:'버전',saved:'버전으�
  looks:['원본','선명','따뜻함','차가움','흑백','빈티지','하이키','로우키']};
 var $=function(i){return document.getElementById(i)};
 if(!AIS.gate())return;
-var bgimg=null,src=[],cur=-1,vers=[],status='draft',MAXS=1200,wid=AIS.work.param();
+var bgimg=null,src=[],cur=-1,vers=[],status='draft',MAXS=2048,wid=AIS.work.param();
 var cres=$('cres'),corg=$('corg'),stage=$('stage');
 function msg(s){$('msg').textContent=s||''}
 /* ---------- state ---------- */
