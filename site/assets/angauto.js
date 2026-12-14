@@ -10,6 +10,10 @@
     '.ang-float+.ang-mode{position:absolute;right:18px;top:116px;z-index:7;width:auto;box-shadow:0 2px 8px rgba(0,0,0,.15)}' +
     '.ang-btn[data-p]::after{content:" (" attr(data-p) ")";font-weight:600;opacity:.85}';
   document.head.appendChild(css);
+  function lbl() {
+    var b = document.querySelector('.ang-btn'); if (!b) return; var m = mode();
+    var n = b.lastChild; if (n && n.nodeType === 3) n.textContent = m === '4' ? T('각도 4컷', '4 angles') : (m === 'off' ? T('각도 보기', 'Angles') : T('각도 8컷', '8 angles'));
+  }
   function mount() {
     var b = document.querySelector('.ang-btn');
     if (!b) return setTimeout(mount, 500);
@@ -20,8 +24,14 @@
       var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; s.appendChild(op);
     });
     s.value = mode();
-    s.onchange = function () { try { localStorage.setItem(K, s.value); } catch (e) { } if (s.value === 'off' && window.__ang) window.__ang.cancel(); };
-    b.parentNode.insertBefore(s, b.nextSibling);
+    s.onchange = function () { try { localStorage.setItem(K, s.value); } catch (e) { } lbl(); if (s.value === 'off' && window.__ang) window.__ang.cancel(); };
+    var dopt = document.querySelector('.dopt');   // try-on: the setting lives in 'Create settings' next to the other options
+    if (dopt) {
+      var lab = document.createElement('label'); lab.className = 'fld'; lab.innerHTML = '<span>' + T('각도 자동 생성', 'Automatic angle views') + '</span>'; lab.appendChild(s);
+      var fine = dopt.querySelector(':scope > .fine'); dopt.insertBefore(lab, fine || null);
+      [].forEach.call(s.options, function (o) { o.textContent = o.value === 'off' ? T('끄기', 'Off') : (o.value === '4' ? T('4컷', '4 views') : T('8컷', '8 views')); });   // the row already says what it is
+    } else b.parentNode.insertBefore(s, b.nextSibling);   // character studio: under the floating button
+    lbl();
   }
   // a finished result: forget the previous set, then build the new one behind the scenes (unless it is switched off)
   window.addEventListener('ais-tryon-done', function (e) {
