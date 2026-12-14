@@ -233,3 +233,9 @@ python tools\run_demo.py        # 페이지: http://127.0.0.1:4782/ko/tryon-stud
 - 지우면 한 트랜잭션으로 사진과 각도 컷을 함께 지웁니다(`AISLIB.bundleDel`). 시작할 때 짝 없는 항목은 정리합니다. 이전 버전(별도 DB `ais_lib_cuts`, IndexedDB 버전 1)에 저장된 것은 처음 열 때 자동으로 옮기고 옛 DB는 지웁니다.
 - 읽기: `AISLIB.bundle(id)` → `{item, full, cuts}`, `AISLIB.fullOf(id)`(2D), `AISLIB.cutsGet(id)`(3D). 라이브러리·Photo·영상은 2D, try-on과 라이브러리 3D 보기는 각도 컷을 읽습니다.
 - 내보내기/불러오기: 라이브러리 상세의 "묶음 내보내기 (2D + 3D 파일)"가 `<이름>.ais-bundle.json` 한 파일(포맷 `ais-bundle` v1: 사진 + 각도 컷 + 정보, 약 3.5MB)로 내려받고, 라이브러리 위쪽 "묶음 불러오기"가 같은 파일을 읽어 새 항목으로 저장합니다(`AISLIB.exportBundle` / `importBundle`). 이미지 형식(jpeg/png/webp 데이터 주소)과 형식 표시를 확인하고, 맞지 않는 파일은 거절합니다.
+
+### 12-8. 2026-12-14 모델을 고르면 스타일 사진의 성별(여성/남성/커플)이 모델을 따라갑니다
+- 스타일 사진의 성별은 브라우저 설정 `ais_catg`(`AISCAT.gender()` / `setGender()`)이고, 예전에는 라이브러리 성별 칩이나 캐릭터 작업실의 성별만 바꿨기 때문에 한 번 남성으로 본 뒤 여성 모델을 골라도 남성 코·눈·입술 사진이 남았습니다.
+- 이제 라이브러리 패널(`AISLIB.mount`)에서 모델을 고르면 그 모델의 `attrs.g`(f/m/c)로 `AISCAT.setGender`를 호출합니다(`syncGender`). 성별 정보가 없는 모델(직접 올린 모델, 저장한 결과)은 이전 값을 그대로 둡니다. 성별 칩을 직접 누르면 기존처럼 그 성별에 맞는 모델로 바뀝니다(`syncModel`).
+- 캐릭터 작업실은 자체 성별(`V.gen`)이 있어 `window.__chSetGen`으로 같이 맞춥니다(성별 칩 표시도 함께 바뀜).
+- 남/녀 코 모양 15장 비교표: `C:\dev\ais_local\sheet_nose2.py <분류>`가 같은 항목끼리 여성/남성을 나란히 놓은 `cmp/SHEET_<분류>_fm.png`를 만듭니다(분류: nose, eyes, lip …).
