@@ -96,6 +96,14 @@
       if (!has) ang = 0; render();
     }
     window.addEventListener('ais-lib-changed', refresh); setInterval(refresh, 500); refresh();
+    // a saved result chosen from the library (Ours / All -> Model) is the current result too: regenerate, video, angles, export and Photo all work on it
+    var lpm = document.getElementById('lpmount'), seenModel = null;
+    setInterval(function () {
+      var lp = lpm && lpm._lp; if (!lp || !window.AISLIB) return;
+      var id = (lp.sel.model || [])[0] || ''; if (seenModel === null) { seenModel = id; return; } if (id === seenModel) return; seenModel = id;
+      if (window.__keepRes) return;   // a restore after a menu trip brings back its own result
+      var it = id && AISLIB.get(id); if (it && it.kind === 'render') { var src = it.full || it.src; if (src && window.__tryonShowResult) window.__tryonShowResult(src); }
+    }, 400);
     window.__angView = { go: go, angle: function () { return ((ang % 360) + 360) % 360; } };
   }
   boot();
