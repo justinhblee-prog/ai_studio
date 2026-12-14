@@ -1,0 +1,10 @@
+{
+  "rewrites": [
+    { "source": "/_blob/:hash", "destination": "/_blob_cat/:hash.webp" }
+  ],
+  "headers": [
+    { "source": "/_blob_cat/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
+    { "source": "/img/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }] },
+    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=300, must-revalidate" }] }
+  ]
+}
