@@ -44,10 +44,9 @@
       '<div class="row"><button type="button" class="pv" title="' + T('왼쪽 방향 한 칸', 'One step to the left') + '">&#9664; ' + T('좌', 'L') + '</button><button type="button" class="nx" title="' + T('오른쪽 방향 한 칸', 'One step to the right') + '">' + T('우', 'R') + ' &#9654;</button></div>' +
       '<div class="row"><button type="button" class="al" title="' + T('왼쪽으로 계속 돌기', 'Keep turning to the left') + '">&#9664;&#9664; ' + T('자동', 'auto') + '</button><button type="button" class="ar" title="' + T('오른쪽으로 계속 돌기', 'Keep turning to the right') + '">' + T('자동', 'auto') + ' &#9654;&#9654;</button></div>' +
       '<div class="row"><button type="button" class="zm" title="' + T('축소', 'Zoom out') + '">&minus;</button><button type="button" class="zp" title="' + T('확대', 'Zoom in') + '">+</button><button type="button" class="fr">' + T('정면', 'Front') + '</button></div>' +
-      '<button type="button" class="mk" hidden>' + T('이 사진의 각도 컷 만들기', 'Make views of this picture') + '</button>' +
       '<button type="button" class="o3">' + T('3D 스튜디오에서 열기', 'Open in 3D studio') + '</button><div class="st"></div>';
-    var deg = cam.querySelector('.deg'), st = cam.querySelector('.st'), nd = cam.querySelector('.nd'), mkb = cam.querySelector('.mk');
-    var ang = 0, drag = null, tween = 0, auto = 0, autoRaf = 0, readyDeg = {}, view = '2d', asked = '';
+    var deg = cam.querySelector('.deg'), st = cam.querySelector('.st'), nd = cam.querySelector('.nd');
+    var ang = 0, drag = null, tween = 0, auto = 0, autoRaf = 0, readyDeg = {}, view = '2d';
     function sig(s) { s = s || ''; return s.length + ':' + s.slice(-64); }
     function shownSrc() { return pm.getAttribute('src') || ''; }
     function onStage() { return !pm.hidden && !!shownSrc(); }
@@ -81,9 +80,6 @@
       if (auto === dir) return stopAuto(); stopAuto(); if (!active()) return; auto = dir; cam.querySelector(dir > 0 ? '.ar' : '.al').classList.add('on'); var t0 = performance.now();
       (function tick(t) { if (!auto) return; ang += auto * 40 * (t - t0) / 1000; t0 = t; render(); autoRaf = requestAnimationFrame(tick); })(t0);
     }
-    function ask() {   // the views of this picture: ask the engine for them
-      asked = sig(shownSrc()); try { window.__ang.auto(shownSrc(), true); } catch (e) { }
-    }
     tin.addEventListener('pointerdown', function (e) {
       var t = e.target; if (e.button || (t !== pm && !(t.classList && t.classList.contains('av-i')))) return;
       if (!active()) return;
@@ -103,23 +99,42 @@
       if (e.target.closest('.pv')) { stopAuto(); return step(-1); } if (e.target.closest('.nx')) { stopAuto(); return step(1); }
       if (e.target.closest('.al')) return startAuto(-1); if (e.target.closest('.ar')) return startAuto(1);
       if (e.target.closest('.zp')) return zoomBtn('+'); if (e.target.closest('.zm')) return zoomBtn('-'); if (e.target.closest('.fr')) return go(0);
-      if (e.target.closest('.mk')) return ask();
       if (e.target.closest('.o3')) { var f = document.getElementById('aisFloat3d'); if (f) f.click(); else location.href = 'studio-3d.html'; }
     });
     mode.addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return; view = b.getAttribute('data-m') === '3d' ? '3d' : '2d'; ang = 0; stopAuto(); cancelAnimationFrame(tween);
       [].forEach.call(mode.querySelectorAll('button'), function (x) { x.classList.toggle('on', x === b); });
-      if (view === '3d' && onStage() && !matches() && asked !== sig(shownSrc())) ask();   // first time in 3D for this picture: make its views
       refresh();
     });
     function refresh() {
       var has = onStage(), K = cuts(), m = matches(); readyDeg = {}; K.forEach(function (c) { readyDeg[c.d] = 1; });
       mode.style.display = has ? 'block' : 'none'; cam.style.display = has && view === '3d' ? 'block' : 'none';
       var n = 0; try { n = m ? window.__ang.count() : 0; } catch (e) { } var tot = (window.__angMode && window.__angMode() === '4') ? 4 : 8;
-      st.textContent = K.length >= 2 ? (n < tot ? T('각도 컷 만드는 중 ', 'Making views ') + n + '/' + tot : T('끌어서 돌려 보세요', 'Drag to turn')) : (m && n ? T('각도 컷 만드는 중 ', 'Making views ') + n + '/' + tot : T('이 사진의 각도 컷이 아직 없어요', 'No views of this picture yet'));
-      mkb.hidden = !((!m && has) || (m && !n && K.length < 2));
+      var gen = m && n > 0 && n < tot;
+      st.textContent = K.length >= 2 ? (gen ? T('각도 컷 만드는 중 ', 'Making views ') + n + '/' + tot : T('끌어서 돌려 보세요', 'Drag to turn')) : (gen ? T('각도 컷 만드는 중 ', 'Making views ') + n + '/' + tot : T('이 사진은 각도 컷이 없어요. 시착을 만들면 함께 만들어져요', 'No angle views for this picture. They are made together with a try-on'));
+      storeCuts();
       pm.classList.toggle('av-grab', active()); if (!has) { ang = 0; stopAuto(); } render();
     }
+    var curId = null, savedSig = '', stored = {};
+    function storeCuts() {   // the views of a result that is saved in the library are kept with it
+      if (!curId || stored[curId] || !window.AISLIB || !AISLIB.cutsPut || sig(shownSrc()) !== savedSig || !matches()) return;
+      var tot = (window.__angMode && window.__angMode() === '4') ? 4 : 8; if (window.__ang.count() < tot) return;
+      var o = null; try { o = JSON.parse(sessionStorage.getItem('ais_ang8') || 'null'); } catch (e) { } if (!o || !o.cuts || o.cuts.length < 4) return;
+      stored[curId] = 1; AISLIB.cutsPut(curId, o.cuts);
+    }
+    window.addEventListener('ais-render-saved', function (e) { var id = e.detail && e.detail.id; if (!id) return; curId = id; savedSig = sig(shownSrc()); storeCuts(); });
+    window.__angOpenSaved = function (id) {   // a saved result was opened: its angle views come back with it
+      curId = id; stored[id] = 0; savedSig = '';
+      setTimeout(function () { savedSig = sig(shownSrc()); if (!window.AISLIB || !AISLIB.cutsGet) return; AISLIB.cutsGet(id).then(function (c) { if (c && c.length >= 2 && curId === id) { stored[id] = 1; window.__ang.load(c, shownSrc()); } }); }, 900);
+    };
+    // a saved result chosen from the library (Ours / All -> Model) is the current result too: regenerate, video, angles, export and Photo work on it
+    var lpm = document.getElementById('lpmount'), seenModel = null;
+    setInterval(function () {
+      var lp = lpm && lpm._lp; if (!lp || !window.AISLIB) return;
+      var id = (lp.sel.model || [])[0] || ''; if (seenModel === null) { seenModel = id; return; } if (id === seenModel) return; seenModel = id;
+      if (window.__keepRes) return;   // a restore after a menu trip brings back its own result
+      var it = id && AISLIB.get(id); if (it && it.kind === 'render') { var src = it.full || it.src; if (src && window.__tryonShowResult) { window.__tryonShowResult(src); window.__angOpenSaved(id); } }
+    }, 400);
     window.addEventListener('ais-lib-changed', refresh); setInterval(refresh, 500); refresh();
     window.__angView = { go: go, angle: function () { return ((ang % 360) + 360) % 360; }, view: function () { return view; } };
   }
