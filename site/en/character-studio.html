@@ -63,7 +63,7 @@
   <p class="fine" id="libnote"></p>
  </aside>
 </div></div></section>
-<script src="../assets/catalog.js"></script>
+<script src="../assets/catalog.js"></script><script src="../assets/catalog_couple.js"></script>
 <script>
 (function(){
 
@@ -128,7 +128,7 @@ function optVis(g,o){
   return '<span class="pv"><img alt="" src="'+src+'" style="'+(f?'filter:'+f+';':'')+(c?'transform:'+c[0]+';transform-origin:'+c[1]+';':'')+'"><i style="background:'+(l||'none')+'"></i></span>'}
  var PH={acc:{earring:'../img/cat/acc-earring.webp',necklace:'../img/cat/acc-necklace.webp',glasses:'../img/cat/acc-glasses.webp',hat:'../img/cat/acc-hat.webp',scarf:'../img/cat/acc-scarf.webp',sunglasses:'/_blob/7756a7619f8d02e73c587d5d3943e290',watch:'/_blob/9269713c846ee62f45b85f9125cec580',bag:'/_blob/9f1ed4e37a14eb4de2ecc452aee1c7cb'},bg:{'studio-white':'../img/cat/bg-studio-white.webp','studio-grey':'../img/cat/bg-studio-grey.webp',city:'../img/cat/bg-city.webp',cafe:'../img/cat/bg-cafe.webp',nature:'../img/cat/bg-nature.webp',interior:'/_blob/1a63affa795149b62dab5a7f8f716434',seaside:'/_blob/b155fcbc0ee9ca34b9349eb4dc40ee74',autumn:'../img/cat/bg-sunset.webp'},mood:{}};['calm','smile','serious','confident','warm','chic','playful','elegant','natural'].forEach(function(k){PH.mood[k]='../'+AISCAT.img('mood',k)});
  if(PH[g.k]&&PH[g.k][o[0]])return '<span class="pv slot ph">'+(o[2]||'')+'<img alt="" loading="lazy" src="'+PH[g.k][o[0]]+'" onerror="this.remove()"></span>';
- try{localStorage.setItem('ais_catg',V.gen==='m'?'m':'f')}catch(e){}
+ try{localStorage.setItem('ais_catg',V.gen==='m'?'m':(V.gen==='c'?'c':'f'))}catch(e){}
  var im=CMAP[g.k]?'../'+AISCAT.img(CMAP[g.k],String(o[0]).replace(/^[a-z]+-/,'')):'../img/opt/'+g.k+'-'+o[0]+'.webp';
  return '<span class="pv slot">'+(o[2]||'')+'<img alt="" loading="lazy" src="'+im+'" onerror="this.remove()"></span>'}
 function rail(){var r=$('rail');r.innerHTML='';PANS.forEach(function(p){var n=GROUPS.filter(function(g){return g.p===p[0]&&has(g)}).length;var b=document.createElement('button');b.type='button';b.id='tab-'+p[0];b.setAttribute('role','tab');b.setAttribute('aria-selected',cur===p[0]);b.className='mb-tab'+(cur===p[0]?' on':'');b.innerHTML='<span>'+p[1]+'</span>'+(n?'<em>'+n+'</em>':'');b.onclick=function(){cur=p[0];all()};r.appendChild(b)})}
