@@ -8,7 +8,7 @@ var CATS=['hair','hcolor','htex','face','eyes','brow','nose','lip','tone','skin'
 var TABS=[['all',T('전체','All')],['model',T('모델','Models')],['garment',T('의류','Clothing')],['prop',T('소품','Props')],['bg',T('배경','Backgrounds')],['pose',T('포즈','Poses')],['3d',T('3D 파일','3D files')],['render',T('작업 결과','Results')],['cat',T('스타일 도감','Style catalog')]];
 var GSUB=[['all',T('전체','All')],['top',T('상의','Tops')],['bot',T('하의','Bottoms')],['dress',T('원피스','Dresses')]];
 var MSUB=[['all',T('전체','All')],['f',T('여성','Women')],['m',T('남성','Men')],['c',T('커플','Couples')],['우아',T('우아','Elegant')],['섹시',T('섹시','Sexy')],['러블리',T('러블리·청순','Lovely')],['스포티',T('스포티','Sporty')]];function mg(x){var g=x.attrs&&x.attrs.g;return g||(x.id==='m1'?'m':'f')}
-var st={tab:'all',sub:'all',cat:'hair',q:'',type:'f',pick:null};
+var st={tab:'all',sub:'all',cat:'hair',q:'',type:(window.AISLIB&&AISLIB.gender&&AISLIB.gender.get())||'f',pick:null};
 function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e}
 function nm(c){return KO?c.ko:c.en}
 function esc(s){return String(s||'').replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
@@ -72,7 +72,7 @@ function tabs(m){var t=el('div','lg-tabs');TABS.forEach(function(x){var n=x[0]==
  var s=el('div','lg-sub');
  if(st.tab==='model')MSUB.forEach(function(x){var b=el('button','chip',x[1]);b.type='button';b.setAttribute('aria-pressed',st.sub===x[0]);b.onclick=function(){st.sub=x[0];draw()};s.appendChild(b)});
  if(st.tab==='garment')GSUB.forEach(function(x){var b=el('button','chip',x[1]);b.type='button';b.setAttribute('aria-pressed',st.sub===x[0]);b.onclick=function(){st.sub=x[0];draw()};s.appendChild(b)});
- if(st.tab==='cat'){[['f',T('여성','Female')],['m',T('남성','Male')],['c',T('커플','Couple')]].forEach(function(x){var b=el('button','chip lg-ty',x[1]);b.type='button';b.setAttribute('aria-pressed',st.type===x[0]);b.onclick=function(){st.type=x[0];draw()};s.appendChild(b)});s.appendChild(el('i','lg-dv'));
+ if(st.tab==='cat'){[['f',T('여성','Female')],['m',T('남성','Male')],['c',T('커플','Couple')]].forEach(function(x){var b=el('button','chip lg-ty',x[1]);b.type='button';b.setAttribute('aria-pressed',st.type===x[0]);b.onclick=function(){st.type=x[0];if(window.AISLIB&&AISLIB.gender)AISLIB.gender.set(x[0]);draw()};s.appendChild(b)});s.appendChild(el('i','lg-dv'));
   CATS.forEach(function(k){if(!C[k])return;var b=el('button','chip',nm(C[k]));b.type='button';b.setAttribute('aria-pressed',st.cat===k);if(AISCAT.get()[k])b.classList.add('picked');b.onclick=function(){st.cat=k;st.pick=null;closeD();draw()};s.appendChild(b)})}
  if(s.children.length)m.appendChild(s)}
 var G=null;function grid(){if(!G)return;G.innerHTML='';var L=list();if(!L.length){G.appendChild(el('p','lg-empty',AISLIB.scope&&AISLIB.scope()==='ours'?T('우리 자료가 아직 없습니다. 위의 "우리 자료 올리기"로 등록하세요.','No items of yours yet. Use "Upload ours" above.'):T('맞는 항목이 없습니다.','No matching items.')));return}L.forEach(function(x){G.appendChild(card(x))})}
@@ -120,7 +120,7 @@ function openD(x){if(!D){D=el('aside','lg-detail');document.body.appendChild(D)}
 
   function closeD(){if(D)D.classList.remove('on');document.body.classList.remove('lg-open')}
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeD()});
-function draw(){var root=$('lmain');if(!root)return;var nv=$('lnav');if(nv)nv.style.display='none';root.innerHTML='';root.classList.add('lg');head(root);tabs(root);G=el('div','lg-grid');root.appendChild(G);grid()}
-window.addEventListener('ais-libscope',function(){draw()});window.addEventListener('ais-lib-changed',function(){loadCuts();draw()});loadCuts();
+function draw(){var root=$('lmain');if(!root)return;if(st.tab==='cat'&&window.AISLIB&&AISLIB.gender&&!AISLIB.gender.get()&&!window.__gAsked){window.__gAsked=1;setTimeout(function(){AISLIB.gender.ask(function(g){st.type=g;draw()},{couple:true})},50)}var nv=$('lnav');if(nv)nv.style.display='none';root.innerHTML='';root.classList.add('lg');head(root);tabs(root);G=el('div','lg-grid');root.appendChild(G);grid()}
+window.addEventListener('ais-libscope',function(){draw()});window.addEventListener('ais-gender',function(e){var g=e.detail&&e.detail.g;if(g&&st.type!==g){st.type=g;draw()}});window.addEventListener('ais-lib-changed',function(){loadCuts();draw()});loadCuts();
 draw();
 })();

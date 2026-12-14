@@ -330,5 +330,6 @@ setTimeout(rsz,80);
 <script src="../assets/app.js" defer></script>
 <script src="../assets/cmd.js" defer></script>
 <script src="../assets/fox-data.js" defer></script><script src="../assets/fox.js" defer></script><script src="../assets/gen-loader.js"></script>
-<script src="../assets/lhm3d.js" defer></script><script src="../assets/turn8.js" defer></script></body>
+<script src="../assets/lhm3d.js" defer></script><script src="../assets/turn8.js" defer></script><script>/*gender first: the 3D figure follows the chosen gender, and the other way round*/(function(){function cur(){var f=document.getElementById('fgf'),m=document.getElementById('fgm');return f&&f.classList.contains('on')?'f':(m&&m.classList.contains('on')?'m':'')}function sync(g){if(g!=='f'&&g!=='m')return;if(cur()!==g){var b=document.getElementById(g==='f'?'fgf':'fgm');if(b)b.click()}}window.addEventListener('ais-gender',function(e){sync(e.detail&&e.detail.g)});['fgf','fgm'].forEach(function(id){var b=document.getElementById(id);if(b)b.addEventListener('click',function(){if(window.AISLIB&&AISLIB.gender)AISLIB.gender.set(id==='fgf'?'f':'m')})});setTimeout(function(){if(!window.AISLIB||!AISLIB.gender)return;var g=AISLIB.gender.get();if(g)sync(g);else AISLIB.gender.ask(sync,{couple:false})},1500)})();</script>
+</body>
 </html>
