@@ -13,10 +13,17 @@ API (the server side adapter is app/providers/local_vton.py):
 
 One picture at a time (a GPU with 8 GB), at most 20 waiting jobs, the last 50 results are kept in memory. Jobs do not survive a restart.
 Bind 127.0.0.1 only. If a container cannot reach it that way, use --host 0.0.0.0 AND a token AND keep the port closed in the firewall.
+For a server outside this PC, reach it through a tunnel instead of opening the port: tools/start_local_vton_tunnel.sh (Cloudflare Tunnel) and
+docs/EXTERNAL_DEPLOYMENT_GUIDE.md. The tunnel address goes into the server's LOCAL_VTON_BASE_URL, the token into LOCAL_VTON_TOKEN.
+
+Restore step (VTON_RESTORE, on by default): the model redraws the whole picture, so the photo's own pixels are put back outside the clothing and
+always over the face, hair and hat (the parser's face/hair/hat/sunglasses labels plus a margin). If the parser cannot run, the head is kept from
+an uncropped top strip and the clothing is taken from a middle band, so a failure never quietly returns the model's redrawn face.
 """
 import argparse
 import hmac
 import io
+import logging
 import os
 import queue
 import re
@@ -36,6 +43,7 @@ KEEP_JOBS = 50
 _ID = re.compile(r"^[0-9a-f]{32}$")
 
 app = FastAPI(title="local-vton-service")
+_log = logging.getLogger("local-vton")
 _pipeline = None
 _token = ""
 _jobs: "OrderedDict[str, dict]" = OrderedDict()
@@ -104,6 +112,16 @@ def _set(job_id, **fields):
 # It also brings the full resolution of the photo back (the model answers at 576 x 768).
 _COVER_EXTRA = {"tops": ["arms"], "bottoms": ["legs"], "one-pieces": ["arms", "legs"]}
 
+# The head is protected a second time, on top of the clothing mask: the model happily paints a neck, a shoulder, a hood or a collar over the
+# chin and the hair, and a garment label that grew a little is enough to erase a face. These labels are always taken from the photo again.
+# The set differs between parser releases, so every name is looked up in LABELS_TO_IDS and the missing ones are skipped.
+_HEAD_LABELS = ("face", "hair", "hat", "sunglasses", "head")
+# Last resort when the parser cannot find a face at all (a bad photo, a label set without a face): the top of the picture, which is where a
+# head sits in the full-body photos this demo takes.
+_HEAD_TOP_SHARE = 0.18
+# Last resort when the parser fails completely: the band where the clothing of that category normally is, as (from, to) of the picture height.
+_GEOMETRIC_BAND = {"tops": (0.18, 0.70), "bottoms": (0.55, 0.99), "one-pieces": (0.18, 0.99)}
+
 
 _sr_model = None
 
@@ -134,35 +152,167 @@ def _sr_up(img: Image.Image, tile: int = 256, pad: int = 16) -> Image.Image:
     return Image.fromarray(r)
 
 
-def _restore(person: Image.Image, result: Image.Image, category: str, sr_on: bool = False) -> Image.Image:
+# The mask arithmetic below is plain numpy: the service needs no OpenCV, so the restore step can also be tested on a machine without it.
+
+
+def _labels_to_ids(names) -> list:
+    """The ids this parser build actually has for those labels; a name it does not know is skipped, never guessed."""
+    from fashn_human_parser import LABELS_TO_IDS
+    return sorted({LABELS_TO_IDS[n] for n in names if n in LABELS_TO_IDS})
+
+
+def _nearest(mask, w: int, h: int):
+    """Resize a label map to (w, h) without inventing ids between neighbours (OpenCV's INTER_NEAREST)."""
     import numpy as np
-    import cv2
-    from fashn_human_parser import BODY_COVERAGE_TO_LABELS, CATEGORY_TO_BODY_COVERAGE, LABELS_TO_IDS
-    hp = _pipeline.hp_model
+    m = np.asarray(mask)
+    if m.ndim == 3:
+        m = m[..., 0]
+    ys = (np.arange(h) * m.shape[0] // h).clip(0, m.shape[0] - 1)
+    xs = (np.arange(w) * m.shape[1] // w).clip(0, m.shape[1] - 1)
+    return m[ys][:, xs]
+
+
+def _dilate(mask, radius: int):
+    """Square max filter (the same shape as cv2.dilate with a (2r+1) kernel), separable, numpy only."""
+    import numpy as np
+    m = np.asarray(mask).astype(bool)
+    r = max(1, int(radius))
+    for axis in (0, 1):
+        if r >= m.shape[axis]:
+            continue
+        pad = [(0, 0), (0, 0)]
+        pad[axis] = (r, r)
+        p = np.pad(m, pad, mode="edge")
+        acc = m.copy()
+        n = m.shape[axis]
+        for d in range(1, r + 1):
+            hi = [slice(None), slice(None)]
+            lo = [slice(None), slice(None)]
+            hi[axis] = slice(d, d + n)
+            lo[axis] = slice(r - d, r - d + n)
+            acc |= p[tuple(hi)]
+            acc |= p[tuple(lo)]
+        m = acc
+    return m
+
+
+def _blur(mask, sigma: float):
+    """Gaussian blur of a 0..1 mask (separable, numpy only) - the feather that keeps the composite seam invisible."""
+    import numpy as np
+    sigma = max(0.5, float(sigma))
+    r = max(1, int(round(3 * sigma)))
+    x = np.arange(-r, r + 1, dtype=np.float32)
+    kernel = np.exp(-(x * x) / (2.0 * sigma * sigma))
+    kernel = (kernel / kernel.sum()).astype(np.float32)
+    out = np.asarray(mask).astype(np.float32)
+    for axis in (0, 1):
+        if r >= out.shape[axis]:
+            continue
+        pad = [(0, 0), (0, 0)]
+        pad[axis] = (r, r)
+        padded = np.pad(out, pad, mode="edge")
+        window = np.lib.stride_tricks.sliding_window_view(padded, kernel.size, axis=axis)
+        out = np.tensordot(window, kernel, axes=([-1], [0])).astype(np.float32)
+    return out
+
+
+def _parse(img: Image.Image, ids, w: int, h: int):
+    """Boolean map of the pixels this picture gives one of those labels."""
+    import numpy as np
+    seg = np.asarray(_pipeline.hp_model.predict(img))
+    if seg.shape != (h, w):
+        seg = _nearest(seg, w, h)
+    return np.isin(seg, ids)
+
+
+def _cover_mask(person: Image.Image, result: Image.Image, category: str):
+    """Where the model's clothing should replace the photo: the clothing labels of either picture, grown a little and feathered."""
+    import numpy as np
+    from fashn_human_parser import BODY_COVERAGE_TO_LABELS, CATEGORY_TO_BODY_COVERAGE
+    w, h = person.size
+    names = list(BODY_COVERAGE_TO_LABELS[CATEGORY_TO_BODY_COVERAGE[category]]) + _COVER_EXTRA[category]
+    ids = _labels_to_ids(names)
+    if not ids:
+        raise LookupError(f"the parser knows none of the labels {names}")
+    mask = _parse(person, ids, w, h) | _parse(result, ids, w, h)
+    k = max(3, int(round(min(w, h) / 160)))
+    return _blur(_dilate(mask, k // 2).astype(np.float32), max(1.5, min(w, h) / 400))
+
+
+def _head_guard_geometric(w: int, h: int):
+    """1.0 over the top of the picture, feathered: the face is not allowed to come from the model even when the parser found nothing."""
+    import numpy as np
+    guard = np.zeros((h, w), dtype=np.float32)
+    guard[:max(1, int(round(h * _HEAD_TOP_SHARE)))] = 1.0
+    return np.maximum(_blur(guard, max(2.0, min(w, h) / 300)), guard)
+
+
+def _head_guard(person: Image.Image, result: Image.Image):
+    """1.0 inside the face, hair and hat of either picture (so no model pixel may land there), feathered just outside the margin."""
+    import numpy as np
+    w, h = person.size
+    ids = _labels_to_ids(_HEAD_LABELS)
+    if not ids:
+        raise LookupError("the parser knows no face or hair label")
+    found = _parse(person, ids, w, h) | _parse(result, ids, w, h)
+    if not found.any():
+        raise LookupError("no face or hair in the pictures")
+    margin = max(7, int(round(min(w, h) / 60)))    # a few pixels around the face, so a collar or a hood line cannot creep onto the chin
+    hard = _dilate(found, margin // 2).astype(np.float32)
+    return np.maximum(_blur(hard, max(2.0, min(w, h) / 300)), hard)      # inside the margin exactly 1.0: the photo wins 100%
+
+
+def _compose(person: Image.Image, res: Image.Image, mask) -> Image.Image:
+    import numpy as np
+    m = mask[..., None]
+    out = np.asarray(res).astype(np.float32) * m + np.asarray(person).astype(np.float32) * (1.0 - m)
+    return Image.fromarray(np.clip(out + 0.5, 0, 255).astype(np.uint8))
+
+
+def _restore(person: Image.Image, result: Image.Image, category: str, sr_on: bool = False) -> Image.Image:
+    """The photo's pixels outside the garment, and always over the face / hair. Every step that can fail on its own is isolated."""
     w, h = person.size
     src = result
     if sr_on:
         try:
-            src = _sr_up(result)   # sharper garment area; falls back to the plain result if it fails
-        except Exception:
+            src = _sr_up(result)   # sharper garment area; the photo pixels come back over everything else below
+        except Exception as exc:   # no GPU memory, no weights file, no spandrel: a bigger picture is a bonus, not a requirement
+            _log.warning("super-resolution skipped (%s); using the model picture as it is", type(exc).__name__)
             src = result
     res = src.resize((w, h), Image.LANCZOS)
-    names = list(BODY_COVERAGE_TO_LABELS[CATEGORY_TO_BODY_COVERAGE[category]]) + _COVER_EXTRA[category]
-    ids = [LABELS_TO_IDS[n] for n in names]
+    mask = _cover_mask(person, result, category)      # raises when the parser cannot name the clothing at all
+    try:
+        head = _head_guard(person, result)
+    except Exception as exc:
+        _log.warning("face place not found (%s); keeping the top of the photo instead", type(exc).__name__)
+        head = _head_guard_geometric(w, h)
+    mask = mask * (1.0 - head)
+    return _compose(person, res, mask)
 
-    def parse(img):
-        seg = np.asarray(hp.predict(img))
-        if seg.shape != (h, w):
-            seg = cv2.resize(seg.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST)
-        return np.isin(seg, ids)
 
-    mask = parse(person) | parse(result)
-    k = max(3, int(round(min(w, h) / 160)))
-    mask = cv2.dilate(mask.astype(np.uint8), np.ones((k, k), np.uint8)).astype(np.float32)
-    sigma = max(1.5, min(w, h) / 400)
-    mask = cv2.GaussianBlur(mask, (0, 0), sigma)[..., None]
-    out = np.asarray(res).astype(np.float32) * mask + np.asarray(person).astype(np.float32) * (1.0 - mask)
-    return Image.fromarray(np.clip(out + 0.5, 0, 255).astype(np.uint8))
+def _geometric_restore(person: Image.Image, result: Image.Image, category: str) -> Image.Image:
+    """Photo pixels keep the head and everything outside the middle; the clothing band comes from the model. Used when the parser fails."""
+    import numpy as np
+    w, h = person.size
+    res = result.resize((w, h), Image.LANCZOS)
+    band = np.zeros((h, w), dtype=np.float32)
+    y0, y1 = _GEOMETRIC_BAND.get(category, _GEOMETRIC_BAND["tops"])
+    band[int(round(h * y0)):max(int(round(h * y0)) + 1, int(round(h * y1))), int(round(w * 0.08)):max(int(round(w * 0.08)) + 1, int(round(w * 0.92)))] = 1.0
+    mask = _blur(band, max(3.0, min(w, h) / 220)) * (1.0 - _head_guard_geometric(w, h))
+    return _compose(person, res, mask)
+
+
+def _restore_or_result(person: Image.Image, result: Image.Image, category: str, sr_on: bool = False) -> Image.Image:
+    """What the worker calls: a failure here must never hand back the model's redrawn face without a word in the log."""
+    try:
+        return _restore(person, result, category, sr_on)
+    except Exception as exc:
+        _log.warning("restore failed (%s); keeping the photo's head and background, taking the clothing from a middle band", type(exc).__name__)
+    try:
+        return _geometric_restore(person, result, category)
+    except Exception as exc:
+        _log.error("the fallback restore failed too (%s); returning the model picture unresolved", type(exc).__name__)
+        return result
 
 
 def _evict():
@@ -187,11 +337,8 @@ def _worker():
             result = _pipeline(person_image=person, garment_image=garment, category=category, **kw)
             out_img = result.images[0]
             if (opts.get("restore") or os.environ.get("VTON_RESTORE", "1")) in ("1", "true"):
-                try:
-                    out_img = _restore(person, out_img, category,
-                                       sr_on=(opts.get("sr") or os.environ.get("VTON_SR", "1")) in ("1", "true", True))
-                except Exception:   # never lose the result because of the extra step
-                    pass
+                out_img = _restore_or_result(person, out_img, category,
+                                             sr_on=(opts.get("sr") or os.environ.get("VTON_SR", "1")) in ("1", "true", True))
             buf = io.BytesIO()
             out_img.save(buf, format="PNG")
             with _lock:
@@ -255,6 +402,7 @@ if __name__ == "__main__":
     ap.add_argument("--port", type=int, default=8900)
     ap.add_argument("--token", default=os.environ.get("VTON_SERVICE_TOKEN", ""))
     a = ap.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")   # the restore step says what it skipped here
     _token = a.token
     from fashn_vton import TryOnPipeline
     _pipeline = TryOnPipeline(weights_dir=a.weights_dir)
