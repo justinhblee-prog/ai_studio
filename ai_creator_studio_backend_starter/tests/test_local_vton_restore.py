@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+import time
 import types
 from pathlib import Path
 
@@ -160,6 +161,27 @@ def test_even_a_broken_fallback_does_not_raise(service, parser, monkeypatch):
     monkeypatch.setattr(service, "_geometric_restore", broken)
     result = model_result()
     assert service._restore_or_result(photo(), result, "tops") is result      # the job still answers, and the log says why
+
+
+def test_the_feather_is_a_separable_gaussian(service):
+    mask = np.zeros((40, 30), dtype=np.float32)
+    mask[18:22, 13:17] = 1.0
+    out = service._blur(mask, 2.0)
+    assert out.shape == mask.shape and out.dtype == np.float32
+    assert abs(float(out.sum()) - 16.0) < 0.02, "a blur must not lose or add weight (the 4x4 block is 16 pixels)"
+    assert out[20, 14] < 1.0, "the block centre must be softened, not kept at 1"
+    assert 0.0 < out[20, 17] < 1.0, "just outside the block the feather has to be part way"
+    assert out[20, 17] > out[20, 19] > 0.0, "the feather has to fall off with distance"
+
+
+def test_a_phone_sized_picture_is_meted_out_tap_by_tap(service):
+    """The old sliding-window blur asked numpy for a 6M x 61 float array (1.4 GB) on this size and a 5.4 GB one on a 24 MP photo."""
+    big = np.zeros((2000, 3000), dtype=np.float32)
+    big[900:1100, 1400:1600] = 1.0
+    started = time.time()
+    out = service._blur(big, 6.0)
+    assert out.shape == big.shape and 0.0 < out[1000, 1500] <= 1.01
+    assert time.time() - started < 60.0
 
 
 def test_the_restore_runs_without_opencv(service):

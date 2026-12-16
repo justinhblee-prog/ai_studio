@@ -196,6 +196,25 @@ def _dilate(mask, radius: int):
     return m
 
 
+def _conv1d(a, kernel, axis: int):
+    """One separable pass of a 1D kernel along an axis, accumulated kernel tap by kernel tap.
+
+    A sliding-window view would be one line, but numpy copies it for the multiply: a 24 MP photo (4000x6000) then asks for a 5.4 GB array and the
+    restore dies on a picture a phone takes. Tap by tap touches one array of the picture's size, so the memory stays bounded at any size."""
+    import numpy as np
+    n = a.shape[axis]
+    r = kernel.size // 2
+    pad = [(0, 0)] * a.ndim
+    pad[axis] = (r, r)
+    padded = np.pad(a, pad, mode="edge")
+    out = np.zeros_like(a)
+    for i, tap in enumerate(kernel):
+        window = [slice(None)] * a.ndim
+        window[axis] = slice(i, i + n)
+        out += tap * padded[tuple(window)]
+    return out
+
+
 def _blur(mask, sigma: float):
     """Gaussian blur of a 0..1 mask (separable, numpy only) - the feather that keeps the composite seam invisible."""
     import numpy as np
@@ -208,11 +227,7 @@ def _blur(mask, sigma: float):
     for axis in (0, 1):
         if r >= out.shape[axis]:
             continue
-        pad = [(0, 0), (0, 0)]
-        pad[axis] = (r, r)
-        padded = np.pad(out, pad, mode="edge")
-        window = np.lib.stride_tricks.sliding_window_view(padded, kernel.size, axis=axis)
-        out = np.tensordot(window, kernel, axes=([-1], [0])).astype(np.float32)
+        out = _conv1d(out, kernel, axis)
     return out
 
 
