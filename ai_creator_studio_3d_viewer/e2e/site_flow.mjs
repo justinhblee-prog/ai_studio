@@ -5,13 +5,14 @@
 // copy, so catalog garments have no picture - this flow asserts the flow, never that an image is non-blank).
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from './harness.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const SITE = resolve(here, '..', '..', 'site');
+const readdir = dir => readdirSync(dir);
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary' };
 if (!existsSync(join(SITE, 'en', 'studio-3d.html'))) throw new Error('site/ is missing (see site/README.md)');
 
@@ -50,6 +51,43 @@ try {
   page.on('pageerror', e => pageErrors.push(String(e.message || e).slice(0, 300)));
   const $ = id => page.locator('#' + id);
   const renders = () => page.evaluate(() => AISLIB.all().filter(x => x.kind === 'render').length);
+
+
+  // ---------- the pictures a static host has to answer ----------
+  // The site asks for its pictures as /_blob/<hash> (the demo server answers those addresses itself). A static host has no code to do that, so
+  // site/_redirects and site/vercel.json carry the mapping (tools/pages/gen_blob_routes.py). This is the step whose absence left the models
+  // blank on a static host: 36 model entries pointed at an address that no folder answered, because the full-size pictures live in _blob_hires.
+  await run('every /_blob/ picture address maps to a file the copy really has (the 36 model photos included)', async () => {
+    const rules = new Map();
+    for (const line of readFileSync(join(SITE, '_redirects'), 'utf8').split('\n')) {
+      const parts = line.trim().split(/\s+/);
+      if (parts.length >= 2 && parts[0].startsWith('/')) rules.set(parts[0], parts[1]);
+    }
+    const resolve = address => {
+      const to = rules.get(address);
+      assert.ok(to, `no rule for ${address}`);
+      const file = join(SITE, to.replace(/^\//, ''));
+      assert.ok(existsSync(file) && statSync(file).size > 0, `${address} -> ${to} is missing or empty`);
+    };
+    const lib = readFileSync(join(SITE, 'assets', 'lib.js'), 'utf8');
+    const models = [...lib.matchAll(/kind:'model'[^\n]*?src:'\/_blob\/([0-9a-f]{32})'[^\n]*?full:'\/_blob\/([0-9a-f]{32})'/g)];
+    assert.equal(models.length, 36, 'the library should list 36 models');
+    for (const m of models) { resolve(`/_blob/${m[1]}`); resolve(`/_blob/${m[2]}`); }
+    // every other picture address the pages and scripts ask for has to resolve too (a shared script can be included from any folder)
+    const addresses = new Set();
+    for (const folder of ['', 'ko', 'en', 'assets']) {
+      for (const name of readdir(join(SITE, folder))) {
+        if (!/\.(html|js)$/.test(name)) continue;
+        const text = readFileSync(join(SITE, folder, name), 'utf8');
+        for (const hit of text.matchAll(/["']((?:\.\.\/)*)(\/)?_blob\/([0-9a-f]{32})["']/g)) {
+          const prefixes = hit[2] || hit[1] ? [''] : folder === 'assets' ? ['', 'ko', 'en'] : [folder];
+          for (const prefix of prefixes) addresses.add(`/${prefix ? prefix + '/' : ''}_blob/${hit[3]}`);
+        }
+      }
+    }
+    for (const address of addresses) resolve(address);
+    console.log(`      picture addresses checked: ${addresses.size}, rules in site/_redirects: ${rules.size}`);
+  });
 
   // ---------- 3D studio ----------
   await run('3D studio opens with a session: stage, canvas, library tabs, no script error', async () => {
@@ -137,6 +175,43 @@ try {
     const last = await page.evaluate(() => JSON.parse(localStorage.getItem('ais_usage') || '[]').pop());
     assert.equal(last.service, 'tryon'); assert.equal(last.status, 'blocked');
     assert.equal(await $('resbox').evaluate(e => e.hidden), true, 'no result is shown without a server');
+  });
+
+  // ---------- connecting an engine server from the public pages ----------
+  // On a static host there is no engine behind the pages, so the person using the site puts the server's https address in themselves. This
+  // checks that the panel on the try-on page saves it to this browser and that "test connection" really reaches a server (a stub here).
+  await run('try-on page: an engine server address is saved in this browser and the connection test reaches it', async () => {
+    const stub = createServer((req, res) => {
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Allow-Headers', 'Authorization');
+      res.setHeader('Content-Type', 'application/json');
+      if (req.url === '/health') return res.end(JSON.stringify({ ok: true, version: 'e2e' }));
+      if (req.url === '/v1/auth/me') {
+        if (req.headers.authorization === 'Bearer e2e-token') return res.end(JSON.stringify({ user_id: 'e2e-owner' }));
+        res.statusCode = 401; return res.end('{}');
+      }
+      res.statusCode = 404; res.end('{}');
+    }).listen(4783, '127.0.0.1');
+    try {
+      await page.goto(`${ORIGIN}/ko/tryon-studio.html`);
+      await page.evaluate(() => { try { localStorage.removeItem('ais_engine_conn'); } catch (e) {} });
+      await page.goto(`${ORIGIN}/ko/tryon-studio.html`);
+      const panel = page.locator('[data-ais-engine-conn] details');
+      await panel.waitFor({ state: 'attached', timeout: 15000 });
+      await panel.locator('summary').evaluate(e => e.click());
+      const fields = panel.locator('input');
+      await fields.nth(0).fill('http://127.0.0.1:4783');
+      await fields.nth(1).fill('ws-e2e');
+      await fields.nth(2).fill('e2e-token');
+      await panel.locator('button').nth(1).evaluate(e => e.click());
+      await page.waitForFunction(() => /연결되었습니다/.test((document.querySelector('[data-ais-engine-conn] [role=status]') || {}).textContent || ''), null, { timeout: 15000 });
+      const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ais_engine_conn') || 'null'));
+      assert.equal(saved && saved.base, 'http://127.0.0.1:4783', 'the address was not saved in this browser');
+      assert.equal(await page.evaluate(() => window.AIS_LIVE_CONFIG && AIS_LIVE_CONFIG.base), 'http://127.0.0.1:4783', 'the page did not take the saved address');
+      await panel.locator('button').nth(2).evaluate(e => e.click());      // and clearing it leaves no setting behind
+      assert.equal(await page.evaluate(() => localStorage.getItem('ais_engine_conn')), null);
+      assert.equal(await page.evaluate(() => window.AIS_LIVE_CONFIG), null);
+    } finally { stub.close(); }
   });
 
   await run('nothing left this machine, and no script error on either screen', async () => {

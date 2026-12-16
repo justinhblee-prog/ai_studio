@@ -1,12 +1,24 @@
 """Turns the committed site/ folder into something a plain static host (GitHub Pages under /<repo>/) can serve.
- - '/_blob/<hash>' (picture ids that the demo server answers) -> the real file under _blob_cat/ or _blob_local/
+ - '/_blob/<hash>' (picture ids that the demo server answers) -> the real file under _blob_hires/, _blob_cat/ or _blob_local/;
+   a model whose thumbnail picture is missing is answered with that model's full-size picture, as tools/run_demo.py does
  - root-absolute picture paths get a runtime prefix (AISROOT), so the site works under a sub-path as well as at a domain root
+ They are also listed in site/_redirects and site/vercel.json (tools/pages/gen_blob_routes.py) for Cloudflare Pages and Vercel,
+ which serve the committed folder as it is and need the mapping as rules instead of this script.
 usage: build_pages.py <extracted site dir>"""
 import re, sys, json, pathlib
 out = pathlib.Path(sys.argv[1])
-cat = {p.stem: "_blob_cat/" + p.name for p in (out / "_blob_cat").glob("*") if p.is_file()}
-loc = {p.stem: "_blob_local/" + p.name for p in (out / "_blob_local").glob("*") if p.is_file()}
-mp = {**loc, **cat}
+
+def stem_map(folder):
+    return {p.stem: folder + "/" + p.name for p in (out / folder).glob("*") if p.is_file()}
+
+cat, loc, hi = stem_map("_blob_cat"), stem_map("_blob_local"), stem_map("_blob_hires")
+mp = {**loc, **cat, **hi}
+lib = (out / "assets" / "lib.js")
+if lib.is_file():
+    for m in re.finditer(r"kind:'model'[^\n]*?src:'/_blob/([0-9a-f]{32})'[^\n]*?full:'/_blob/([0-9a-f]{32})'", lib.read_text(encoding="utf-8", errors="replace")):
+        thumb, full = m.group(1), m.group(2)          # the thumbnail and the full picture must show the same person
+        if thumb not in mp and full in mp:
+            mp[thumb] = mp[full]
 (out / "assets" / "blobmap.js").write_text("window.AISMAP=" + json.dumps(mp, separators=(",", ":")) + ";window.AISBLOB=function(h){return (window.AISROOT||'/')+(window.AISMAP[h]||('_blob_cat/'+h+'.webp'))};\n", encoding="utf-8")
 re_qabs = re.compile(r"""(["'])/_blob/([0-9a-f]{32})\1""")
 re_dyn = re.compile(r"""(["'])/_blob/\1\s*\+\s*([A-Za-z_][\w.\[\]]*)""")

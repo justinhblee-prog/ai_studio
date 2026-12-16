@@ -1,0 +1,36 @@
+# Cloudflare Pages headers for the static site copy (site/).
+# Pages reads this file from the published folder; it is not used by other hosts (see docs/EXTERNAL_DEPLOYMENT_GUIDE.md).
+# No Content-Security-Policy here on purpose: the pages carry inline scripts of their own (the studios) and load three.js, so a policy that
+# would actually protect anything has to be written and tested against the whole site first. Everything below is safe for what the pages do.
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Cross-Origin-Opener-Policy: same-origin-allow-popups
+  Cross-Origin-Resource-Policy: cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+
+# The front-end talks to the engine server at another address (an https:// backend, or a tunnel to the PC). That is a normal cross-origin
+# request from a page; the server has to allow this site's origin in APP_CORS_ORIGINS (docs/EXTERNAL_DEPLOYMENT_GUIDE.md).
+
+/*.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/*
+  Cache-Control: public, max-age=300, must-revalidate
+
+/img/*
+  Cache-Control: public, max-age=86400
+
+/_blob_cat/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/_blob_local/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/_blob_hires/*
+  Cache-Control: public, max-age=31536000, immutable
