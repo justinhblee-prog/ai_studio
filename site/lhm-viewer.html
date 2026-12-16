@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>LHM++ viewer (non-commercial demo)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>html,body{margin:0;height:100%;background:#fff;color:#333;font-family:sans-serif}
+#msg{position:fixed;left:12px;top:10px;font-size:13px;z-index:5;background:rgba(255,255,255,.8);padding:2px 8px;border-radius:8px}#c{position:fixed;inset:0}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","@mkkellogg/gaussian-splats-3d":"https://cdn.jsdelivr.net/npm/@mkkellogg/gaussian-splats-3d@0.4.6/build/gaussian-splats-3d.module.js"}}</script>
+</head><body><div id="c"></div><div id="msg"></div>
+<script type="module">
+import * as GS from "@mkkellogg/gaussian-splats-3d";
+const q = new URLSearchParams(location.search);
+const EN = q.get("lang") === "en";
+const T = EN ? {load: "Loading…", ok: "Drag to rotate · scroll to zoom", err: "Failed: "} : {load: "불러오는 중…", ok: "드래그로 회전 · 휠로 확대", err: "실패: "};
+const msg = document.getElementById("msg");
+msg.textContent = T.load;
+const url = q.get("ply") || "";
+const viewer = window.viewer = new GS.Viewer({rootElement: document.getElementById("c"), cameraUp: [0, 1, 0], initialCameraPosition: [0, -0.45, +(q.get("cz") || 2.6)], initialCameraLookAt: [0, -0.45, 0], sharedMemoryForWorkers: false, gpuAcceleratedSort: false, selfDrivenMode: true, useBuiltInControls: true});
+try {
+  await viewer.addSplatScene(url, {format: GS.SceneFormat.Ply, showLoadingUI: false, splatAlphaRemovalThreshold: +(q.get("th") || 5), progressiveLoad: false});
+  viewer.renderer.setClearColor(0xffffff, 1);
+  viewer.start();
+  msg.textContent = T.ok;
+  window.__ok = true;
+} catch (e) { msg.textContent = T.err + e; window.__err = String(e); }
+</script></body></html>

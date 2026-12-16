@@ -21,7 +21,7 @@ class CreateTryOnJob(BaseModel):
     garment_image_url: Optional[HttpUrl] = None
     model_item_id: Optional[str] = Field(default=None, min_length=4, max_length=80)
     garment_item_id: Optional[str] = Field(default=None, min_length=4, max_length=80)
-    category: Literal["tops", "bottoms", "one-pieces", "outerwear", "auto"] = "auto"
+    category: Literal["tops", "bottoms", "one-pieces", "outerwear", "hat", "bag", "auto"] = "auto"
     mode: Literal["performance", "balanced", "quality"] = "balanced"
     resolution: Literal["1k", "2k", "4k"] = "2k"
     output_format: Literal["png", "jpeg"] = "png"

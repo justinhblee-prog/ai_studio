@@ -1,5 +1,6 @@
 import ipaddress
 import os
+import re
 import uuid
 import fcntl
 from contextlib import contextmanager
@@ -49,6 +50,28 @@ def _validate_output_url(url: str) -> None:
     except ValueError:
         pass
 
+LOCAL_VTON_PSEUDO_HOST = "local-vton.invalid"   # reserved name (RFC 2606); the PC engine's result is named with it so it passes the HTTPS reference checks
+_LOCAL_VTON_RESULT_PATH = re.compile(r"^/result/[0-9a-f]{32}\.png$")
+
+
+def _local_vton_real_url(url: str) -> str | None:
+    """Demo only: map the pseudo-host reference to the operator-configured LOCAL_VTON_BASE_URL. None = not a local engine reference.
+    Nothing is mapped unless PROVIDER_MODE is local_vton and the base address is set, and only the exact result path shape is accepted."""
+    parsed = urlparse(url)
+    if (parsed.hostname or "") != LOCAL_VTON_PSEUDO_HOST:
+        return None
+    if config.PROVIDER_MODE != "local_vton" or not config.LOCAL_VTON_BASE_URL:
+        raise OutputStoreError("The local engine output host is not enabled.")
+    try:
+        port = parsed.port
+    except ValueError:
+        port = -1
+    if (parsed.scheme != "https" or parsed.username or parsed.password or port is not None
+            or parsed.query or parsed.fragment or not _LOCAL_VTON_RESULT_PATH.match(parsed.path)):
+        raise OutputStoreError("Invalid local engine output reference.")
+    return config.LOCAL_VTON_BASE_URL + parsed.path
+
+
 def _detect_image(content_type: str, data: bytes) -> str:
     media_type = (content_type or "").split(";", 1)[0].strip().lower()
     if media_type not in IMAGE_SIGNATURES:
@@ -61,7 +84,11 @@ def _detect_image(content_type: str, data: bytes) -> str:
     return extension
 
 async def save_provider_output_artifact(url: str, job_id: str, attempt_id: str) -> tuple[str, str]:
-    _validate_output_url(url)
+    local_url = _local_vton_real_url(url)
+    if local_url is not None:
+        url = local_url
+    else:
+        _validate_output_url(url)
     config.OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     chunks = []
     size = 0

@@ -20,11 +20,13 @@ from datetime import datetime, timezone
 MOCK_PROVIDER = "mock"
 # Estimated provider price per job in USD (FASHN virtual try-on v1.6: 1 credit = $0.075, per the provider's documentation, not verified by a
 # live call). Unknown providers are counted at the higher default so the cap errs on the safe side.
-UNIT_COST_USD = {"fashn": 0.075}
+UNIT_COST_USD = {"fashn": 0.075, "local_vton": 0.0}
 DEFAULT_UNIT_COST_USD = 0.10
 # Providers that charge for a request even when it fails. FASHN documents that failed requests consume no credits, so a failed FASHN job is not
 # counted as spend (documentation-based, not verified by a live call). Unknown providers are assumed to bill failures: the cap errs on the safe side.
-BILLS_FAILED_JOBS = {"fashn": False}
+BILLS_FAILED_JOBS = {"fashn": False, "local_vton": False}
+# Providers that never spend money (no paid call): the money caps do not apply to them.
+NO_SPEND_PROVIDERS = (MOCK_PROVIDER, "local_vton")
 
 
 def bills_failed(provider: str) -> bool:
@@ -72,7 +74,7 @@ def stop_at(limit: int) -> int:
 
 def enforce_in_transaction(conn, job: dict, now: datetime | None = None) -> None:
     """Call inside the job-creating write transaction so concurrent creators serialize."""
-    if job.get("provider") == MOCK_PROVIDER:
+    if job.get("provider") in NO_SPEND_PROVIDERS:
         return
     if kill_switch_on():
         raise CostCapExceeded("AI_JOBS_DISABLED", "AI generation is temporarily disabled.")

@@ -321,7 +321,7 @@ window.AIS=window.AIS||{};AIS.assist={run:run,interpret:interpret,controls:contr
 })();
 
 /* 전체 화면(wide)용 왼쪽 접이식 메뉴 + 현재 작업실 표시 */
-(function(){function build(){var side=document.querySelector('.appshell>.side');if(!side||document.querySelector('.ws-rail'))return;var links=[].slice.call(side.querySelectorAll('a[href]'));if(!links.length)return;
+(function(){function build(){var side=document.querySelector('.appshell>.side');if(!side||document.querySelector('.ws-rail'))return;/*v147 모든 작업 화면 전체 화면*/if(document.body.hasAttribute('data-app')&&!document.body.hasAttribute('data-nowide'))document.body.classList.add('wide');var links=[].slice.call(side.querySelectorAll('a[href]'));if(!links.length)return;
  var here=(location.pathname.split('/').pop()||'').toLowerCase(),cur=null;
  var r=document.createElement('nav');r.className='ws-rail';r.setAttribute('aria-label',document.documentElement.lang==='ko'?'작업실 메뉴':'Workroom menu');
  links.forEach(function(a){var h=(a.getAttribute('href')||'').split('#')[0].split('?')[0].toLowerCase(),b=document.createElement('a');b.href=a.getAttribute('href');var ic=a.querySelector('svg');b.innerHTML=(ic?ic.outerHTML:'<i></i>')+'<span>'+a.textContent.trim()+'</span>';if(h&&h===here){b.className='on';cur=a.textContent.trim()}r.appendChild(b)});

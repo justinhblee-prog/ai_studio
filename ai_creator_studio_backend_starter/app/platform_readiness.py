@@ -61,10 +61,10 @@ def build_platform_readiness() -> dict[str, Any]:
         },
         {
             "id": "ai_provider",
-            "status": "partial" if provider == "mock" or (provider == "fashn" and fashn_key_configured) else "blocked",
+            "status": "partial" if provider in ("mock", "local_vton") or (provider == "fashn" and fashn_key_configured) else "blocked",
             "selected_provider": provider,
             "provider_secret_configured": fashn_key_configured,
-            "detail": "Mock mode verifies workflow only; no real generation is claimed." if provider == "mock" else "Provider configuration is present; real paid generation still requires an explicitly approved live test." if fashn_key_configured else "Selected real provider has no configured credential.",
+            "detail": "Self-hosted PC engine (demo only): real images, never production eligible." if provider == "local_vton" else "Mock mode verifies workflow only; no real generation is claimed." if provider == "mock" else "Provider configuration is present; real paid generation still requires an explicitly approved live test." if fashn_key_configured else "Selected real provider has no configured credential.",
         },
         {
             "id": "vercel_preview",

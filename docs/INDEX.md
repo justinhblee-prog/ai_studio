@@ -19,6 +19,7 @@
 | `ENGINE_SPEED.md` | 엔진 속도·해상도 측정표 (G-7·G-8) — 2026-12-01 첫 측정 | 이 PC(Docker Desktop, CPU, GPU 없음)에서 `scripts/mh_render.py`를 직접 돌린 시간(초). 합계 = 장면 준비+옷+그림 전체, 그림 = 렌더만. **GitHu… |
 | `ERROR_CODES.md` | 오류 코드 → 안내 문구 표 (자동 생성 — 직접 고치지 않음) | 버전 `2026-11-17.1`. 원본은 `ai_creator_studio_backend_starter/app/error_catalog.py`, 같은 내용을 `GET /v1/error-catalog… |
 | `EVENTS_DESIGN.md` | 이벤트·웹훅 설계 초안 (B-18, 초안 — 아무것도 연결되지 않음) | 코드: `ai_creator_studio_backend_starter/app/events.py`, 시험: `tests/test_events.py`. 발송·구독 저장·비밀 관리는 **아직 없음**(결… |
+| `EXTERNAL_DEPLOYMENT_GUIDE.md` | 외부 배포 안내 — Cloudflare Pages(웹) + Render(서버) + PC 시착 엔진(터널) | 기준: 브랜치 `local-vton-provider`. 이 문서는 **절차**이고, 저장소에 준비된 파일은 아래와 같다. 실제로 Cloudflare·Render 계정에 올려 본 것은 아니다 |
 | `FEATURE_SCOPE_STATUS.md` | AI CREATOR STUDIO — Current Feature Scope | **As of BUILD-00151.** This is the current product-scope reference. Older BUILD-00093/00096 notes describe the… |
 | `GARMENT_DEFORM.md` | 의류 메시 변형 맞춤 (R-ENGINE-03b · 트랙 A 1단계) | `app/garment_deform.py` — `garment.v1` 의류(GLB + 사이즈표, `app/garments.py`)를 **기본 인체(`app/base_models.py`)에 몸 치수를… |
 | `GARMENT_FIT.md` | 상의 껍데기 맞춤 (R-ENGINE-03a · 트랙 A 1단계) | `ai_creator_studio_backend_starter/app/garment_fit.py` — 레인 2의 치수 마네킹(`app/mannequin.py`) 둘레에 **상의 껍데기**를 씌워 한… |
@@ -30,6 +31,7 @@
 | `LAUNCH_CHECKLIST.md` | 출시 체크리스트 (제한된 B2B 파일럿) — 증거 유무 표 | > **초판 2026-11-09, 11/28에 갱신할 것.** 저장소에는 별도의 출시 기준 문서가 없어서 **항목은 이 세션이 구성한 것**이다(법률 항목은 `docs/project-design/i… |
 | `LAUNCH_STATUS.md` | LAUNCH STATUS | > 이 파일은 2026-11-09 세션에서 **새로 만들었다**. 이전에는 저장소의 어느 브랜치와 로컬 파일시스템에도 `docs/LAUNCH_STATUS.md`가 없었다(검색으로 확인). 따라서 이… |
 | `LIBRARY_OPERATIONS.md` | 기본 자산 라이브러리 운영 안내 (항목 추가·수정·내리기) | 대상: 이미지와 표(manifest)만 준비하면 되는 비개발자 운영 담당. 명령 실행은 개발 PC에서 개발 창이 하거나, 아래 순서를 그대로 따라 할 수 있습니다. |
+| `LOCAL_ENGINE_DEMO_20261205.md` | 로컬 엔진 데모 작업 기록 (2026-12-03 ~ 12-05) | 브랜치 `local-vton-provider` (GitHub: justinhblee-prog/ai_studio). 작업 폴더 `C:\dev\ai_studio_wt\local_vton`. |
 | `MARKET_CONTRACT.md` | 마켓 연결 계약표 (`AIS_API.market.*`) — R-064 | 범위: **결제 없는 부분**만. 구매·정산·환불·수수료·통화는 **결정 대기라 서버에 없음**(`price`는 0 이상의 정수 자리일 뿐, 통화 필드 없음 — 홈페이지는 지금 "KRW"로 표시하지… |
 | `ONBOARDING.md` | 개발자 온보딩 — 10분 안에 로컬 API 띄우기 (B-21) | 목표: 저장소를 받은 사람이 **명령 몇 개로** 무료 mock 모드의 API를 띄우고 응답을 확인한다. 외부 AI 서비스·유료 호출·Supabase/Vercel·공유 DB는 **쓰지 않는다**(전… |
 | `OPS_READ_CONTRACT.md` | 운영자 읽기 계약표 (`AIS_API.ops.*`) — R-066 | 범위: 운영 화면이 **읽기만** 하는 경로. 쓰기(정지·설정·공지 등)는 R-052 결정 대기라 서버에 **없음**. |

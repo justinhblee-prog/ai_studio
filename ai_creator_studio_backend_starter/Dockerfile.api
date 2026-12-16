@@ -1,0 +1,27 @@
+# API-only image of the engine server, for a host that has no GPU and no Blender: Render / Railway / Fly.io (docs/EXTERNAL_DEPLOYMENT_GUIDE.md).
+#
+#   docker build -f ai_creator_studio_backend_starter/Dockerfile.api -t ai-studio-api ai_creator_studio_backend_starter
+#   docker run --rm -p 8000:8000 -e PROVIDER_MODE=fashn -e FASHN_API_KEY=... ai-studio-api
+#
+# It is the same application as Dockerfile (app/main.py); what is left out is the 3D engine (bpy + Blender + MakeHuman, ~1.5 GB), which those
+# hosts cannot render anyway. Without it RENDER3D_ENABLED stays off and the 3D render routes answer 409 RENDER3D_CLOSED — the try-on, photo,
+# library and market routes work. Needed files and data live in folders (ASSET_STORAGE_DIR, ASSET_DATABASE_PATH, OUTPUT_DIR, LIBRARY_STORAGE_DIR),
+# so the host needs a disk that survives a restart (a Render disk, a Railway volume) or the data is gone on the next deploy.
+FROM python:3.12-slim-bookworm
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends libgomp1 \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY app app
+COPY scripts scripts
+ENV PYTHONUNBUFFERED=1 \
+    OUTPUT_DIR=/data/outputs \
+    ASSET_STORAGE_DIR=/data/private_assets \
+    ASSET_DATABASE_PATH=/data/assets.sqlite3 \
+    LIBRARY_STORAGE_DIR=/data/library_assets \
+    DATABASE_BACKEND=sqlite
+VOLUME /data
+# The host decides the port (Render and Railway pass PORT); 8000 is what a local `docker run -p 8000:8000` uses.
+EXPOSE 8000
+CMD ["sh", "-c", "python -m uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

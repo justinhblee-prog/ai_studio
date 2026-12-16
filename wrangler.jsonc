@@ -1,0 +1,9 @@
+{
+  // Cloudflare Pages project for the static site copy in site/ (docs/EXTERNAL_DEPLOYMENT_GUIDE.md).
+  // Deploy:   npx wrangler pages deploy            (uses pages_build_output_dir below)
+  // Preview:  npx wrangler pages dev               (serves site/ with the _redirects / _headers rules applied)
+  // The name must be free in the account; Pages creates the project on the first deploy, or use an existing project's name.
+  "name": "ai-studio-site",
+  "compatibility_date": "2026-12-01",
+  "pages_build_output_dir": "site"
+}
