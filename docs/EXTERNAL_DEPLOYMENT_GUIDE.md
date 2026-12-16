@@ -179,7 +179,9 @@ PC·터널이 필요 없다. 호출은 유료이고, 엔진 라이선스 검토 
 
 확인하지 않음: Cloudflare Pages·Render·Railway·Fly.io 에 실제로 올린 결과, 실제 FASHN 유료 호출, 실제 GPU에서의 얼굴 유지 눈검사
 (이 환경에는 GPU·파서 가중치·Cloudflare 계정이 없다). 그림 주소 매핑과 패널 동작은 e2e 로 확인했지만, 호스트의 `_redirects` 처리 결과는
-`npx wrangler pages dev` 로 한 번 보는 것이 좋다.
+`npx wrangler pages dev` 로 한 번 보는 것이 좋다. `tools/start_local_vton_tunnel.ps1` 은 이 환경에 PowerShell 이 없어 **실행해 보지 못했고**
+(문법·흐름만 검토), `.sh` 도 cloudflared 가 없어 **터널이 실제로 열리는 것까지는 확인하지 못했다**(토큰 생성·엔진 기동·/health 대기까지의
+흐름만 코드로 검토). 두 스크립트는 처음 쓸 때 터널 주소가 실제로 찍히는지 눈으로 확인한다.
 
 ## 10. 검사 명령
 
