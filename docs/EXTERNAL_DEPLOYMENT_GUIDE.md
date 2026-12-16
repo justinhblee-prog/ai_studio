@@ -177,11 +177,15 @@ PC·터널이 필요 없다. 호출은 유료이고, 엔진 라이선스 검토 
 
 ## 9. 이번에 확인한 것 / 확인하지 않은 것
 
-확인함(로컬): `tools/pages/gen_blob_routes.py --check` 통과(795개 주소), `ai_creator_studio_3d_viewer/e2e/site_flow.mjs` 12/12
-(그중 3개가 이번 추가: 그림 주소 795개 전부 파일 존재, 모델 36명의 썸네일·전체 주소, 엔진 패널 저장·연결 시험·지움),
-`layout_flow.mjs` 13/13, `test_local_vton_restore.py` 7개, 백엔드 pytest 및 docs 색인 검사(§10 명령).
+확인함(로컬): `tools/pages/gen_blob_routes.py --check` 통과(795개 주소), `ai_creator_studio_3d_viewer/e2e/site_flow.mjs` 10/10
+(단계 수는 그대로 두고 두 확인을 기존 단계에 넣었다 — 그림 주소 795개가 모두 실제 파일로 풀리는지·모델 36명의 썸네일과 전체 주소,
+엔진 패널의 저장·연결 시험·지움). 또 `_redirects`/`_headers` 는 wrangler 3.114.0 이 `Parsed 795 valid redirect rules` /
+`Parsed 8 valid header rules` 로 읽었다(형식 확인). `layout_flow.mjs` 13/13, `test_local_vton_restore.py` 9개,
+그 밖에 정적 서버에서 `/_blob/<해시>` 로 모델 사진이 1920px 로 실제로 떠오르는 것(브라우저 `naturalWidth` 확인),
+백엔드 pytest 및 docs 색인 검사(§10 명령).
 
-확인하지 않음: Cloudflare Pages·Render·Railway·Fly.io 에 실제로 올린 결과, 실제 FASHN 유료 호출, 실제 GPU에서의 얼굴 유지 눈검사
+확인하지 않음: Cloudflare Pages·Render·Railway·Fly.io 에 실제로 올린 결과(wrangler 의 로컬 dev 서버는 이 환경에서 포트가 열리지 않아
+화면 확인까지는 못 했다 — 규칙 파일 파싱까지만), 실제 FASHN 유료 호출, 실제 GPU에서의 얼굴 유지 눈검사
 (이 환경에는 GPU·파서 가중치·Cloudflare 계정이 없다). 그림 주소 매핑과 패널 동작은 e2e 로 확인했지만, 호스트의 `_redirects` 처리 결과는
 `npx wrangler pages dev` 로 한 번 보는 것이 좋다. `tools/start_local_vton_tunnel.ps1` 은 이 환경에 PowerShell 이 없어 **실행해 보지 못했고**
 (문법·흐름만 검토), `.sh` 도 cloudflared 가 없어 **터널이 실제로 열리는 것까지는 확인하지 못했다**(토큰 생성·엔진 기동·/health 대기까지의
