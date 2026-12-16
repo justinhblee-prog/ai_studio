@@ -30,6 +30,7 @@
 | `LAUNCH_CHECKLIST.md` | 출시 체크리스트 (제한된 B2B 파일럿) — 증거 유무 표 | > **초판 2026-11-09, 11/28에 갱신할 것.** 저장소에는 별도의 출시 기준 문서가 없어서 **항목은 이 세션이 구성한 것**이다(법률 항목은 `docs/project-design/i… |
 | `LAUNCH_STATUS.md` | LAUNCH STATUS | > 이 파일은 2026-11-09 세션에서 **새로 만들었다**. 이전에는 저장소의 어느 브랜치와 로컬 파일시스템에도 `docs/LAUNCH_STATUS.md`가 없었다(검색으로 확인). 따라서 이… |
 | `LIBRARY_OPERATIONS.md` | 기본 자산 라이브러리 운영 안내 (항목 추가·수정·내리기) | 대상: 이미지와 표(manifest)만 준비하면 되는 비개발자 운영 담당. 명령 실행은 개발 PC에서 개발 창이 하거나, 아래 순서를 그대로 따라 할 수 있습니다. |
+| `LOCAL_ENGINE_DEMO_20261205.md` | 로컬 엔진 데모 작업 기록 (2026-12-03 ~ 12-05) | 브랜치 `local-vton-provider` (GitHub: justinhblee-prog/ai_studio). 작업 폴더 `C:\dev\ai_studio_wt\local_vton`. |
 | `MARKET_CONTRACT.md` | 마켓 연결 계약표 (`AIS_API.market.*`) — R-064 | 범위: **결제 없는 부분**만. 구매·정산·환불·수수료·통화는 **결정 대기라 서버에 없음**(`price`는 0 이상의 정수 자리일 뿐, 통화 필드 없음 — 홈페이지는 지금 "KRW"로 표시하지… |
 | `ONBOARDING.md` | 개발자 온보딩 — 10분 안에 로컬 API 띄우기 (B-21) | 목표: 저장소를 받은 사람이 **명령 몇 개로** 무료 mock 모드의 API를 띄우고 응답을 확인한다. 외부 AI 서비스·유료 호출·Supabase/Vercel·공유 DB는 **쓰지 않는다**(전… |
 | `OPS_READ_CONTRACT.md` | 운영자 읽기 계약표 (`AIS_API.ops.*`) — R-066 | 범위: 운영 화면이 **읽기만** 하는 경로. 쓰기(정지·설정·공지 등)는 R-052 결정 대기라 서버에 **없음**. |

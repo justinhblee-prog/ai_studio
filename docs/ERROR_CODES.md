@@ -129,6 +129,13 @@
 | `LIBRARY_TAGS_INVALID` | library | error | 태그 형식이 올바르지 않습니다. | The tags are not valid. |
 | `LIBRARY_TAG_TOO_LONG` | library | error | 태그가 너무 깁니다. | A tag is too long. |
 | `LIBRARY_THUMBNAIL_KIND` | library | error | 이 항목에는 미리보기 그림을 올릴 수 없습니다. | A preview picture cannot be set for this item. |
+| `LOCAL_I23D_BAD_ANSWER` | general | error | 로컬 3D 엔진이 결과 파일을 돌려주지 않았습니다. 다시 시도해 주세요. | The local 3D engine did not return a result file. Please try again. |
+| `LOCAL_I23D_HTTP_ERROR` | general | error | 로컬 3D 엔진이 요청을 거절했습니다. 잠시 뒤 다시 시도해 주세요. | The local 3D engine refused the request. Please try again shortly. |
+| `LOCAL_I23D_UNREACHABLE` | general | error | 로컬 3D 엔진에 연결하지 못했습니다. 엔진이 켜져 있는지 확인해 주세요. | The local 3D engine could not be reached. Please check that the engine is running. |
+| `LOCAL_VTON_BAD_ANSWER` | general | error | 로컬 시착 엔진의 응답을 알아볼 수 없습니다. | The answer from the local try-on engine could not be read. |
+| `LOCAL_VTON_HTTP_ERROR` | general | error | 로컬 시착 엔진이 요청을 거절했습니다. 잠시 뒤 다시 시도해 주세요. | The local try-on engine refused the request. Please try again shortly. |
+| `LOCAL_VTON_INPUT_UNAVAILABLE` | general | error | 시착에 쓸 사진을 불러오지 못했습니다. 사진을 다시 골라 주세요. | A picture for the try-on could not be read. Please choose the picture again. |
+| `LOCAL_VTON_UNREACHABLE` | general | error | 로컬 시착 엔진에 연결하지 못했습니다. 엔진이 켜져 있는지 확인해 주세요. | The local try-on engine could not be reached. Please check that the engine is running. |
 | `LOOKBOOK_ENTITY_MISSING_OR_CROSS_WORKSPACE` | lookbook | error | 다른 작업공간의 항목이거나 없는 항목입니다. | That item belongs to another workspace or does not exist. |
 | `LOOKBOOK_IMAGE_ASSET_REQUIRED` | lookbook | error | 룩북에는 그림 파일이 필요합니다. | A lookbook needs picture files. |
 | `MARKET_AI_FLAG_REQUIRED` | market | error | AI로 만든 것인지 예/아니오로 표시해 주세요. | Please say whether this was made with AI (yes or no). |
