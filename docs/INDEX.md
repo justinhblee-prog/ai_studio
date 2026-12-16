@@ -19,6 +19,7 @@
 | `ENGINE_SPEED.md` | 엔진 속도·해상도 측정표 (G-7·G-8) — 2026-12-01 첫 측정 | 이 PC(Docker Desktop, CPU, GPU 없음)에서 `scripts/mh_render.py`를 직접 돌린 시간(초). 합계 = 장면 준비+옷+그림 전체, 그림 = 렌더만. **GitHu… |
 | `ERROR_CODES.md` | 오류 코드 → 안내 문구 표 (자동 생성 — 직접 고치지 않음) | 버전 `2026-11-17.1`. 원본은 `ai_creator_studio_backend_starter/app/error_catalog.py`, 같은 내용을 `GET /v1/error-catalog… |
 | `EVENTS_DESIGN.md` | 이벤트·웹훅 설계 초안 (B-18, 초안 — 아무것도 연결되지 않음) | 코드: `ai_creator_studio_backend_starter/app/events.py`, 시험: `tests/test_events.py`. 발송·구독 저장·비밀 관리는 **아직 없음**(결… |
+| `EXTERNAL_DEPLOYMENT_GUIDE.md` | 외부 배포 안내 — Cloudflare Pages(웹) + Render(서버) + PC 시착 엔진(터널) | 기준: 브랜치 `local-vton-provider`. 이 문서는 **절차**이고, 저장소에 준비된 파일은 아래와 같다. 실제로 Cloudflare·Render 계정에 올려 본 것은 아니다 |
 | `FEATURE_SCOPE_STATUS.md` | AI CREATOR STUDIO — Current Feature Scope | **As of BUILD-00151.** This is the current product-scope reference. Older BUILD-00093/00096 notes describe the… |
 | `GARMENT_DEFORM.md` | 의류 메시 변형 맞춤 (R-ENGINE-03b · 트랙 A 1단계) | `app/garment_deform.py` — `garment.v1` 의류(GLB + 사이즈표, `app/garments.py`)를 **기본 인체(`app/base_models.py`)에 몸 치수를… |
 | `GARMENT_FIT.md` | 상의 껍데기 맞춤 (R-ENGINE-03a · 트랙 A 1단계) | `ai_creator_studio_backend_starter/app/garment_fit.py` — 레인 2의 치수 마네킹(`app/mannequin.py`) 둘레에 **상의 껍데기**를 씌워 한… |

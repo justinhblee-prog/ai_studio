@@ -1,0 +1,46 @@
+# Render Blueprint (https://render.com/docs/blueprint-spec) for the engine server. See docs/EXTERNAL_DEPLOYMENT_GUIDE.md.
+#
+#   Render dashboard -> New -> Blueprint -> pick this repository -> Apply.
+#   The web service builds ai_creator_studio_backend_starter/Dockerfile.api (the API without Blender/bpy) and answers /health.
+#   Railway and Fly.io work the same way with the same Dockerfile; only the commands differ (in the guide).
+#
+# Values marked `sync: false` are secrets or addresses of this deployment: Render asks for them on the first apply and keeps them out of git.
+services:
+  - type: web
+    name: ai-studio-api
+    runtime: docker
+    region: singapore
+    # `starter` is the smallest paid instance and the smallest one that allows a disk. `free` works for a quick look, but then there is no disk:
+    # the library pictures and the database are lost on every deploy or restart.
+    plan: starter
+    dockerfilePath: ./ai_creator_studio_backend_starter/Dockerfile.api
+    dockerContext: ./ai_creator_studio_backend_starter
+    healthCheckPath: /health
+    autoDeploy: false            # a deploy follows a merge into main, not every push to a branch
+    envVars:
+      - key: PROVIDER_MODE
+        value: fashn              # fashn = the paid API (needs FASHN_API_KEY); local_vton = the PC engine through LOCAL_VTON_BASE_URL
+      - key: FASHN_API_KEY
+        sync: false
+      - key: PUBLIC_API_BASE_URL
+        sync: false               # this service's own https address, e.g. https://ai-studio-api.onrender.com (the provider fetches the inputs here)
+      - key: LOCAL_VTON_BASE_URL
+        sync: false               # e.g. https://engine.example.com from tools/start_local_vton_tunnel.sh; leave empty when PROVIDER_MODE=fashn
+      - key: LOCAL_VTON_TOKEN
+        sync: false               # the same value the tunnel script prints; empty only when the tunnel is on this machine's loopback
+      - key: APP_CORS_ORIGINS
+        sync: false               # the site's own address, e.g. https://ai-studio-site.pages.dev (no trailing slash, comma separated for more)
+      - key: ASSET_API_TOKENS
+        sync: false               # bearer token -> user id, e.g. "long-random-token:owner-1" (the site's engine panel uses that token)
+      - key: ASSET_SIGNING_SECRET
+        generateValue: true
+      - key: ASSET_REQUIRE_RIGHTS_CONFIRMATION
+        value: "1"
+      - key: RENDER3D_ENABLED
+        value: "0"                # the 3D render engine needs Blender/bpy: off on this host
+      - key: LEGAL_REQUIRE_ACCEPTANCE
+        value: "0"
+    disk:
+      name: ais-data
+      mountPath: /data
+      sizeGB: 5
