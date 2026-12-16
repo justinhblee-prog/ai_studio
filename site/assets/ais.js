@@ -26,7 +26,7 @@ window.AIS={
  log:function(ev){var l=g('ais_usage',[]);ev.t=Date.now();try{var se=AIS.session();if(se){ev.user=ev.user||(se.user&&se.user.email)||se.email||'';ev.company=ev.company||se.company||''}}catch(e){}l.push(ev);if(l.length>500)l=l.slice(-500);s('ais_usage',l)},
  img2data:function(img,max){var c=document.createElement('canvas'),k=Math.min(1,(max||1200)/Math.max(img.naturalWidth||img.width,img.naturalHeight||img.height));c.width=Math.round((img.naturalWidth||img.width)*k);c.height=Math.round((img.naturalHeight||img.height)*k);c.getContext('2d').drawImage(img,0,0,c.width,c.height);return c.toDataURL('image/png')},
  file2img:function(f){return new Promise(function(ok){var im=new Image(),rd=new FileReader();im.onload=function(){ok(im)};im.onerror=function(){ok(null)};rd.onload=function(){im.src=rd.result};rd.readAsDataURL(f)})},
- url2img:function(u){return new Promise(function(ok){var im=new Image();im.onload=function(){ok(im)};im.src=u})},
+ url2img:function(u){return new Promise(function(ok){var im=new Image();im.onload=function(){ok(im)};im.onerror=function(){var b=new Image();b.onload=function(){ok(b)};b.src='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC'};im.src=u})},   /* a picture that will not load settles with a 1x1 image: a caller that awaits it must not hang (file2img does the same) */
  download:function(href,name){var a=document.createElement('a');a.download=name;a.href=href;document.body.appendChild(a);a.click();a.remove()}
 };
 

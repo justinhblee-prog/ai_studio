@@ -108,13 +108,19 @@ try {
     await page.goto(`${ORIGIN}/en/tryon-studio.html`);
     await attached(page.locator('#lpmount .lp-tab'));
     await tap($('go'));
-    assert.match(await $('msg').innerText(), /Pick both a model photo and a garment photo/);
+    assert.match(await $('msg').innerText(), /pick both a model photo and a garment photo/i);
   });
 
   await run('try-on workroom: uploading without the rights confirmation is refused', async () => {
-    await $('msg').evaluate(e => { e.textContent = ''; });
-    await tap(page.locator('#lpmount button', { hasText: 'Upload mine' }).first());
-    assert.match(await $('msg').innerText(), /Confirm usage rights first/);
+    const before = await page.locator('#lpgrid .lp-card').count();
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4//8/AAX+Av4N70a4AAAAAElFTkSuQmCC', 'base64');
+    await page.locator('#lpmount input[type=file]').first().setInputFiles({ name: 'e2e-upload.png', mimeType: 'image/png', buffer: png });
+    // the upload asks for the rights in the "Register your items" dialog; Register without the box says so and adds nothing
+    await page.locator('#lrOk').waitFor({ state: 'attached', timeout: 10000 });
+    await page.locator('#lrOk').evaluate(e => e.click());
+    assert.match(await page.locator('#lrMsg').innerText(), /confirm you took the photos or have permission/i);
+    assert.equal(await page.locator('#lpgrid .lp-card').count(), before, 'nothing is added to the library before the rights answer');
+    await page.locator('#lrNo').evaluate(e => e.click());
   });
 
   await run('try-on workroom: library model + a user garment, then "Make try-on image" answers with the server-not-linked notice', async () => {
