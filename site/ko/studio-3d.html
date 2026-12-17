@@ -206,7 +206,7 @@ var curK=null,curF='all',q='';
 function lib(k){var A=AISLIB.all();
  if(k==='top')return A.filter(function(x){return x.kind==='garment'&&TOPT[x.id]&&TOPT[x.id]!=='dress'});
   if(k==='dress')return A.filter(function(x){return x.kind==='garment'&&TOPT[x.id]==='dress'});
-  if(k==='pose')return A.filter(function(x){return x.kind==='pose'});
+  if(k==='pose')return (AISLIB.posesFor?AISLIB.posesFor():A.filter(function(x){return x.kind==='pose'}));
  if(k==='bot')return A.filter(function(x){return x.kind==='garment'&&BOTT[x.id]});
  if(k==='prop')return A.filter(function(x){return x.kind==='prop'});
  if(k==='bg')return A.filter(function(x){return x.kind==='bg'}).concat(window.AISCAT&&AISCAT.cats.bg?AISCAT.cats.bg.items.map(function(x){var f=x.id.replace(/^bg-/,'');return {id:x.id,name:KO?x.ko:x.en,src:'../img/cat/bg-'+f+'.webp',full:'../img/cat/bg-'+f+'.webp'}}).filter(function(x){return !A.some(function(y){return y.src===x.src})}):[]);

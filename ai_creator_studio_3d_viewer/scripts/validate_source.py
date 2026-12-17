@@ -201,3 +201,9 @@ for label, passed in checks.items():
 if not all(checks.values()):
     raise SystemExit(1)
 print(f"{len(checks)} structural checks passed")
+
+# The pose catalogue of the static site (site/assets/lib.js): the women's 15 and the men's 15, the one look rule, the
+# gender split and the workrooms that use it. Kept in its own file so the 30 sentences stay readable; it runs here so the
+# same `npm run test:source` command checks the site pages too.
+import runpy
+runpy.run_path(str(Path(__file__).resolve().parent / "test_pose_catalog_contract.py"), run_name="__main__")
