@@ -75,7 +75,7 @@ function tabs(m){var t=el('div','lg-tabs');TABS.forEach(function(x){var n=x[0]==
  if(st.tab==='cat'){[['f',T('여성','Female')],['m',T('남성','Male')],['c',T('커플','Couple')]].forEach(function(x){var b=el('button','chip lg-ty',x[1]);b.type='button';b.setAttribute('aria-pressed',st.type===x[0]);b.onclick=function(){st.type=x[0];if(window.AISLIB&&AISLIB.gender)AISLIB.gender.set(x[0]);draw()};s.appendChild(b)});s.appendChild(el('i','lg-dv'));
   CATS.forEach(function(k){if(!C[k])return;var b=el('button','chip',nm(C[k]));b.type='button';b.setAttribute('aria-pressed',st.cat===k);if(AISCAT.get()[k])b.classList.add('picked');b.onclick=function(){st.cat=k;st.pick=null;closeD();draw()};s.appendChild(b)})}
  if(s.children.length)m.appendChild(s)}
-var G=null;function grid(){if(!G)return;G.innerHTML='';var L=list();if(!L.length){G.appendChild(el('p','lg-empty',AISLIB.scope&&AISLIB.scope()==='ours'?T('우리 자료가 아직 없습니다. 위의 "우리 자료 올리기"로 등록하세요.','No items of yours yet. Use "Upload ours" above.'):T('맞는 항목이 없습니다.','No matching items.')));return}L.forEach(function(x){G.appendChild(card(x))})}
+var G=null;function grid(){if(!G)return;G.innerHTML='';var L=list();if(!L.length){G.appendChild(el('p','lg-empty',AISLIB.scope&&AISLIB.scope()==='ours'?T('우리 자료가 아직 없습니다. 위의 "우리 자료 올리기"로 등록하세요.','No items of yours yet. Use "Upload ours" above.'):T('이 조건에 맞는 자료가 없습니다. 성별(여성·남성·커플)이나 검색어, 종류를 바꿔 보세요.','No items match this. Try another gender (female, male, couple), search word or type.')));return}L.forEach(function(x){G.appendChild(card(x))})}
 /* 오른쪽 상세 창 */
 var D=null;
 function openD(x){if(!D){D=el('aside','lg-detail');document.body.appendChild(D)}var isCat=!!x._c,a=x.attrs||{};
