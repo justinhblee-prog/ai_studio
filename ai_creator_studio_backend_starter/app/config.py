@@ -57,6 +57,24 @@ def asset_api_tokens() -> dict[str, str]:
     return result
 
 APP_CORS_ORIGINS = tuple(origin.strip() for origin in os.getenv("APP_CORS_ORIGINS", "").split(",") if origin.strip())
+# First-party browser apps that may call this API cross-origin (exact origins, never a wildcard). The NEXUS workspace
+# (justinhblee-prog/nexus_ai) calls /health and /v1/* from its own Vercel origin with the same bearer token, so its origin
+# is allowed without the operator having to repeat it in APP_CORS_ORIGINS. PREVIEW_ALLOWED_ORIGINS (signed image links,
+# R-035) stays limited to the origins the operator configures for this application.
+FIRST_PARTY_CORS_ORIGINS = ("https://neural-network-justinhblee-9540.vercel.app",)
+
+
+def cors_allow_origins(app_origins: tuple[str, ...], first_party: tuple[str, ...] = FIRST_PARTY_CORS_ORIGINS) -> tuple[str, ...]:
+    """Exact, de-duplicated CORS allowlist: first-party apps first, then APP_CORS_ORIGINS."""
+    values: list[str] = []
+    for origin in (*first_party, *app_origins):
+        normalized = origin.strip().rstrip("/")
+        if normalized and normalized not in values:
+            values.append(normalized)
+    return tuple(values)
+
+
+CORS_ALLOW_ORIGINS = cors_allow_origins(APP_CORS_ORIGINS)
 # R-035: image protection. Signed preview links may only be fetched by pages of this application: when allowed origins are configured
 # (APP_CORS_ORIGINS) a request must carry a matching Origin or Referer header (PREVIEW_REQUIRE_ORIGIN=0 switches the check off).
 PREVIEW_REQUIRE_ORIGIN = env_flag_default_on(os.getenv("PREVIEW_REQUIRE_ORIGIN"))
