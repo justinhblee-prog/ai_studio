@@ -149,7 +149,7 @@ function applyLib(s){window.__lastSel=s;
  else if(_lastGlb){_lastGlb=null;mannequin()}
  if(!g3){
   var fp={},touched=false,up=false;
-  var m=s.model[0];if(m){touched=true;if(MAL[m]||SKN[m]!=null||HAIR[m]!=null){fp.g=MAL[m]?'m':'f';fp.skin=SKN[m]||0;var h=HAIR[m];fp.hs=h==null?-1:h;fp.hc=(m==='m4')?0xd0d0da:-1}else up=true}
+  var m=s.model[0];if(m){touched=true;if(MAL[m]||SKN[m]!=null||HAIR[m]!=null){fp.g=MAL[m]?'m':'f';fp.skin=SKN[m]||0;var h=HAIR[m];fp.hs=h==null?-1:h;fp.hc=(m==='m4')?0xd0d0da:-1;/*the photo model's gender is the shared choice too: the library then lists that gender's clothes*/try{if(window.AISLIB&&AISLIB.gender&&AISLIB.gender.get()!==fp.g)AISLIB.gender.set(fp.g)}catch(_e){}}else up=true}
   s.garment.forEach(function(id){var it=AISLIB.get(id);if(!it)return;touched=true;var c=it.attrs&&it.attrs.color?hx(it.attrs.color):null;if(TOPT[id]){fp.ts=TOPT[id];if(c!=null)fp.top=c}else if(BOTT[id]){fp.bs=BOTT[id];if(c!=null)fp.bot=c}else up=true});
   if(s.prop.length){touched=true;var ax=0;s.prop.forEach(function(id){if(PRB[id])ax|=PRB[id];else if(PRN[id]!==undefined)notes.push(1)});fp.ax=ax}
   if(touched){FIG.set(fp);mannequin()}
