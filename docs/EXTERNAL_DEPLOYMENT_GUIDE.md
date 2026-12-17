@@ -97,7 +97,8 @@ curl -s -X POST https://<서비스>.onrender.com/v1/workspaces \
 화면에는 "연결 안 됨"만 보인다(오류 내용은 브라우저가 감춘다). 그래서:
 
 - `APP_CORS_ORIGINS=https://<프로젝트>.pages.dev` (끝 슬래시 없이, 여러 개는 쉼표로. 미리보기 배포 주소도 쓰려면 그것도 추가)
-- 같은 목록이 **서명된 미리보기 그림**(R-035)의 출처 검사에도 쓰인다(`PREVIEW_ALLOWED_ORIGINS`) — 목록이 비어 있으면 그 검사는 꺼진다.
+- NEXUS 워크스페이스(`https://neural-network-justinhblee-9540.vercel.app`)는 같은 API를 브라우저에서 호출하는 1차 앱이라 `app/config.py`의 `FIRST_PARTY_CORS_ORIGINS`에 내장되어 있어 `APP_CORS_ORIGINS`에 따로 넣지 않아도 CORS가 허용된다(정확한 출처만, 와일드카드 없음).
+- 같은 목록이 **서명된 미리보기 그림**(R-035)의 출처 검사에도 쓰인다(`PREVIEW_ALLOWED_ORIGINS`) — 목록이 비어 있으면 그 검사는 꺼진다. 내장 1차 출처는 이 그림 출처 검사에는 더해지지 않는다.
 - 확인: 브라우저 개발자도구 콘솔에서 `fetch('https://<서비스>.onrender.com/health').then(r=>r.json())` — 값이 보이면 통과,
   `CORS` 오류면 목록에 그 사이트 주소가 없는 것이다.
 

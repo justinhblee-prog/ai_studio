@@ -192,10 +192,10 @@ app.include_router(error_catalog_router)
 app.include_router(lookbook_drafts_router)
 app.include_router(products_router)
 app.include_router(project_products_router)
-if config.APP_CORS_ORIGINS:
+if config.CORS_ALLOW_ORIGINS:
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=list(config.APP_CORS_ORIGINS),
+        allow_origins=list(config.CORS_ALLOW_ORIGINS),
         allow_credentials=False,
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],

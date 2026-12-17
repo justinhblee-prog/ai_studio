@@ -29,7 +29,7 @@ services:
       - key: LOCAL_VTON_TOKEN
         sync: false               # the same value the tunnel script prints; empty only when the tunnel is on this machine's loopback
       - key: APP_CORS_ORIGINS
-        sync: false               # the site's own address, e.g. https://ai-studio-site.pages.dev (no trailing slash, comma separated for more)
+        sync: false               # the site's own address, e.g. https://ai-studio-site.pages.dev (no trailing slash, comma separated for more). The NEXUS workspace origin is always allowed in app/config.py.
       - key: ASSET_API_TOKENS
         sync: false               # bearer token -> user id, e.g. "long-random-token:owner-1" (the site's engine panel uses that token)
       - key: ASSET_SIGNING_SECRET
