@@ -233,7 +233,16 @@ var POSES=[
 ['pm14','하이넥·칼라 세우기','Collar up','Close-up portrait gently pulling up the collar of a fine-knit turtleneck or wool coat around his neck, sharp eyes looking directly into the lens.','collar',0],
 ['pm15','선글라스·디카 소품 활용','Sunglasses and camera','Candid editorial shot sliding sleek sunglasses slightly down the bridge of his nose or holding a compact vintage metallic camera, effortless cool attitude.','camera',0]
 ];
-POSES.forEach(function(p){var u=poseFig(p[4]);add({id:p[0],kind:'pose',name:KO?p[1]:p[2],ko:p[1],en:p[2],src:u,full:u,origin:'ai',prompt:p[3],fullbody:!!p[5],attrs:{type:T('포즈','Pose'),g:p[0].charAt(1)==='f'?'f':'m'}})});
+/* v186: every one of the 30 poses shows a real shoot photograph (2026-12-18). The line drawing stays as the
+   fallback for a picture the copy does not carry, and it is still what poseFig() draws. */
+var POSEPIC={
+ pf01:'/_blob/778a1b3bb6631ed44f9d04d48da8be20',pf02:'/_blob/87a9a59d1303d5c2a46fa5b62e07010f',pf03:'/_blob/8c5289d70206b263c424621137caccaf',pf04:'/_blob/1b51d6515195c9a2c569b4b91d2aa211',pf05:'/_blob/c2ecd148e48f6b7f254ffed30a165778',
+ pf06:'/_blob/96aa7a6ef2fe49325fe8704b2dd8e0aa',pf07:'/_blob/3006d3b5df1ddd8c8ef2847da403758b',pf08:'/_blob/8a13bddca4b8e6c39dc1914092009cc3',pf09:'/_blob/d9fdd3340d7e091be81603971508b9d1',pf10:'/_blob/9576b4c83791a6e4778d94309f1e1943',
+ pf11:'/_blob/37b3d8f8d8bef272be81d567f90141c8',pf12:'/_blob/67a1ff6a9a05db0844063637a1321405',pf13:'/_blob/e2eef8fc6e2a561f3446502c4e00a47e',pf14:'/_blob/f5c90bf58e68d466501f833bd31cd830',pf15:'/_blob/b9ad67987b1d53141d3734786e8d5af2',
+ pm01:'/_blob/e73f80f914cabe5da9c3943562475d1b',pm02:'/_blob/ea5f380a86d0f49dd1a91be30df00c6a',pm03:'/_blob/0d58f5315f4e039daf4bf314f9ad0765',pm04:'/_blob/7a72e45e862f36f18e17c3aecfd0a9db',pm05:'/_blob/d312de14939af8ba1718c340d7347641',
+ pm06:'/_blob/695a826ebf256cd507801102db0e7a85',pm07:'/_blob/e549fd787f8b4d298d96abfcae6c18e7',pm08:'/_blob/d7eb6fb5da79855964879d9f60b42abe',pm09:'/_blob/d5a9f8a28a30e2c36b5b7057356ad342',pm10:'/_blob/10a67b01497a42a2e97c6f232659eefd',
+ pm11:'/_blob/75c386783a9bee308ac982a6609de7cd',pm12:'/_blob/b26be6c6d14a6675c9be770b7b180fd8',pm13:'/_blob/182267ed06c2e17c89198d624f2b4f99',pm14:'/_blob/2d32d4f895618af56c5113fe0152c7ec',pm15:'/_blob/b797a90fd64e725e8f4d8445eeabb010'};
+POSES.forEach(function(p){var u=poseFig(p[4]),ph=POSEPIC[p[0]]||u;add({id:p[0],kind:'pose',name:KO?p[1]:p[2],ko:p[1],en:p[2],src:ph,full:ph,origin:'ai',prompt:p[3],fullbody:!!p[5],attrs:{type:T('포즈','Pose'),g:p[0].charAt(1)==='f'?'f':'m'}})});
 var UK='ais_lib_user';
 
 /* Saved results: the full-size picture lives in IndexedDB (no 5 MB limit); localStorage keeps a small preview (src) and the flag idb:1 */
