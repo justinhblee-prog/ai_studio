@@ -80,6 +80,9 @@ def refs() -> dict[str, set[str]]:
                 add("en", h)
             else:
                 add(path.parent.relative_to(SITE).as_posix(), h)
+        # lib.js lists the default garments as ['tee',name,en,type,'#color',season,hash] and builds '/_blob/'+hash at run time
+        for m in re.finditer(r"\['\w+','[^']*','[^']*','[^']*','#[0-9a-fA-F]{6}','[^']*','([0-9a-f]{32})'\]", text):
+            add("", m.group(1))
     return found
 
 
