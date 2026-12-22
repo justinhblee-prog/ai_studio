@@ -58,7 +58,7 @@ const checkPictureAddresses = () => {
   };
   const lib = readFileSync(join(SITE, 'assets', 'lib.js'), 'utf8');
   const models = [...lib.matchAll(/kind:'model'[^\n]*?src:'\/_blob\/([0-9a-f]{32})'[^\n]*?full:'\/_blob\/([0-9a-f]{32})'/g)];
-  assert.equal(models.length, 36, 'the library should list 36 models');
+  assert.equal(models.length, 54, 'the library should list 54 models (36 + 18 ChatGPT photo models, 2026-12-22/23)');
   for (const m of models) { resolve(`/_blob/${m[1]}`); resolve(`/_blob/${m[2]}`); }
   // every other picture address the pages and scripts ask for has to resolve too (a shared script can be included from any folder)
   const addresses = new Set();
