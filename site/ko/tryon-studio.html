@@ -17,8 +17,9 @@
 <script src="../assets/ais.js"></script>
 <script src="../assets/lib.js"></script>
 <style>/*v204 옷 바꾸기*/.edbody{margin-top:8px}.edsw{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.edsw button{aspect-ratio:1;border-radius:8px;border:2px solid var(--line,#ddd);cursor:pointer;padding:0}.edsw button[aria-pressed=true]{border-color:var(--violet,#5e6ad2);box-shadow:0 0 0 2px #5e6ad244}.edcard{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.edcard button{border:2px solid var(--line,#ddd);border-radius:8px;background:var(--bg-2,#f6f5fa);padding:0;cursor:pointer;overflow:hidden;font-size:12px;color:inherit}.edcard button[aria-pressed=true]{border-color:var(--violet,#5e6ad2)}.edcard i{display:block;height:44px}.edcard span{display:block;padding:4px 2px}.edrow{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px}.edrow input[type=range]{flex:1}</style>
-<style id="tz-layout">.dstage>.pk-sel{height:0;min-height:0;margin:0;padding:0;flex-direction:column;flex-wrap:nowrap;overflow:visible;pointer-events:none;gap:6px;z-index:30;position:relative;left:176px;top:10px}.dstage>.pk-sel .pk-hint{display:none}.dstage>.pk-sel .pk-si{pointer-events:auto;width:54px}.dst-h>.ws-fsb{position:static!important;margin:0 0 0 10px!important;flex:none;border:0!important;border-radius:999px!important;padding:8px 16px!important;background:#1f1b3a!important;color:#fff!important;font:600 13px system-ui,sans-serif!important;cursor:pointer;opacity:1;white-space:nowrap}body.ws-full .dst-h>.ws-fsb{position:fixed!important;top:12px!important;right:16px!important;z-index:2147482000!important}</style><style>html.ais-rest #pm{visibility:hidden}</style><script>try{if(sessionStorage.getItem('ais_tryon_state_v1')){document.documentElement.classList.add('ais-rest');setTimeout(function(){document.documentElement.classList.remove('ais-rest')},4500)}}catch(e){}</script></head>
-<body data-app="1"><script>/*v149 깜빡임 방지*/try{if(localStorage.getItem('ais_session'))document.body.classList.add('wide')}catch(e){}</script>
+<style id="tz-layout">.dstage>.pk-sel{height:0;min-height:0;margin:0;padding:0;flex-direction:column;flex-wrap:nowrap;overflow:visible;pointer-events:none;gap:6px;z-index:30;position:relative;left:176px;top:10px}.dstage>.pk-sel .pk-hint{display:none}.dstage>.pk-sel .pk-si{pointer-events:auto;width:54px}.dst-h>.ws-fsb{position:static!important;margin:0 0 0 10px!important;flex:none;border:0!important;border-radius:999px!important;padding:8px 16px!important;background:#1f1b3a!important;color:#fff!important;font:600 13px system-ui,sans-serif!important;cursor:pointer;opacity:1;white-space:nowrap}body.ws-full .dst-h>.ws-fsb{position:fixed!important;top:12px!important;right:16px!important;z-index:2147482000!important}</style><style>html.ais-rest #pm{visibility:hidden}</style><script>try{if(sessionStorage.getItem('ais_tryon_state_v1')){document.documentElement.classList.add('ais-rest');setTimeout(function(){document.documentElement.classList.remove('ais-rest')},4500)}}catch(e){}</script><link rel="stylesheet" href="../assets/lavender.css">
+</head>
+<body data-app="1" class="lv-theme"><script>/*v149 깜빡임 방지*/try{if(localStorage.getItem('ais_session'))document.body.classList.add('wide')}catch(e){}</script>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
 <header class="nav"><div class="wrap nav-in">
   <a class="brand" href="index.html"><img class="blogo" src="../assets/logo-96.png" srcset="../assets/logo-96.png 1x,../assets/logo-192.png 2x" width="32" height="32" alt="">AI CREATOR STUDIO</a>
@@ -31,26 +32,168 @@
   <details class="mnav"><summary aria-label="메뉴">☰</summary><div class="mpanel"><a href="about.html"><b>소개</b></a><a href="services.html"><b>기능 소개</b></a><a href="workspace.html"><b>작업실</b></a><a href="studio.html">· Photo Studio</a><a href="tryon-studio.html">· Virtual Try-on</a><a href="character-studio.html">· Character Studio</a><a href="studio-3d.html">· 3D Studio</a><a href="studio-video.html">· Video Studio</a><a href="market.html">· Marketplace</a><a href="pilot.html">요금·오픈 안내</a><a href="faq.html">자주 묻는 질문</a><a href="contact.html">문의</a><a href="ops-login.html">운영자 로그인</a></div></details>
 </div></header>
 <div class="pvband">이 사이트의 사람 이미지는 AI로 만든 이미지입니다. <a href="ai-disclosure.html">자세히</a></div>
-<main id="main"><div class="page-head"><div class="wrap"><div class="eyebrow">작업실</div><h1>Virtual Try-on</h1><p>모델 사진에 의류 사진을 입혀 착용 이미지를 만듭니다.</p></div></div><div class="wrap"><nav class="mr-tabs" aria-label="모델 작업실 메뉴"><a href="character-studio.html">모델 만들기</a><a href="tryon-studio.html" aria-current="page">옷 입히기</a><span class="mr-tip">한 곳에서 모델을 만들고 옷을 입힙니다.</span></nav></div>
-<section style="padding-block:24px 56px"><div class="wrap" style="max-width:min(96vw,1880px)">
-<div class="demo tryon3">
-<aside class="dctl lpwrap">
- <div class="lpt">라이브러리에서 골라 입혀 보기</div>
- <label class="chk"><input type="checkbox" id="rights"> <span>직접 찍었거나 사용 허락을 받은 사진입니다</span></label>
- <label class="chk"><input type="checkbox" id="person"> <span>사람이 나온 사진입니다</span></label>
- <label class="chk"><input type="checkbox" id="consent"> <span>사진 속 인물의 동의를 받았습니다</span></label>
- <div id="lpmount"></div>
- <div class="lpt" style="margin-top:16px">기본 모델 (3D · 남·여)</div>
- <canvas id="figCv" width="240" height="320" style="width:100%;max-width:240px;aspect-ratio:3/4;border-radius:10px;background:#eceaf2"></canvas>
- <div class="row"><button class="btn btn-ghost sm" id="fgf" type="button">여성</button><button class="btn btn-ghost sm" id="fgm" type="button">남성</button><select id="flook" aria-label="look"><option value="0">기본</option><option value="1">재킷</option><option value="2">원피스/반팔</option></select><select id="fskin" aria-label="skin"><option value="0">밝은 피부</option><option value="1">중간 피부</option><option value="2">진한 피부</option><option value="3">어두운 피부</option></select></div><div class="row"><select id="fts" aria-label="상의"><option value="tee">티셔츠</option><option value="tank">민소매</option><option value="long">긴팔</option><option value="jacket">재킷</option><option value="dress">원피스</option></select><select id="fbs" aria-label="하의"><option value="pants">바지</option><option value="shorts">반바지</option><option value="skirt">치마</option></select><select id="fhs" aria-label="머리"><option value="-1">머리 자동</option><option value="0">긴 머리</option><option value="1">단발</option><option value="2">짧은 머리</option><option value="3">올림</option></select></div><div class="chips" id="facs" aria-label="액세서리"></div><div class="row"><label class="fld">상의 <input type="color" id="ftop"></label><label class="fld">하의 <input type="color" id="fbot"></label><label class="fld">포인트 <input type="color" id="facc"></label></div>
- <div class="row"><button class="btn btn-ghost sm" id="figuse" type="button">이 모델로 입혀 보기</button></div>
- <p class="fine">임시 모델입니다. 3D 작업실과 같은 착장이 이어집니다. 정식 모델이 준비되면 교체됩니다.</p>
-</aside>
+<main id="main">
+<section id="lvApp" class="lv-shell" aria-label="AI 가상착장">
+ <aside class="lv-side">
+  <a class="lv-brand" href="index.html"><span class="lv-logo"><svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lvlg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a98cff"/><stop offset="1" stop-color="#4a2be0"/></linearGradient></defs><path d="M20 4 34 36h-7.6l-2.2-5.6H15.8L13.6 36H6L20 4Zm0 11.4-3 7.4h6Z" fill="url(#lvlg)"/></svg></span><b>AI CREATOR<br>STUDIO</b></a>
+  <nav class="lv-nav" aria-label="주요 메뉴">
+        <a href="index.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/></svg><span>홈</span></a>
+        <a href="tryon-studio.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6a2 2 0 1 1 2-2"/><path d="M12 6 3.5 13.2A1.8 1.8 0 0 0 4.6 16.4h14.8a1.8 1.8 0 0 0 1.1-3.2z"/></svg><span>가상 착장</span></a>
+        <a href="character-studio.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2.5"/><path d="M8 10h8M8 14h5"/></svg><span>룩북 제작</span></a>
+        <a href="studio.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20 20 4"/><path d="M14.5 4H20v5.5"/><path d="M4 14.5V20h5.5"/></svg><span>이미지 편집</span></a>
+        <a href="service-photo.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l-1 12H7z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg><span>상품 콘텐츠</span></a>
+        <a href="studio-video.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.4L18 9l-4.2 1.6L12 15l-1.8-4.4L6 9l4.2-1.6z"/><path d="M18.5 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg><span>AI 생성</span></a>
+        <a href="workspace.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h4"/></svg><span>작업 관리</span></a>
+        <a href="account.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12" rx="2.5"/><path d="M3.5 10h17"/><path d="M7 14.5h3"/></svg><span>크레딧 관리</span></a>
+        <a href="account.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3.5v2M12 18.5v2M3.5 12h2M18.5 12h2M6 6l1.4 1.4M16.6 16.6 18 18M18 6l-1.4 1.4M7.4 16.6 6 18"/></svg><span>설정</span></a>
+  </nav>
+  <div class="lv-up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17 5.8 7l4.4 4 1.8-6 1.8 6 4.4-4L20 17z"/><path d="M4.5 20h15"/></svg><b>지금 시작하세요</b><span>AI로 더 훌륭한 콘텐츠를<br>만들어 보세요.</span><a href="pilot.html">업그레이드 <span aria-hidden="true">›</span></a></div>
+ </aside>
+ <div class="lv-main">
+  <header class="lv-top">
+   <div class="lv-search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4 4"/></svg><input id="lvSearch" type="search" placeholder="원하는 기능을 검색해 보세요..." aria-label="기능 검색" autocomplete="off">
+    <div class="lv-search-res" id="lvSearchRes" hidden></div>
+   </div>
+   <div class="lv-top-actions">
+          <nav class="lv-lang" aria-label="언어"><a href="../ko/tryon-studio.html" lang="ko" hreflang="ko" data-set-lang="ko" aria-current="true">KO</a><a href="../en/tryon-studio.html" lang="en" hreflang="en" data-set-lang="en">EN</a></nav>
+    <div class="lv-popwrap">
+     <button type="button" class="lv-iconbtn lv-bell" id="lvBell" aria-label="알림" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg><span class="badge" id="lvBellBadge" hidden></span></button>
+     <div class="lv-pop" id="lvBellPop" hidden></div>
+    </div>
+    <div class="lv-popwrap">
+     <a class="lv-avatar" id="lvAvatar" href="account.html">·</a>
+     <div class="lv-pop" id="lvAvatarPop" hidden>
+      <div class="who" id="lvWho"></div>
+      <a href="workspace.html">작업 관리</a>
+      <a href="account.html">내 계정 · 설정</a>
+      <a href="pilot.html">크레딧 · 요금</a>
+      <hr>
+      <button type="button" id="lvLogout">로그아웃</button>
+     </div>
+    </div>
+   </div>
+  </header>
+  <div class="lv-body">
+   <div class="lv-hero">
+    <div><h1>AI 가상착장</h1><p>원하는 모델과 의상을 선택하고, 새로운 스타일을 만들어보세요.</p></div>
+    <a class="lv-hero-pill" href="#lvPreset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg> AI가 만드는 새로운 패션의 시작 <span aria-hidden="true">›</span></a>
+   </div>
+   <div class="lv-flow">
+    <section class="lv-pick lv-card is-sample" id="lvModelCard" aria-labelledby="lvStep1">
+     <h2 id="lvStep1"><i>1</i> 모델 선택<span>사진 · AI 모델</span></h2>
+     <div class="lv-thumb lv-model-thumb"><img id="lvModelThumb" src="../img/model-01-1086.webp" alt="선택한 모델 이미지"><span class="lv-check" aria-hidden="true">✓</span><span class="lv-sample-tag">예시</span></div>
+     <button type="button" class="lv-btn-soft" id="lvPickModel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V5M7.5 9.5 12 5l4.5 4.5"/><path d="M4.5 16v2.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V16"/></svg> 다른 이미지 선택</button>
+    </section>
+    <section class="lv-pick lv-card is-sample" id="lvGarmentCard" aria-labelledby="lvStep2">
+     <h2 id="lvStep2"><i>2</i> 의상 선택</h2>
+     <div class="lv-thumb lv-garment-thumb"><img id="lvGarmentThumb" src="../_blob_local/12686c3391ab1e48f365db1e7e72f7a7.webp" alt="선택한 의상 이미지"><span class="lv-check" aria-hidden="true">✓</span><span class="lv-sample-tag">예시</span></div>
+     <button type="button" class="lv-btn-soft" id="lvPickGarment"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 4-5 3 2 4 2-1v10h8V10l2 1 2-4-5-3a3 3 0 0 1-6 0z"/></svg> 다른 의상 선택</button>
+    </section>
+    <section class="lv-preview" id="lvPreview" aria-label="AI 가상착장">
+     <div class="demo tryon3 lv-stage-demo">
 <div class="dstage">
  <div class="dst-h"><b>미리보기</b><span class="chips" id="vw"><button type="button" class="chip" data-v="in" aria-pressed="true">입력</button><button type="button" class="chip" data-v="res" aria-pressed="false">결과</button></span><span class="fine" id="stnote"></span></div>
  <div class="dst-img"><img id="pm" alt="" hidden><div class="dst-empty" id="pmE">사진을 누르거나 오른쪽 칸에서 모델을 고르세요. 내 사진도 올릴 수 있습니다</div><div class="dst-over" id="wear"></div></div>
  <div class="pair"><figure><img id="pg" alt="" hidden><figcaption class="fine">입힐 의류·소품</figcaption></figure></div>
 <div id="layMount"></div></div>
+     </div>
+     <div class="lv-stage-tools">
+      <button type="button" class="lv-orig" id="lvOrig" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.8 12S6.4 5.8 12 5.8 21.2 12 21.2 12 17.6 18.2 12 18.2 2.8 12 2.8 12z"/><circle cx="12" cy="12" r="2.8"/></svg> <span id="lvOrigTx">원본 보기</span></button>
+      <div class="lv-pager" role="group" aria-label="candidates">
+       <button type="button" id="lvPrev" aria-label="이전 후보">‹</button><span id="lvPage">1 / 4</span><button type="button" id="lvNext" aria-label="다음 후보">›</button>
+      </div>
+      <button type="button" class="lv-expand" id="lvFull" aria-label="전체화면"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg></button>
+     </div>
+    </section>
+    <aside class="lv-styles" aria-labelledby="lvStylesH">
+     <div class="lv-styles-h"><h2 id="lvStylesH">다양한 스타일로 변환해 보세요</h2><button type="button" id="lvMoreStyles">더보기 ›</button></div>
+     <div class="lv-style-grid" id="lvStyleGrid">
+            <button type="button" class="lv-style" data-g="카멀 트렌치코트|Camel trench coat" data-label="클래식 트렌치" aria-pressed="false" title="클래식 트렌치"><img src="../_blob_local/12686c3391ab1e48f365db1e7e72f7a7.webp" alt="" loading="lazy"><span class="ck">✓</span><span class="nm">트렌치</span></button>
+            <button type="button" class="lv-style" data-g="차콜 블레이저|Charcoal blazer" data-label="차콜 블레이저" aria-pressed="false" title="차콜 블레이저"><img src="../_blob_local/311b07ad52f20dfc000cf26f02e9966c.webp" alt="" loading="lazy"><span class="ck">✓</span><span class="nm">블레이저</span></button>
+            <button type="button" class="lv-style" data-g="네이비 크루넥 니트|Navy crewneck knit" data-label="네이비 니트" aria-pressed="false" title="네이비 니트"><img src="../_blob_local/0bc6cb626fe1b82aeec292d4dd41d8b1.webp" alt="" loading="lazy"><span class="ck">✓</span><span class="nm">네이비 니트</span></button>
+            <button type="button" class="lv-style" data-g="하늘색 옥스퍼드 셔츠|Light blue oxford shirt" data-label="옥스퍼드 셔츠" aria-pressed="false" title="옥스퍼드 셔츠"><img src="../_blob_local/fa702560931685022d2005e422570b48.webp" alt="" loading="lazy"><span class="ck">✓</span><span class="nm">옥스퍼드</span></button>
+            <button type="button" class="lv-style" data-g="인디고 데님 진|Indigo denim jeans" data-label="인디고 데님" aria-pressed="false" title="인디고 데님"><img src="../_blob_local/c64e7f0dd9cacc84befb81c8dfb47fe5.webp" alt="" loading="lazy"><span class="ck">✓</span><span class="nm">인디고 데님</span></button>
+            <button type="button" class="lv-style" data-g="회색 후디|Grey hoodie" data-label="그레이 후디" aria-pressed="false" title="그레이 후디"><img src="../_blob_local/55649e6a910d03ed7feb8ca606a22ea4.webp" alt="" loading="lazy"><span class="ck">✓</span><span class="nm">그레이 후디</span></button>
+     </div>
+    </aside>
+   </div>
+   <section class="lv-jobs" aria-labelledby="lvJobsH">
+    <h3 id="lvJobsH">작업 정보</h3>
+    <div class="lv-jobs-in">
+     <div class="lv-job"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4.5 17 4.7-4.4 3.4 3.1 2.6-2.3 4.3 3.9"/></svg></span><div><span>모델 이미지</span><b id="lvModelMeta">—</b></div></div>
+     <div class="lv-job"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 4-5 3 2 4 2-1v10h8V10l2 1 2-4-5-3a3 3 0 0 1-6 0z"/></svg></span><div><span>의상 이미지</span><b id="lvGarmentMeta">—</b></div></div>
+     <div class="lv-job"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.3 2"/></svg></span><div><span>예상 비용</span><b>약 1 크레딧</b><small>(≈ $0.07)</small></div></div>
+     <button class="btn btn-primary lv-go" id="go" type="button" style="color:var(--violet-ink)" aria-label="AI 생성하기 (착용 이미지 만들기)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.8l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/></svg> <span>AI 생성하기</span> <span aria-hidden="true">›</span></button>
+     <button type="button" class="lv-reset" id="lvReset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5"/><path d="M4 4.5v4h4"/></svg> 다시 선택</button>
+     <p class="msg lv-msg" id="msg" role="status"></p>
+     <span class="pill" id="jst"></span>
+    </div>
+   </section>
+   <div class="lv-feats">
+          <div class="lv-feat"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="9" r="3"/><path d="M5.5 20c.7-3.2 3.1-5 6.5-5s5.8 1.8 6.5 5"/><path d="M18.8 5.5l.6 1.6 1.6.6-1.6.6-.6 1.6-.6-1.6-1.6-.6 1.6-.6z"/></svg></span><div><b>다양한 AI 엔진 지원</b><span>최고의 결과를 경험하세요</span></div></div>
+          <div class="lv-feat"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2 19 6v5.4c0 4.2-2.8 7.4-7 9.4-4.2-2-7-5.2-7-9.4V6z"/><path d="m9 12 2.2 2.2L15.2 10"/></svg></span><div><b>안전한 데이터 보호</b><span>안심하고 사용하세요</span></div></div>
+          <div class="lv-feat"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2.8 5.5 13.5h5.4L10 21.2l8-11.2h-5.4z"/></svg></span><div><b>빠른 생성 속도</b><span>지금 바로 시작하세요</span></div></div>
+          <div class="lv-feat"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17 5.8 7l4.4 4 1.8-6 1.8 6 4.4-4L20 17z"/><path d="M4.5 20h15"/></svg></span><div><b>상업적 이용 가능</b><span>비즈니스에 활용하세요</span></div></div>
+   </div>
+   <section class="lv-preset" id="lvPreset" aria-labelledby="lvPresetH">
+    <div class="lv-preset-head">
+     <div><div class="eyebrow">LIGHT &amp; COLOR</div><h2 id="lvPresetH">조명 · 색감 프리셋</h2><p>키·필·백 라이트와 화이트밸런스, 톤을 맞춰 모델의 인상을 일관되게 만듭니다.</p></div>
+     <button type="button" class="lv-ghost" id="lvAngles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="m4.5 17 4.7-4.4 3.4 3.1 2.6-2.3 4.3 3.9"/></svg> 각도 8컷 만들기</button>
+    </div>
+    <div class="lv-preset-stage">
+     <img id="lvPresetImg" src="../img/card-character-960.webp" data-default="../img/card-character-960.webp" alt="조명·색감 프리셋 미리보기">
+     <div class="lv-light-overlay" id="lvLightOverlay" aria-hidden="true"></div>
+     <div class="lv-lightcard" id="lvLightCard">
+      <h3>조명 설정</h3>
+      <ul>
+       <li>키 라이트 : <b id="lvKeyTx">45° 좌측 전면</b></li>
+       <li>필 라이트 : <b id="lvFillTx">45° 우측 전면</b></li>
+       <li>백 라이트 : <b id="lvBackTx">후면 상단</b></li>
+       <li>조도 비율 : <b id="lvRatioTx">1 : 0.7 : 0.5</b></li>
+      </ul>
+      <hr>
+      <h3>색감 설정</h3>
+      <ul>
+       <li>화이트밸런스 : <b id="lvTempTx">5600K</b></li>
+       <li>톤 : <b id="lvToneTx">자연스러운 피부톤</b></li>
+       <li>채도 : <b id="lvSatTx">부드럽고 화사하게</b></li>
+      </ul>
+      <div class="lv-sw" aria-hidden="true"><i style="background:#f6d5c4"></i><i style="background:#f3b3b2"></i><i style="background:#e0bfa7"></i><i style="background:#e8e8ee"></i><i style="background:#b9d8f5"></i></div>
+      <div class="rec">추천 스타일 : <b id="lvStyleTx">깨끗하고 화사한 톤</b></div>
+     </div>
+     <div class="lv-angles" aria-label="3-angle reference">
+          <figure class="lv-angle"><img id="lvAngFront" alt="3D 기본 모델 정면"><figcaption>정면</figcaption></figure>
+          <figure class="lv-angle"><img id="lvAngSide" alt="3D 기본 모델 측면"><figcaption>측면</figcaption></figure>
+          <figure class="lv-angle"><img id="lvAngBack" alt="3D 기본 모델 후면"><figcaption>후면</figcaption></figure>
+     </div>
+     <div class="lv-preset-note">3면 참조는 기본 3D 모델 기준입니다. 사진 모델은 결과를 만든 뒤 ‘각도 8컷’으로 확인하세요.</div>
+    </div>
+    <div class="lv-preset-ctl">
+     <div class="lv-preset-chips" role="group" aria-label="프리셋">
+      <b>프리셋</b>
+      <button type="button" data-p="clean" aria-pressed="true">클린 스튜디오</button>
+      <button type="button" data-p="natural" aria-pressed="false">내추럴 데일리</button>
+      <button type="button" data-p="bold" aria-pressed="false">하이패션 무드</button>
+     </div>
+     <div class="lv-preset-grid">
+      <label>키 라이트 방향<select id="lvKey"><option value="left45">45° 좌측 전면</option><option value="center">정면</option><option value="right45">45° 우측 전면</option></select></label>
+      <label>필 라이트 방향<select id="lvFill"><option value="right45">45° 우측 전면</option><option value="left45">45° 좌측 전면</option><option value="none">사용 안 함</option></select></label>
+      <label>백 라이트 방향<select id="lvBack"><option value="top">후면 상단</option><option value="low">후면 하단</option><option value="none">사용 안 함</option></select></label>
+      <label>조도 비율<select id="lvRatio"><option value="1:0.7:0.5">1 : 0.7 : 0.5</option><option value="1:0.5:0.3">1 : 0.5 : 0.3</option><option value="1:1:0.8">1 : 1 : 0.8</option></select></label>
+      <label>화이트밸런스<span class="rangev"><input type="range" id="lvTemp" min="3000" max="7000" step="100" value="5600"><output for="lvTemp" id="lvTempOut">5600K</output></span></label>
+      <label>톤<select id="lvTone"><option value="natural">자연스러운 피부톤</option><option value="warm">따뜻한 피부톤</option><option value="cool">차가운 쿨톤</option></select></label>
+      <label>채도<select id="lvSat"><option value="soft">부드럽고 화사하게</option><option value="vivid">선명하게</option><option value="calm">차분하게</option></select></label>
+     </div>
+     <div class="lv-preset-foot">
+      <label><input type="checkbox" id="lvPresetOn" checked> AI 생성 시 조명·색감 반영</label>
+      <small>프리셋은 미리보기와 함께 추가 요청(프롬프트)에 짧게 덧붙습니다.</small>
+     </div>
+    </div>
+   </section>
+   <details class="lv-adv" id="lvAdv">
+    <summary>고급 설정 · 품질·해상도·옷 바꾸기 · 검수와 작업 기록<small>기존 작업실 기능 그대로</small></summary>
+    <div class="lv-adv-grid">
 <aside class="dopt">
  <b class="dopt-h">이 조합으로</b>
  <div class="sumbox" id="sumbox"></div>
@@ -70,11 +213,7 @@
  <input id="prompt" class="wide" maxlength="500" placeholder="추가 요청(선택, 500자)">
  <p class="fine">만들면 사진이 외부 AI 서비스로 전송됩니다. 실패하면 건수를 차감하지 않습니다.</p>
  <p class="fine">착용 이미지는 사이즈와 핏을 예측하지 않습니다.</p>
- <div class="row"><button class="btn btn-primary" id="go" type="button" style="color:var(--violet-ink)">착용 이미지 만들기</button><span class="pill" id="jst"></span></div>
- <p class="msg" id="msg" role="status"></p>
-<div data-ais-engine-conn></div>
 </aside>
-</div>
 <div class="demo tryon3b">
 <div class="dmain" style="grid-column:1/-1">
  <figure id="resbox" hidden><img id="resimg" alt=""><figcaption class="fine" id="reslbl"></figcaption></figure>
@@ -92,7 +231,33 @@
   <input id="cmt" placeholder="의견(변경 요청·반려 시 필수)" maxlength="120">
   <div class="row"><button class="btn btn-ghost sm" id="rq" type="button">검수 요청</button><button class="btn btn-ghost sm" id="ap" type="button">승인</button><button class="btn btn-ghost sm" id="ch" type="button">변경 요청</button><button class="btn btn-ghost sm" id="rj" type="button">반려</button><button class="btn btn-primary sm" id="exp" type="button" style="color:var(--violet-ink)">승인된 결과 내려받기</button></div>
  </div>
-</div></div></div></section>
+</div></div>
+    </div>
+   </details>
+   <div class="lv-engine" data-ais-engine-conn></div>
+   <div class="lv-foot"><span>이 사이트의 사람 이미지는 AI로 만든 이미지입니다.</span><a href="ai-disclosure.html">AI 생성물 고지</a><a href="terms.html">이용약관</a><a href="privacy.html">개인정보 처리방침</a></div>
+  </div>
+ </div>
+ <div class="lv-drawer" id="lvLib" hidden>
+  <div class="lv-drawer-panel" role="dialog" aria-modal="true" aria-labelledby="lvLibTitle">
+   <div class="lv-drawer-h"><b id="lvLibTitle">모델 이미지 선택</b><button type="button" id="lvLibClose" aria-label="닫기">×</button></div>
+   <div class="lv-drawer-body">
+<aside class="dctl lpwrap">
+ <div class="lpt">라이브러리에서 골라 입혀 보기</div>
+ <label class="chk"><input type="checkbox" id="rights"> <span>직접 찍었거나 사용 허락을 받은 사진입니다</span></label>
+ <label class="chk"><input type="checkbox" id="person"> <span>사람이 나온 사진입니다</span></label>
+ <label class="chk"><input type="checkbox" id="consent"> <span>사진 속 인물의 동의를 받았습니다</span></label>
+ <div id="lpmount"></div>
+ <div class="lpt" style="margin-top:16px">기본 모델 (3D · 남·여)</div>
+ <canvas id="figCv" width="240" height="320" style="width:100%;max-width:240px;aspect-ratio:3/4;border-radius:10px;background:#eceaf2"></canvas>
+ <div class="row"><button class="btn btn-ghost sm" id="fgf" type="button">여성</button><button class="btn btn-ghost sm" id="fgm" type="button">남성</button><select id="flook" aria-label="look"><option value="0">기본</option><option value="1">재킷</option><option value="2">원피스/반팔</option></select><select id="fskin" aria-label="skin"><option value="0">밝은 피부</option><option value="1">중간 피부</option><option value="2">진한 피부</option><option value="3">어두운 피부</option></select></div><div class="row"><select id="fts" aria-label="상의"><option value="tee">티셔츠</option><option value="tank">민소매</option><option value="long">긴팔</option><option value="jacket">재킷</option><option value="dress">원피스</option></select><select id="fbs" aria-label="하의"><option value="pants">바지</option><option value="shorts">반바지</option><option value="skirt">치마</option></select><select id="fhs" aria-label="머리"><option value="-1">머리 자동</option><option value="0">긴 머리</option><option value="1">단발</option><option value="2">짧은 머리</option><option value="3">올림</option></select></div><div class="chips" id="facs" aria-label="액세서리"></div><div class="row"><label class="fld">상의 <input type="color" id="ftop"></label><label class="fld">하의 <input type="color" id="fbot"></label><label class="fld">포인트 <input type="color" id="facc"></label></div>
+ <div class="row"><button class="btn btn-ghost sm" id="figuse" type="button">이 모델로 입혀 보기</button></div>
+ <p class="fine">임시 모델입니다. 3D 작업실과 같은 착장이 이어집니다. 정식 모델이 준비되면 교체됩니다.</p>
+</aside>
+   </div>
+  </div>
+ </div>
+</section>
 <script src="../assets/vendor/three.min.js"></script>
 <script src="../assets/catalog.js"></script>
 <script>
@@ -117,6 +282,7 @@ var FIG=AISFIG.create(THREE),FR=null,FS=new THREE.Scene(),FC=new THREE.Perspecti
 try{FR=new THREE.WebGLRenderer({canvas:$('figCv'),antialias:true,preserveDrawingBuffer:true,alpha:true});FR.setPixelRatio(Math.min(2,window.devicePixelRatio||1));FR.setSize(240,320,false)}catch(e){FR=null}
 FS.add(new THREE.HemisphereLight(0xffffff,0xc9c2ea,.9));var FD=new THREE.DirectionalLight(0xffffff,.8);FD.position.set(2.5,4,3);FS.add(FD);FS.add(FIG.group);FC.position.set(0,1,5.6);FC.lookAt(0,.95,0);
 function figDraw(){if(FR)FR.render(FS,FC)}
+window.__figAngles=function(){try{if(!FR)return null;var W=$('figCv'),c=document.createElement('canvas');c.width=W.width;c.height=W.height;var cx=c.getContext('2d'),old=FIG.group.rotation.y,out={};[['front',0],['side',Math.PI/2],['back',Math.PI]].forEach(function(p){FIG.group.rotation.y=old+p[1];FR.render(FS,FC);cx.clearRect(0,0,c.width,c.height);cx.drawImage(W,0,0);out[p[0]]=c.toDataURL('image/png')});FIG.group.rotation.y=old;FR.render(FS,FC);return out}catch(e){return null}};
 function figSync(){var q=FIG.state();$('fgf').classList.toggle('on',q.g==='f');$('fgm').classList.toggle('on',q.g==='m');$('flook').value=q.look;$('fskin').value=q.skin;$('ftop').value=FIG.hex(q.top);$('fbot').value=FIG.hex(q.bot);$('facc').value=FIG.hex(q.acc);figDraw()}
 FIG.on(figSync);figSync();
 $('fgf').onclick=function(){FIG.set({g:'f'})};$('fgm').onclick=function(){FIG.set({g:'m'})};$('flook').onchange=function(){FIG.set({look:+this.value})};$('fskin').onchange=function(){FIG.set({skin:+this.value})};
@@ -207,6 +373,7 @@ $('exp').onclick=function(){if(role()==='viewer')return msg('이 역할은 할 �
  var q=document.getElementById('qh');if(q)q.textContent='로컬 엔진: 1장 생성, 약 60~70초. 품질 모드·후보 수·해상도는 지원하지 않습니다.';
 })();
 </script>
+<script src="../assets/lavender.js"></script>
 </main>
 <footer><div class="wrap">
 <div class="cols">
