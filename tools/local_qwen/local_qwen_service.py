@@ -177,9 +177,27 @@ def _restore(person: Image.Image, result: Image.Image, category: str, slots: str
     seg_p = np.asarray(_hp.predict(person))
     if seg_p.shape != (h, w):
         seg_p = cv2.resize(seg_p.astype(np.uint8), (w, h), interpolation=cv2.INTER_NEAREST)
-    nk = 301 if category == "pose" else (151 if category in ("hat", "bag", "hair") else 61)   # a bent arm reaches far beyond the old silhouette   # a hat / bag sticks out far beyond the person silhouette
+    nk = 301 if category == "pose" else (151 if category in ("hat", "bag", "hair", "tops", "one-pieces", "outfit") else 61)   # a bent arm reaches far beyond the old silhouette   # outerwear (a puffer sleeve) sticks out beyond the slim arm silhouette
     near = cv2.dilate((seg_p != 0).astype(np.uint8), np.ones((nk, nk), np.uint8)).astype(bool)
     m0 = ((parse(person) | parse(res)) & near).astype(np.uint8)
+    if category == "tops":   # a top never replaces the person's own bottoms (a long cardigan used to eat the skirt and read as a mini dress)
+        _pb = np.isin(seg_p, [LABELS_TO_IDS.get("skirt", -1), LABELS_TO_IDS.get("pants", -1)])
+        if _pb.any():
+            m0[_pb] = 0
+    if category in ("tops", "one-pieces", "outfit"):   # the new garment can be wider than the old silhouette: add the pixels the engine really changed, connected to the garment
+        try:
+            _ds = cv2.GaussianBlur(np.abs(pa - ra).sum(axis=2).astype(np.float32), (0, 0), 2)
+            _cand = cv2.morphologyEx(((_ds > 70) & near).astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+            _n, _lab = cv2.connectedComponents(_cand)
+            _seed = cv2.dilate(m0, np.ones((41, 41), np.uint8)) > 0
+            _add = np.zeros((h, w), np.uint8)
+            for _k in range(1, _n):
+                _comp = _lab == _k
+                if (_comp & _seed).any() and _comp.sum() < 0.25 * w * h:
+                    _add[_comp] = 1
+            m0 = np.maximum(m0, cv2.dilate(_add, np.ones((9, 9), np.uint8)))
+        except Exception as e:
+            print(f"[garment diff] skipped: {e}", flush=True)
     if category in ("bottoms", "one-pieces", "outfit", "shoes", "earrings", "necklace", "jewelry", "hair", "pose"):
         # old trousers leave thin unlabeled edge lines next to the legs when the new garment is shorter/narrower: widen the replaced area
         _dk = 25 if category in ("hair", "pose") else 17
@@ -265,10 +283,12 @@ def _restore(person: Image.Image, result: Image.Image, category: str, slots: str
         except Exception as e:   # no spandrel / weights / GPU memory: keep the plain resize
             print(f"[sr] skipped: {e}", flush=True)
     far = 1 - cv2.dilate(m0, np.ones((41, 41), np.uint8)).astype(np.float32)
+    # pixels the engine really changed (the new garment reaching outside the old silhouette) are not background tone drift: they must not feed the low-frequency bias
+    far = far * (np.abs(pa - ra).sum(axis=2) < 45).astype(np.float32)
     s = 40
     num = cv2.GaussianBlur((pa - ra) * far[..., None], (0, 0), s)
     den = cv2.GaussianBlur(far, (0, 0), s)[..., None] + 1e-4
-    ra2 = np.clip(ra + (num / den) * np.clip(den * 4, 0, 1), 0, 255)
+    ra2 = np.clip(ra + np.clip(num / den, -12, 12) * np.clip(den * 4, 0, 1), 0, 255)
     try:   # halo fix: the model redraws the background a little lighter/darker than the photo; that showed as a pale outline around the new clothes
         seg_r = seg_of(res)
         bgb = ((seg_p == 0) & (seg_r == 0)).astype(np.float32)
@@ -277,7 +297,8 @@ def _restore(person: Image.Image, result: Image.Image, category: str, slots: str
         bgmed = cv2.medianBlur(pa.astype(np.uint8), 31).astype(np.float32)   # ~ the plain background colour around each pixel
         keep = (seg_p == 0) & (np.abs(pa - bgmed).sum(axis=2) < 45)         # background that really is plain: thin bright fringe lines of the old clothes are not
         repl = np.where(keep[..., None], pa, ra_bg)
-        ra2 = np.where((seg_r == 0)[..., None], repl, ra2)
+        _sf = (seg_r == 0) & (np.abs(pa - ra).sum(axis=2) < 60)   # a part the parser missed but the engine clearly redrew (a wider sleeve) is kept as drawn
+        ra2 = np.where(_sf[..., None], repl, ra2)
     except Exception as e:   # never lose the result because of the extra step
         print(f"[halo] skipped: {e}", flush=True)
     m = cv2.GaussianBlur(m0.astype(np.float32), (0, 0), 1.5)[..., None]

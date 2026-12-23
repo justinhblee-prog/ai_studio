@@ -1,10 +1,15 @@
 ﻿import sys, json, time, uuid, requests
 
 B = 'http://127.0.0.1:8188'
-PROMPT = ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of one garment. "
-          "Replace the clothing of the person in image 1 with exactly the garment shown in image 2, "
+PROMPT = ("Virtual try-on. Image 1 is the person. Image 2 is a product photo of one garment (a top or outerwear). "
+          "Replace ONLY the top garment the person is wearing in image 1 with exactly the garment shown in image 2, "
           "reproducing its neckline, sleeve length, hem length, color, fabric texture and surface pattern exactly as in image 2. "
+          "Keep the person's current bottoms (pants, jeans, skirt) and everything below the waist (waistband, hips, legs, shoes) exactly unchanged and visible: "
+          "the garment ends at the hem shown in image 2 - do not extend it into a dress or a long coat, and never cover, shorten or remove the person's skirt or pants. "
           "Do not add or remove any detail: if image 2 has no buttons, pockets or collar, the result must have none either. "
+          "Match the studio lighting of image 1: the same light direction, color temperature and softness, with the same brightness and contrast on the fabric, "
+          "soft natural contact shadows under the collar, at the shoulders, along the sleeve edges and at the hem, and natural fabric folds and draping that follow the person's pose - "
+          "so the garment looks physically worn in the scene, not pasted on. "
           "Keep the person's face, hair, body shape, pose, hands, shoes and the background exactly unchanged. "
           "Photorealistic fashion e-commerce photo.")
 
