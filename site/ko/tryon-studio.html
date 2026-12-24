@@ -19,7 +19,7 @@
 <style>/*v204 옷 바꾸기*/.edbody{margin-top:8px}.edsw{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}.edsw button{aspect-ratio:1;border-radius:8px;border:2px solid var(--line,#ddd);cursor:pointer;padding:0}.edsw button[aria-pressed=true]{border-color:var(--violet,#5e6ad2);box-shadow:0 0 0 2px #5e6ad244}.edcard{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.edcard button{border:2px solid var(--line,#ddd);border-radius:8px;background:var(--bg-2,#f6f5fa);padding:0;cursor:pointer;overflow:hidden;font-size:12px;color:inherit}.edcard button[aria-pressed=true]{border-color:var(--violet,#5e6ad2)}.edcard i{display:block;height:44px}.edcard span{display:block;padding:4px 2px}.edrow{display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px}.edrow input[type=range]{flex:1}</style>
 <style id="tz-layout">.dstage>.pk-sel{height:0;min-height:0;margin:0;padding:0;flex-direction:column;flex-wrap:nowrap;overflow:visible;pointer-events:none;gap:6px;z-index:30;position:relative;left:176px;top:10px}.dstage>.pk-sel .pk-hint{display:none}.dstage>.pk-sel .pk-si{pointer-events:auto;width:54px}.dst-h>.ws-fsb{position:static!important;margin:0 0 0 10px!important;flex:none;border:0!important;border-radius:999px!important;padding:8px 16px!important;background:#1f1b3a!important;color:#fff!important;font:600 13px system-ui,sans-serif!important;cursor:pointer;opacity:1;white-space:nowrap}body.ws-full .dst-h>.ws-fsb{position:fixed!important;top:12px!important;right:16px!important;z-index:2147482000!important}</style><style>html.ais-rest #pm{visibility:hidden}</style><script>try{if(sessionStorage.getItem('ais_tryon_state_v1')){document.documentElement.classList.add('ais-rest');setTimeout(function(){document.documentElement.classList.remove('ais-rest')},4500)}}catch(e){}</script><link rel="stylesheet" href="../assets/lavender.css">
 </head>
-<body data-app="1" class="lv-theme"><script>/*v149 깜빡임 방지*/try{if(localStorage.getItem('ais_session'))document.body.classList.add('wide')}catch(e){}</script>
+<body data-app="1" class="lv-theme lv-tryon"><script>/*v149 깜빡임 방지*/try{if(localStorage.getItem('ais_session'))document.body.classList.add('wide')}catch(e){}</script>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
 <header class="nav"><div class="wrap nav-in">
   <a class="brand" href="index.html"><img class="blogo" src="../assets/logo-96.png" srcset="../assets/logo-96.png 1x,../assets/logo-192.png 2x" width="32" height="32" alt="">AI CREATOR STUDIO</a>
@@ -61,6 +61,7 @@
     <div><h1>AI 가상착장</h1><p>원하는 모델과 의상을 선택하고, 새로운 스타일을 만들어보세요.</p></div>
    </div>
    <div class="lv-flow">
+    <div class="lv-left">
     <section class="lv-pick lv-card is-sample" id="lvModelCard" aria-labelledby="lvStep1">
      <h2 id="lvStep1"><i>1</i> 모델 선택<span>사진 · AI 모델</span></h2>
      <div class="lv-thumb lv-model-thumb"><img id="lvModelThumb" src="../img/model-01-1086.webp" alt="선택한 모델 이미지"><span class="lv-check" aria-hidden="true">✓</span><span class="lv-sample-tag">예시</span></div>
@@ -71,6 +72,7 @@
      <div class="lv-thumb lv-garment-thumb"><img id="lvGarmentThumb" src="../_blob_local/12686c3391ab1e48f365db1e7e72f7a7.webp" alt="선택한 의상 이미지"><span class="lv-check" aria-hidden="true">✓</span><span class="lv-sample-tag">예시</span></div>
      <button type="button" class="lv-btn-soft" id="lvPickGarment"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 4-5 3 2 4 2-1v10h8V10l2 1 2-4-5-3a3 3 0 0 1-6 0z"/></svg> 다른 의상 선택</button>
     </section>
+    </div>
     <section class="lv-preview" id="lvPreview" aria-label="AI 가상착장">
      <div class="demo tryon3 lv-stage-demo">
 <div class="dstage">
