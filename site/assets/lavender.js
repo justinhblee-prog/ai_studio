@@ -1,6 +1,7 @@
-/* AI CREATOR STUDIO — 라벤더 스튜디오 셸 동작
-   tryon-studio.html (ko/en) 뒤에 붙어서 화면(사이드바·검색·알림·모델/의상 카드·스타일 그리드·
-   조명/색감 프리셋·3면 참조)을 기존 작업실 코드 위에 연결한다. 기존 id·API·저장 방식은 건드리지 않는다. */
+/* AI CREATOR STUDIO — 라벤더 스튜디오 셸 동작 (tryon-studio.html 전용)
+   모델/의상 카드·스타일 그리드·조명/색감 프리셋·3면 참조·원본 보기(라이트박스)를
+   기존 작업실 코드 위에 연결한다. 기존 id·API·저장 방식은 건드리지 않는다.
+   공통 사이드바·상단바의 계정 표시는 lavender-shell.js가 맡는다. */
 (function(){
   'use strict';
   var KO=(document.documentElement.lang||'ko')==='ko';
@@ -85,6 +86,14 @@
     if(mc) mc.classList.toggle('is-sample',!mok);
     if(gc) gc.classList.toggle('is-sample',!gok);
     var pv=$('lvPreview'); if(pv) pv.classList.toggle('has-image',mok);
+    // 모델·의상이 모두 골라지기 전에는 AI 생성하기 버튼을 비활성(흐린 회색)처럼 보이게 한다.
+    // 실제 disabled 속성은 쓰지 않는다: 눌렀을 때 무엇이 빠졌는지 안내 문구를 보여 주기 때문이다.
+    var gob=$('go');
+    if(gob){
+      var ready=!!(mok&&gok);
+      gob.classList.toggle('is-inactive', !ready);
+      gob.setAttribute('aria-disabled', ready?'false':'true');
+    }
     if(mok!==!!(lastModelSrc&&pm&&pm.getAttribute('src')===lastModelSrc)){ updateSize(mok?pm.src:'', 'lvModelMeta'); }
     if(gok!==!!(lastGarmentSrc&&pg&&pg.getAttribute('src')===lastGarmentSrc)){ updateSize(gok?pg.src:'', 'lvGarmentMeta'); }
     if(mok) lastModelSrc=pm.src; else lastModelSrc='';
@@ -182,10 +191,41 @@
     b.setAttribute('aria-pressed', showingOrig?'true':'false');
     if(tx) tx.textContent = showingOrig?t('결과 보기','View result'):t('원본 보기','View original');
   }
+  /* ---------------- 전체 이미지 라이트박스 (원본 보기: 잘림 0%) ---------------- */
+  var lb=$('lvLightbox'), lbImg=$('lvLbImg'), lbCap=$('lvLbCap');
+  function openLb(src,cap){
+    if(!src){ lvMsg(t('표시할 사진이 없습니다. 먼저 모델 사진을 골라 주세요.','No photo to show. Pick a model photo first.')); return; }
+    if(!lb||!lbImg) return;
+    lbImg.setAttribute('src',src);
+    if(lbCap) lbCap.textContent=cap||'';
+    lb.hidden=false;
+    document.body.classList.add('lv-lb-open');
+    var c=$('lvLbClose'); if(c) c.focus();
+  }
+  function closeLb(){
+    if(!lb) return;
+    lb.hidden=true; document.body.classList.remove('lv-lb-open');
+    if(lbImg) lbImg.removeAttribute('src');
+  }
+  if($('lvLbClose')) $('lvLbClose').onclick=closeLb;
+  if(lb) lb.addEventListener('click',function(e){ if(e.target===lb||e.target===lbImg) closeLb(); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape'&&lb&&!lb.hidden) closeLb(); });
+  // 원본 보기: 입력 사진 화면으로 바꾸면서 전체 이미지를 라이트박스로 연다(잘림 0%).
+  // 결과 화면에서는 버튼이 '결과 보기'로 바뀌어 결과로 돌아간다. (사진 자체 클릭은 기존 부위 선택이 쓰므로 가로채지 않는다.)
   if($('lvOrig')) $('lvOrig').onclick=function(){
-    if(!hasResult()){ lvMsg(t('아직 결과가 없습니다. 먼저 AI 생성하기를 눌러 주세요.','No result yet. Press Generate with AI first.')); return; }
-    var want = currentView()==='res'?'in':'res';
-    var chip=document.querySelector('#vw .chip[data-v="'+want+'"]'); if(chip) chip.click();
+    var pm=$('pm');
+    if(!hasResult()){
+      if(pm&&!pm.hidden&&pm.getAttribute('src')) openLb(pm.src, t('원본 이미지 전체 보기','Full original image'));
+      else lvMsg(t('아직 결과가 없습니다. 먼저 모델 사진을 고르거나 AI 생성하기를 눌러 주세요.','No result yet. Pick a model photo or press Generate with AI first.'));
+      return;
+    }
+    if(currentView()==='in'){
+      var chipRes=document.querySelector('#vw .chip[data-v="res"]'); if(chipRes) chipRes.click();
+      setTimeout(syncOrig,30);
+      return;
+    }
+    var chipIn=document.querySelector('#vw .chip[data-v="in"]'); if(chipIn) chipIn.click();
+    if(pm&&pm.getAttribute('src')) openLb(pm.src, t('원본 이미지 전체 보기','Full original image'));
     setTimeout(syncOrig,30);
   };
   setInterval(syncOrig,600);
@@ -352,103 +392,6 @@
   setTimeout(refreshAngles,700); setTimeout(refreshAngles,1800); setTimeout(tickAngles,3000);
   setInterval(tickAngles,2000);
   if($('figuse')) $('figuse').addEventListener('click',function(){ setTimeout(refreshAngles,80); setTimeout(refreshAngles,500); });
-
-  /* ---------------- 상단바: 검색 · 알림 · 프로필 ---------------- */
-  var PAGES_KO=[
-    ['홈','index.html'],['가상 착장','tryon-studio.html'],['룩북 제작','character-studio.html'],['이미지 편집','studio.html'],
-    ['상품 콘텐츠','service-photo.html'],['AI 생성','studio-video.html'],['작업 관리','workspace.html'],['크레딧 관리','account.html'],
-    ['설정','account.html'],['3D 스튜디오','studio-3d.html'],['기능 소개','services.html'],['라이브러리','library.html'],
-    ['요금·오픈 안내','pilot.html'],['자주 묻는 질문','faq.html'],['소개','about.html'],['문의','contact.html'],['AI 생성물 고지','ai-disclosure.html']
-  ];
-  var PAGES_EN=[
-    ['Home','index.html'],['Virtual Try-on','tryon-studio.html'],['Lookbook','character-studio.html'],['Image edit','studio.html'],
-    ['Product content','service-photo.html'],['AI generation','studio-video.html'],['Workspace','workspace.html'],['Credits','account.html'],
-    ['Settings','account.html'],['3D Studio','studio-3d.html'],['Services','services.html'],['Library','library.html'],
-    ['Pricing','pilot.html'],['FAQ','faq.html'],['About','about.html'],['Contact','contact.html'],['AI disclosure','ai-disclosure.html']
-  ];
-  var PAGES=KO?PAGES_KO:PAGES_EN;
-  var sIn=$('lvSearch'), sRes=$('lvSearchRes'); var sList=[], sIdx=-1;
-  function closeSearch(){ if(sRes){ sRes.hidden=true; sRes.innerHTML=''; } sIdx=-1; }
-  function renderSearch(){
-    if(!sRes||!sIn) return;
-    var q=(sIn.value||'').trim().toLowerCase();
-    sList=q?PAGES.filter(function(p){return (p[0]+' '+p[1]).toLowerCase().indexOf(q)>=0;}).slice(0,6):PAGES.slice(0,6);
-    if(!sList.length){ sRes.innerHTML='<p>'+t('찾는 기능이 없습니다.','No matching feature.')+'</p>'; sRes.hidden=false; return; }
-    sRes.innerHTML=sList.map(function(p,i){ return '<a href="'+p[1]+'" data-i="'+i+'">'+p[0]+'<small>'+p[1]+'</small></a>'; }).join('');
-    $$('.lv-search-res a',sRes).forEach(function(a){ a.addEventListener('click',function(){ closeSearch(); }); });
-    sRes.hidden=false; sIdx=-1;
-  }
-  if(sIn){
-    sIn.addEventListener('input',renderSearch);
-    sIn.addEventListener('focus',renderSearch);
-    sIn.addEventListener('keydown',function(e){
-      if(e.key==='ArrowDown'||e.key==='ArrowUp'){
-        e.preventDefault(); var a=$$('.lv-search-res a',sRes); if(!a.length) return;
-        sIdx=(sIdx+(e.key==='ArrowDown'?1:-1)+a.length)%a.length; a.forEach(function(x,i){x.classList.toggle('on',i===sIdx);});
-      } else if(e.key==='Enter'){
-        e.preventDefault(); var a=$$('.lv-search-res a',sRes); if(!a.length) return; (a[sIdx>=0?sIdx:0]).click(); location.href=a[sIdx>=0?sIdx:0].getAttribute('href');
-      } else if(e.key==='Escape'){ closeSearch(); sIn.blur(); }
-    });
-    document.addEventListener('click',function(e){ if(!e.target.closest||!e.target.closest('.lv-search')) closeSearch(); });
-  }
-
-  function sessionInfo(){
-    try{
-      var se=(window.AIS&&AIS.session)?AIS.session():null; if(!se) return null;
-      var name=(se.user&&se.user.name)||se.name||se.email||'';
-      var email=se.email||(se.user&&se.user.email)||'';
-      var company=se.company||'';
-      var role=(window.AIS&&AIS.roleName&&se.role)?AIS.roleName(se.role):(se.role||'');
-      return {name:name,email:email,company:company,role:role};
-    }catch(e){ return null; }
-  }
-  function renderWho(){
-    var se=sessionInfo(); var av=$('lvAvatar');
-    if(av){
-      var initial=(se&&se.name?String(se.name).trim().charAt(0):'');
-      if(initial){ av.textContent=initial; av.setAttribute('aria-label',(se.name||'')+' · '+t('계정','account')); }
-      else { av.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.4-5.4 7-5.4s6.2 1.8 7 5.4"/></svg>'; av.setAttribute('aria-label',t('로그인','Sign in')); }
-      av.setAttribute('href',se?'account.html':'login.html');
-    }
-    var w=$('lvWho');
-    if(w){
-      if(se){ w.innerHTML='<b>'+esc(se.name||t('사용자','User'))+'</b><span>'+esc(se.email||'')+(se.company?' · '+esc(se.company):'')+(se.role?' · '+esc(se.role):'')+'</span>'; }
-      else { w.innerHTML='<b>'+t('로그인하지 않음','Not signed in')+'</b><span>'+t('로그인하면 작업과 크레딧이 이어집니다.','Sign in to keep your work and credits.')+'</span>'; }
-    }
-    var lo=$('lvLogout'); if(lo) lo.hidden=!se;
-    // 알림 배지: 검수 요청·변경 요청 상태의 작업 수
-    var n=0;
-    try{ if(window.AIS&&AIS.work&&se){ n=AIS.work.list().filter(function(w){return w&&(w.status==='req'||w.status==='chg');}).length; } }catch(e){}
-    var badge=$('lvBellBadge'); if(badge){ badge.textContent=n?String(n):''; badge.hidden=!n; }
-  }
-  function esc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
-  renderWho();
-  window.addEventListener('ais:session',function(){ setTimeout(renderWho,30); });
-  function togglePop(pop){ if(!pop) return; var open=pop.hidden; $$('.lv-pop').forEach(function(p){p.hidden=true;}); pop.hidden=!open; }
-  if($('lvBell')) $('lvBell').onclick=function(e){ e.stopPropagation(); renderBell(); togglePop($('lvBellPop')); };
-  if($('lvAvatar')) $('lvAvatar').addEventListener('click',function(e){ if(this.getAttribute('href')==='login.html') return; e.preventDefault(); e.stopPropagation(); renderWho(); togglePop($('lvAvatarPop')); });
-  document.addEventListener('click',function(e){ if(!e.target.closest||!e.target.closest('.lv-popwrap')) $$('.lv-pop').forEach(function(p){p.hidden=true;}); });
-  document.addEventListener('keydown',function(e){ if(e.key==='Escape') $$('.lv-pop').forEach(function(p){p.hidden=true;}); });
-  function renderBell(){
-    var box=$('lvBellPop'); if(!box) return;
-    var se=sessionInfo(); var items=[];
-    if(se){
-      try{
-        var ws=AIS.work.list().filter(function(w){return w&&(w.status==='req'||w.status==='chg');});
-        if(ws.length){ items.push('<div class="who"><b>'+t('검수 알림', 'Review notices')+' <span class="n">'+ws.length+'</span></b><span>'+ws.slice(0,3).map(function(w){return esc(w.title||w.id);}).join(' · ')+'</span></div>'); }
-      }catch(e){}
-      items.push('<a href="workspace.html">'+t('작업 관리 · 내 작업 보기','Workspace · my work')+'</a>');
-      items.push('<a href="library.html">'+t('라이브러리에서 결과 보기','Open the library')+'</a>');
-      items.push('<a href="pilot.html">'+t('크레딧·요금 안내','Credits and pricing')+'</a>');
-    } else {
-      items.push('<div class="who"><b>'+t('로그인이 필요합니다','Sign in required')+'</b><span>'+t('로그인하면 작업과 검수 알림이 보입니다.','Sign in to see work and review notices.')+'</span></div><a href="login.html">'+t('로그인','Sign in')+'</a>');
-    }
-    box.innerHTML=items.join('');
-  }
-  if($('lvLogout')) $('lvLogout').onclick=function(){ try{ if(window.AIS&&AIS.auth) AIS.auth.logout(); }catch(e){} };
-
-  // search pages use the current language path (ko/ or en/ are siblings)
-  if(sIn){ /* pages list already uses relative links */ }
 
   // initial sync after the workroom library has mounted
   setTimeout(function(){ syncThumbs(); updatePager(); syncOrig(); },500);
