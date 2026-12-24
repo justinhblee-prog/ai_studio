@@ -83,6 +83,14 @@ body.lv-theme #main{padding:0!important;margin:0!important}
 .lv-theme .lv-search-res p{margin:6px 10px;font-size:13px;color:var(--lv-muted)}
 
 .lv-theme .lv-top-actions{display:flex;align-items:center;gap:12px;flex:0 0 auto}
+.lv-theme .lv-crumb{display:flex;align-items:baseline;gap:10px;min-width:0}
+.lv-theme .lv-crumb-eyebrow{font-family:var(--f-mono);font-size:11px;letter-spacing:.16em;color:var(--lv-violet);text-transform:uppercase;white-space:nowrap}
+.lv-theme .lv-crumb b{font-size:16px;font-weight:750;color:var(--lv-ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lv-theme .lv-account{display:inline-flex;align-items:center;gap:9px;min-height:42px;padding:0 15px 0 5px;border-radius:999px;border:1px solid var(--lv-line);background:#fff;text-decoration:none;color:var(--lv-ink-2);box-shadow:0 4px 12px rgba(90,60,240,.06)}
+.lv-theme .lv-account:hover{border-color:#cbbcf9;color:var(--lv-violet)}
+.lv-theme .lv-account .lv-avatar{width:34px;height:34px;font-size:14px;border-width:0;box-shadow:none;flex:none}
+.lv-theme .lv-account .lv-avatar svg{width:17px;height:17px}
+.lv-theme .lv-account-name{font-size:13.5px;font-weight:650;max-width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lv-theme .lv-lang{display:inline-flex;align-items:center;padding:3px;border:1px solid var(--lv-line);border-radius:999px;background:#fff;gap:2px}
 .lv-theme .lv-lang a{display:inline-flex;align-items:center;justify-content:center;min-width:38px;height:30px;border-radius:999px;text-decoration:none;font-size:12.5px;font-weight:700;color:#8a83a8}
 .lv-theme .lv-lang a[aria-current="true"]{background:linear-gradient(135deg,#7c5cff,#5a3cf0);color:#fff}
@@ -173,12 +181,12 @@ body.lv-theme #main{padding:0!important;margin:0!important}
 .lv-theme .lv-preview .dst-img{
   position:absolute!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;max-height:none!important;
   aspect-ratio:auto!important;border-radius:22px!important;overflow:hidden!important;padding:0!important;margin:0!important;
-  background:#ece7f6 url("../img/model-01-1086.webp") center 14%/cover no-repeat!important;
+  background:#ece7f6 url("../img/model-01-1086.webp") center center/contain no-repeat!important;
   display:flex;align-items:center;justify-content:center;
 }
 .lv-theme .lv-preview .dst-img.has-image{background:#ece7f6!important}
 .lv-theme .lv-preview .dst-img .tz-in{position:absolute;inset:0;display:block}
-.lv-theme .lv-preview .dst-img img#pm{width:100%;height:100%;object-fit:cover!important;object-position:center 16%;display:block}
+.lv-theme .lv-preview .dst-img img#pm{width:100%;height:100%;object-fit:contain!important;object-position:center center;display:block;cursor:zoom-in}
 .lv-theme .lv-preview .dst-img img#pm[hidden]{display:none!important}
 .lv-theme .lv-preview .dst-empty{
   position:absolute;left:50%;bottom:20px;transform:translateX(-50%);z-index:2;max-width:min(86%,460px);
@@ -267,6 +275,10 @@ body.lv-theme #main{padding:0!important;margin:0!important}
 .lv-theme .lv-reset:hover{border-color:#b6a3fb;color:var(--lv-violet);background:#faf7ff}
 .lv-theme .lv-reset svg{width:17px;height:17px}
 .lv-theme #go.lv-go.sd-hidden{display:inline-flex!important}
+.lv-theme #go.lv-go.is-inactive,
+.lv-theme #go.lv-go[aria-disabled="true"]{background:linear-gradient(135deg,#ddd7ef,#cfc8e6)!important;color:#8b85a6!important;box-shadow:none!important;cursor:not-allowed}
+.lv-theme #go.lv-go.is-inactive:hover,
+.lv-theme #go.lv-go[aria-disabled="true"]:hover{filter:none;transform:none}
 .lv-theme .lv-jobs .lv-msg{grid-column:1/-1;margin:2px 0 0;font-size:13px;line-height:1.5;color:#5a3cf0;min-height:0}
 .lv-theme .lv-jobs .lv-msg:empty{display:none}
 .lv-theme .lv-jobs #jst{grid-column:1/-1;justify-self:flex-start;margin:0}
@@ -340,18 +352,19 @@ body.lv-theme #main{padding:0!important;margin:0!important}
 .lv-theme .lv-preset-foot small{color:#9992b3}
 
 /* ---------- advanced (legacy controls) ---------- */
-.lv-theme .lv-adv{margin-top:22px;border:1px dashed #d8cef7;border-radius:20px;background:rgba(255,255,255,.72);padding:0 18px}
-.lv-theme .lv-adv>summary{cursor:pointer;list-style:none;padding:16px 0;font-weight:750;font-size:14.5px;color:#4a3d7a;display:flex;align-items:center;gap:10px}
-.lv-theme .lv-adv>summary::-webkit-details-marker{display:none}
-.lv-theme .lv-adv>summary::before{content:"";width:8px;height:8px;border-right:2px solid #6b5bd6;border-bottom:2px solid #6b5bd6;transform:rotate(-45deg);transition:transform .2s}
-.lv-theme .lv-adv[open]>summary::before{transform:rotate(45deg)}
-.lv-theme .lv-adv>summary::after{content:none!important;display:none!important}
-.lv-theme .lv-adv>summary small{margin-left:auto;font-weight:500;font-size:12px;color:#8a83a8}
-.lv-theme .lv-adv-grid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:20px;padding-bottom:20px;align-items:start}
+.lv-theme .lv-adv{margin-top:22px;border:1px solid var(--lv-line);border-radius:24px;background:#fff;padding:22px 22px 20px;box-shadow:var(--lv-shadow);scroll-margin-top:96px}
+.lv-theme .lv-adv-h{font-size:21px;font-weight:820;letter-spacing:-.02em;margin:0 0 4px}
+.lv-theme .lv-adv-sub{margin:0 0 16px;color:#6d668d;font-size:13.5px}
+.lv-theme .lv-adv-grid{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:20px;align-items:start}
+.lv-theme .pk-tryon .lv-adv .dopt,
 .lv-theme .lv-adv .dopt{
-  position:static!important;top:auto!important;max-height:none!important;overflow:visible!important;margin:0!important;
-  background:#fff;border:1px solid var(--lv-line);border-radius:18px;padding:16px 18px;box-shadow:none;display:block;
+  position:static!important;top:auto!important;left:auto!important;right:auto!important;bottom:auto!important;
+  width:auto!important;height:auto!important;max-height:none!important;min-height:0!important;transform:none!important;
+  overflow:visible!important;margin:0!important;z-index:auto!important;
+  background:#fff;border:1px solid var(--lv-line)!important;border-radius:18px!important;padding:16px 18px!important;box-shadow:none!important;display:block;
 }
+.lv-theme .pk-tryon .lv-adv #sumbox{display:block!important}
+.lv-theme .lv-adv .pk-dx{display:none!important}
 .lv-theme .lv-adv .tryon3b{margin:0!important;display:block!important}
 .lv-theme .lv-adv .dmain{background:#fff;border:1px solid var(--lv-line);border-radius:18px;padding:16px 18px}
 .lv-theme .lv-adv .dmain .qc{margin-top:0}
@@ -388,6 +401,32 @@ body.lv-theme #main{padding:0!important;margin:0!important}
 .lv-theme .lv-foot a{color:#7c75a0;text-decoration:underline;text-underline-offset:2px}
 .lv-theme .lv-foot a:hover{color:var(--lv-violet)}
 .lv-theme .lv-foot .sp{margin-left:auto}
+
+/* ---------- account: usage summary ---------- */
+.lv-theme .accgrid .accusage{grid-column:1/-1}
+.lv-theme .accgrid .accusage .utab th{font-size:12px;font-weight:650;color:#7b7499;text-align:left;padding:8px 10px;border-bottom:1px solid var(--lv-line)}
+.lv-theme .accgrid .accusage .utab td{padding:9px 10px;border-bottom:1px solid var(--lv-line);font-size:14px}
+/* legacy zoom bar stays clear of the fixed sidebar */
+body.lv-theme .wsz-bar{left:264px;bottom:16px}
+
+/* ---------- full-size image lightbox (원본 보기: 잘림 0%) ---------- */
+.lv-theme .lv-lightbox{position:fixed;inset:0;z-index:900;display:flex;align-items:center;justify-content:center;padding:28px;background:rgba(18,12,40,.84);backdrop-filter:blur(6px)}
+.lv-theme .lv-lightbox[hidden]{display:none}
+.lv-theme .lv-lb-fig{margin:0;display:flex;flex-direction:column;align-items:center;gap:10px;max-width:100%;max-height:100%}
+.lv-theme .lv-lb-fig img{display:block;max-width:min(94vw,1500px);max-height:calc(100vh - 110px);width:auto;height:auto;object-fit:contain;border-radius:14px;background:#fff;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.lv-theme .lv-lb-fig figcaption{color:rgba(255,255,255,.9);font-size:13px;font-weight:600;text-align:center}
+.lv-theme .lv-lb-close{position:absolute;right:22px;top:18px;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.38);background:rgba(255,255,255,.16);color:#fff;font-size:26px;line-height:1;cursor:pointer}
+.lv-theme .lv-lb-close:hover{background:rgba(255,255,255,.3)}
+body.lv-lb-open{overflow:hidden}
+
+/* ---------- every workroom page inside the one shell ---------- */
+.lv-theme .backbar,.lv-theme .mr-tabs{display:none!important}
+.lv-theme .lv-body .wrap{max-width:none!important;padding-left:0!important;padding-right:0!important}
+.lv-theme .lv-body > section{padding-block:0!important}
+.lv-theme .lv-body > .lv-hero .eyebrow{font-family:var(--f-mono);font-size:11px;letter-spacing:.16em;color:var(--lv-violet);text-transform:uppercase;margin-bottom:4px}
+.lv-theme .lv-body .lv-hero h1{font-size:clamp(26px,2.3vw,34px);font-weight:820;letter-spacing:-.03em;line-height:1.15;margin:0}
+.lv-theme .lv-body .lv-hero p{margin:7px 0 0;color:#6d668d;font-size:14.5px}
+.lv-theme .lv-body .lv-hero{margin-bottom:20px}
 
 /* dark theme requested by device: the studio stays light */
 :root[data-theme="dark"] body.lv-theme{background:var(--lv-bg);color:var(--lv-ink)}
