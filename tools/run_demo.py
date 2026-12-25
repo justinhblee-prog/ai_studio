@@ -9,6 +9,10 @@ What it does (local only, nothing public, no paid provider):
   3. serves ``site_folder`` on 127.0.0.1:4782 and puts that address, the workspace and the token into every html page as ``window.AIS_LIVE_CONFIG``
      (so the page needs no typing); ``/_blob/<id>`` is answered with assets/ais_api_live.js (the published page loads it that way).
 Stop with Ctrl+C (the container keeps running; ``docker rm -f ais-engine-demo`` removes it, the volume stays).
+
+Video Studio lip-sync: ``/__musetalk/*`` is relayed to the MuseTalk worker (tools/local_musetalk/musetalk_service.py on
+127.0.0.1:8902, AIS_MUSETALK_URL / AIS_MUSETALK_TOKEN to change) and ``/__engine/musetalk`` starts/stops it like the other PC
+engines (AIS_ENGINE_SWITCH=1), so a phone or a tunnel reaches it through this same page.
 """
 import functools
 import http.server
@@ -19,6 +23,7 @@ import secrets
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -39,6 +44,10 @@ elif PROVIDER != "mock":
     sys.exit("AIS_DEMO_PROVIDER must be mock or local_vton")
 folder = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent / "site").resolve()
 token = secrets.token_urlsafe(24)
+# MuseTalk lip-sync worker for Video Studio (tools/local_musetalk/musetalk_service.py). The page only talks to /__musetalk/* on this
+# server; the relay adds the local token, so the browser (or a tunnel on a phone) never needs the PC's loopback address.
+MUSETALK_URL = os.environ.get("AIS_MUSETALK_URL", "http://127.0.0.1:8902").rstrip("/")
+MUSETALK_TOKEN = os.environ.get("AIS_MUSETALK_TOKEN") or os.environ.get("AIS_LOCAL_TOKEN", "demo-local-qwen")
 
 
 def sh(*a, check=True):
@@ -118,6 +127,10 @@ _ENG = {
              "args": ["--host", "0.0.0.0", "--token", os.environ.get("AIS_LOCAL_TOKEN", "demo-local-qwen")]},
     "i23d": {"port": 8901, "match": "local_i23d_service", "dir": os.environ.get("AIS_I23D_DIR", r"C:\dev\ais_local\trellis2"),
              "py": None, "script": "local_i23d_service.py"},
+    # Video Studio lip-sync: MuseTalk 1.5 in the seoa_musetalk venv (stdlib worker, port 8902; see tools/local_musetalk/musetalk_service.py)
+    "musetalk": {"port": 8902, "match": "musetalk_service", "dir": os.environ.get("AIS_MUSETALK_DIR", str(Path(__file__).resolve().parent / "local_musetalk")),
+                 "py": os.environ.get("AIS_MUSETALK_PY", r"C:\dev\seoa_musetalk\venv\Scripts\python.exe"), "script": "musetalk_service.py",
+                 "args": ["--host", "127.0.0.1", "--port", "8902", "--token", MUSETALK_TOKEN]},
 }
 _eng_lock = __import__("threading").Lock()
 
@@ -135,14 +148,15 @@ def switch_engine(which):
     if not ENGINE_SWITCH or which not in _ENG:
         return False, "switch disabled"
     with _eng_lock:
-        e, other = _ENG[which], _ENG["i23d" if which == "vton" else "vton"]
+        e = _ENG[which]
+        others = [v for k, v in _ENG.items() if k != which]   # the GPU holds one engine at a time: stop every other PC engine
         _stop_lhm()
-        if _healthy(e["port"]) and not _healthy(other["port"]):
+        if _healthy(e["port"]) and not any(_healthy(o["port"]) for o in others):
             return True, "already running"
         subprocess.run(["powershell", "-NoProfile", "-Command",
-                        "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Where-Object {$_.CommandLine -match '" + other["match"] + "'} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"],
+                        "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Where-Object {$_.CommandLine -match '" + "|".join(o["match"] for o in others) + "'} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"],
                        capture_output=True, timeout=30, creationflags=0x08000000)
-        if which == "i23d":
+        if which in ("i23d", "musetalk"):   # these run beside the Docker (ComfyUI / Qwen) engine: release its models as well
             try:
                 import urllib.request
                 urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8188/free", data=b'{"unload_models":true,"free_memory":true}',
@@ -213,7 +227,7 @@ def _lhm_job(jid, raw):
         with _lhm_lock:
             J.update(state="swap")
             subprocess.run(["powershell", "-NoProfile", "-Command",
-                            "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Where-Object {$_.CommandLine -match 'local_qwen_service|local_vton_service|local_i23d_service'} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"],
+                            "Get-CimInstance Win32_Process -Filter \"Name='python.exe'\" | Where-Object {$_.CommandLine -match 'local_qwen_service|local_vton_service|local_i23d_service|musetalk_service'} | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }"],
                            capture_output=True, timeout=30, creationflags=0x08000000)
             try:
                 urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8188/free", data=b'{"unload_models":true,"free_memory":true}',
@@ -314,11 +328,51 @@ class H(http.server.SimpleHTTPRequestHandler):
         except Exception as e:
             return self._json(503, {"error": type(e).__name__})
 
+    def _musetalk_proxy(self, method):
+        """Local demo only: relays /__musetalk/<path> to the MuseTalk worker (tools/local_musetalk/musetalk_service.py, port 8902)."""
+        tail = self.path.split("?")[0][len("/__musetalk"):]
+        if not (tail == "/health" or tail == "/jobs" or re.fullmatch(r"/jobs/[0-9a-f]{32}(/output)?", tail)):
+            return self._json(404, {"detail": "not found"})
+        hdr = {"X-Local-Token": MUSETALK_TOKEN}
+        if method == "POST":
+            if self.headers.get("X-Ais-Demo") != "1":
+                return self._json(403, {"detail": "forbidden"})
+            if tail != "/jobs":
+                return self._json(404, {"detail": "not found"})
+            n = int(self.headers.get("Content-Length") or 0)
+            if n <= 0 or n > 140 * 1024 * 1024:
+                return self._json(413, {"detail": "bad size"})
+            body = self.rfile.read(n)
+            hdr["Content-Type"] = self.headers.get("Content-Type", "")
+            rq = urllib.request.Request(MUSETALK_URL + tail, data=body, headers=hdr, method="POST")
+        else:
+            rq = urllib.request.Request(MUSETALK_URL + tail, headers=hdr)
+        try:
+            with urllib.request.urlopen(rq, timeout=120 if method == "POST" else 30) as r:
+                data, ctype = r.read(), r.headers.get("Content-Type", "application/json")
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+        except urllib.error.HTTPError as e:
+            raw = e.read()
+            self.send_response(e.code)
+            self.send_header("Content-Type", e.headers.get("Content-Type", "application/json"))
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+        except Exception as e:   # worker not started / not reachable
+            return self._json(503, {"detail": "MuseTalk worker offline (port 8902)", "error": type(e).__name__})
+
     def _json(self, code, obj):
         b = json.dumps(obj).encode()
         self.send_response(code); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
 
     def do_POST(self):
+        if self.path.startswith("/__musetalk/"):
+            return self._musetalk_proxy("POST")
         if self.path.startswith("/__angle") and self.headers.get("X-Ais-Demo") == "1":
             return self._angle_proxy("POST")
         if self.path.startswith("/__lhm/new") and self.headers.get("X-Ais-Demo") == "1":
@@ -348,6 +402,8 @@ class H(http.server.SimpleHTTPRequestHandler):
         self.send_error(405)
 
     def do_GET(self):
+        if self.path.startswith("/__musetalk/"):
+            return self._musetalk_proxy("GET")
         if self.path.startswith("/__angle/"):
             return self._angle_proxy("GET")
         if self.path.startswith("/__lhm/"):

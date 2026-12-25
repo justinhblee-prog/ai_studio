@@ -1,0 +1,611 @@
+"""PC engine for Video Studio: MuseTalk 1.5 lip-sync behind a small local job API (port 8902).
+
+Run it on the home PC (NVIDIA GPU) with the MuseTalk venv the one-click pack already made:
+
+    C:\\dev\\seoa_musetalk\\venv\\Scripts\\python.exe tools\\local_musetalk\\musetalk_service.py
+
+(one line, default port 8902, 127.0.0.1 only). Standard library only: the MuseTalk venv needs no extra pip install.
+It reuses C:\\dev\\seoa_musetalk\\MuseTalk (pinned commit 69963839, ~4.5 GB weights) and C:\\dev\\seoa_musetalk\\ffmpeg\\bin.
+tools/run_demo.py relays /__musetalk/* on the demo page (4782) to this worker and can also start/stop it through
+/__engine/musetalk (AIS_ENGINE_SWITCH=1) so the 8 GB card holds only one engine at a time.
+
+API
+  GET  /health                 -> {"ok": true, "engine": "musetalk-1.5", "repo_ready": .., "ffmpeg_ready": .., "busy": ..}
+  POST /jobs (multipart/form-data) -> {"id": "<32 hex>", "status": "queued", "kind": "image" | "video"}
+       image   a portrait photo (.png .jpg .jpeg .webp .bmp) OR a base loop video (.mp4 .mov .webm .m4v)
+               (the field alias `video` is accepted too; either way the part may be a photo or a video)
+       audio   speech audio (.wav .mp3 .m4a .flac .ogg .aac)
+       fps?   1..60, default 25   - still-image input only; a video keeps its own frame rate
+       bitrate? e.g. 4M or 2500k  - optional final H.264 re-encode; without it MuseTalk's own CRF 18 output is kept
+       batch_size? 1..16, default 8 - a run that runs out of GPU memory is retried once at 4
+  GET  /jobs/{id}              -> {"id","status","stage","progress","kind","error","elapsed","bytes"}
+  GET  /jobs/{id}/output       -> the finished MP4 (video/mp4; 409 while the job is not finished)
+
+A still photo makes the mouth move only: head, blink and hands stay frozen. A 5-10 second loop video with natural
+blink / head / hand motion keeps that motion and only the mouth is re-drawn (MuseTalk reads video natively: the
+frame count follows the audio and the source frames loop under it). The site recommends such a loop video.
+
+Licensing note: MuseTalk 1.5 code is MIT. Its model weights were trained on HDTF + a private dataset (NOTICE point 2:
+commercialisation is to be checked with the HDTF owner) and the bundled face-parsing weights (79999_iter.pth) were
+trained on CelebAMask-HQ (non-commercial research only) - see TMElyralab/MuseTalk issue #431. Confirm before
+commercial use.
+"""
+import argparse
+import hmac
+import http.server
+import json
+import os
+import queue
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from collections import OrderedDict
+from pathlib import Path
+
+DEFAULT_ROOT = os.environ.get("MUSETALK_ROOT", r"C:\dev\seoa_musetalk")
+DEFAULT_HOST = os.environ.get("MUSETALK_HOST", "127.0.0.1")
+DEFAULT_PORT = int(os.environ.get("MUSETALK_PORT", "8902"))
+
+IMG_EXT = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
+VID_EXT = {".mp4", ".mov", ".webm", ".m4v"}
+AUD_EXT = {".wav", ".mp3", ".m4a", ".flac", ".ogg", ".aac"}
+CTYPE_MEDIA = {"image/png": ("image", ".png"), "image/jpeg": ("image", ".jpg"), "image/webp": ("image", ".webp"), "image/bmp": ("image", ".bmp"),
+               "video/mp4": ("video", ".mp4"), "video/quicktime": ("video", ".mov"), "video/webm": ("video", ".webm")}
+CTYPE_AUDIO = {"audio/wav": ".wav", "audio/x-wav": ".wav", "audio/wave": ".wav", "audio/mpeg": ".mp3", "audio/mp3": ".mp3",
+               "audio/mp4": ".m4a", "audio/flac": ".flac", "audio/ogg": ".ogg", "audio/aac": ".aac"}
+
+MAX_IMAGE_BYTES = 20 * 1024 * 1024      # one portrait photo
+MAX_VIDEO_BYTES = 100 * 1024 * 1024     # a 5-10 s loop video
+MAX_AUDIO_BYTES = 40 * 1024 * 1024
+MAX_BODY_BYTES = MAX_VIDEO_BYTES + MAX_AUDIO_BYTES + 4 * 1024 * 1024
+MIN_MP4_BYTES = 10 * 1024               # below this the output is not a playable clip (a real 8 s clip is ~260 KB+)
+DEFAULT_FPS = 25
+DEFAULT_BATCH = 8
+OOM_BATCH = 4
+MAX_SIDE = int(os.environ.get("MUSETALK_MAX_SIDE", "1920"))   # loop videos above this are scaled down before inference (0 = off)
+JOB_TIMEOUT = float(os.environ.get("MUSETALK_TIMEOUT", "1800"))
+KEEP_JOBS = 20
+
+_ID = re.compile(r"^[0-9a-f]{32}$")
+_BITRATE = re.compile(r"^\d{1,6}[kKmM]?$")
+_PCT = re.compile(rb"(\d{1,3})%")
+_OUTPUT_FILTER = "scale='min(%d,iw)':'min(%d,ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2"
+
+
+class ApiError(Exception):
+    """An error the HTTP layer answers with `status` and {"detail": message}."""
+
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status = status
+        self.message = message
+
+
+def parse_multipart(body, content_type):
+    """Split a multipart/form-data body into (fields: {name: str}, files: {name: (filename, content_type, bytes)})."""
+    m = re.search(r'boundary=(?:"([^"]+)"|([^;\s]+))', content_type or "", re.I)
+    if not m:
+        raise ValueError("multipart boundary missing")
+    boundary = (m.group(1) or m.group(2)).encode("latin-1")
+    delim = b"--" + boundary
+    fields, files = {}, {}
+    for part in body.split(delim)[1:]:
+        if part.startswith(b"--"):
+            break
+        if part.startswith(b"\r\n"):
+            part = part[2:]
+        head, sep, data = part.partition(b"\r\n\r\n")
+        if not sep:
+            continue
+        if data.endswith(b"\r\n"):
+            data = data[:-2]
+        hdr = head.decode("utf-8", "replace")
+        nm = re.search(r'name="([^"]*)"', hdr)
+        if not nm:
+            continue
+        name = nm.group(1)
+        fn = re.search(r'filename="([^"]*)"', hdr)
+        if fn is not None:
+            ct = re.search(r"^content-type:\s*([^\r\n;]+)", hdr, re.I | re.M)
+            files[name] = (fn.group(1), (ct.group(1).strip() if ct else ""), data)
+        else:
+            fields[name] = data.decode("utf-8", "replace")
+    return fields, files
+
+
+def _media_kind(filename, ctype):
+    """('image' | 'video', extension to store the upload under) from the part's filename or content type."""
+    ext = Path(filename or "").suffix.lower()
+    if ext in IMG_EXT:
+        return "image", ext
+    if ext in VID_EXT:
+        return "video", ext
+    c = (ctype or "").split(";")[0].strip().lower()
+    if c in CTYPE_MEDIA:
+        return CTYPE_MEDIA[c]
+    if c.startswith("image/"):
+        return "image", ".png"
+    if c.startswith("video/"):
+        return "video", ".mp4"
+    raise ApiError(422, "image: unsupported file type %s (photo: .png .jpg .jpeg .webp .bmp / loop video: .mp4 .mov .webm .m4v)" % (ext or "(none)"))
+
+
+def _audio_ext(filename, ctype):
+    ext = Path(filename or "").suffix.lower()
+    if ext in AUD_EXT:
+        return ext
+    c = (ctype or "").split(";")[0].strip().lower()
+    if c in CTYPE_AUDIO:
+        return CTYPE_AUDIO[c]
+    if c.startswith("audio/"):
+        return ".wav"
+    raise ApiError(422, "audio: unsupported file type %s (.wav .mp3 .m4a .flac .ogg .aac)" % (ext or "(none)"))
+
+
+def _int_field(fields, name, default, lo, hi):
+    raw = (fields.get(name) or "").strip()
+    if raw == "":
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        raise ApiError(422, "%s must be an integer" % name)
+    if not (lo <= value <= hi):
+        raise ApiError(422, "%s must be between %d and %d" % (name, lo, hi))
+    return value
+
+
+def _bufsize(bitrate):
+    """'-bufsize' value for a rate like 4M / 2500k / 4000000: twice the rate."""
+    m = re.match(r"^(\d+)([kKmM]?)$", bitrate)
+    n = int(m.group(1)) * 2
+    return "%d%s" % (n, m.group(2).upper())
+
+
+def run_command(cmd, cwd=None, env=None, log=None, on_progress=None, timeout=None):
+    """Run one command, append its combined output to `log` and report the last tqdm 'NN%' seen.
+
+    Returns the exit code (-9 when the timeout killed it). MuseTalk swallows some of its own errors and still exits 0
+    (on a still image it prints "name 'save_dir_full' is not defined" after the MP4 is written), so callers must check
+    the output file itself instead of trusting the code - as the one-click pack does.
+    """
+    fh = open(log, "a", encoding="utf-8", errors="replace") if log else None
+    if fh:
+        fh.write("\n$ " + " ".join(str(c) for c in cmd) + "\n")
+        fh.flush()
+    proc = subprocess.Popen([str(c) for c in cmd], cwd=str(cwd) if cwd else None, env=env,
+                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+
+    def pump():
+        buf = b""
+        while True:
+            chunk = proc.stdout.read1(4096) if hasattr(proc.stdout, "read1") else proc.stdout.read(256)
+            if not chunk:
+                break
+            if fh:
+                fh.write(chunk.decode("utf-8", "replace"))
+                fh.flush()
+            buf += chunk
+            parts = re.split(rb"[\r\n]", buf)
+            buf = parts.pop()[-200:]
+            if on_progress:
+                for p in parts:
+                    found = _PCT.findall(p)
+                    if found:
+                        try:
+                            on_progress(min(100, int(found[-1])))
+                        except Exception:
+                            pass
+
+    reader = threading.Thread(target=pump, daemon=True)
+    reader.start()
+    try:
+        code = proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        proc.wait()
+        code = -9
+    reader.join(timeout=5)
+    if fh:
+        fh.close()
+    return code
+
+
+class MuseTalkWorker:
+    """In-memory job table + one GPU worker thread. Jobs run one at a time; files live under jobs_dir/<job id>/."""
+
+    def __init__(self, jobs_dir, repo_dir, ffmpeg_bin, runner=None, token="", max_queue=4,
+                 timeout_s=JOB_TIMEOUT, keep_jobs=KEEP_JOBS, max_side=MAX_SIDE):
+        self.jobs_dir = Path(jobs_dir)
+        self.repo_dir = Path(repo_dir)
+        self.ffmpeg_bin = Path(ffmpeg_bin)
+        self.runner = runner                # runner(job_id, work_dir, spec, progress(stage, pct)) -> Path of the final mp4
+        self.token = token or ""
+        self.timeout_s = timeout_s
+        self.keep_jobs = keep_jobs
+        self.max_side = max_side
+        self.jobs = OrderedDict()
+        self.queue = queue.Queue(maxsize=max_queue)
+        self.lock = threading.Lock()
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._loop, name="musetalk-worker", daemon=True)
+
+    # ---- lifecycle ---------------------------------------------------------------------------------------------------
+    def start(self):
+        self._thread.start()
+        return self
+
+    def close(self):
+        self._stop.set()
+
+    def _loop(self):
+        while not self._stop.is_set():
+            try:
+                job_id, spec = self.queue.get(timeout=0.5)
+            except queue.Empty:
+                continue
+            self._run_job(job_id, spec)
+
+    # ---- job table ---------------------------------------------------------------------------------------------------
+    def _set(self, job_id, **kw):
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if job is not None:
+                job.update(kw)
+
+    def _progress(self, job_id, stage, pct):
+        pct = max(0, min(100, int(pct)))
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if job is not None and pct >= job["progress"]:
+                job["stage"] = stage or job["stage"]
+                job["progress"] = pct
+
+    def public(self, job_id):
+        with self.lock:
+            job = self.jobs.get(job_id)
+            if job is None:
+                return None
+            job = dict(job)
+        now = time.time()
+        start = job.get("started") or job.get("created")
+        end = job.get("finished") or now
+        return {"id": job_id, "status": job["status"], "stage": job["stage"], "progress": job["progress"], "kind": job["kind"],
+                "error": job.get("error"), "elapsed": round(max(0.0, end - start), 1) if start else 0.0, "bytes": job.get("bytes") or 0}
+
+    def output_path(self, job_id):
+        with self.lock:
+            job = self.jobs.get(job_id)
+            out = job.get("output") if job and job.get("status") == "succeeded" else None
+        return Path(out) if out else None
+
+    def health(self):
+        with self.lock:
+            busy = any(j["status"] in ("queued", "running") for j in self.jobs.values())
+            n = len(self.jobs)
+        return {"ok": True, "service": "musetalk", "engine": "musetalk-1.5", "version": "v15",
+                "repo_ready": (self.repo_dir / "scripts" / "inference.py").is_file(),
+                "ffmpeg_ready": self._ffmpeg_exe() is not None, "busy": busy, "queued": self.queue.qsize(), "jobs": n}
+
+    def _ffmpeg_exe(self):
+        for name in ("ffmpeg.exe", "ffmpeg"):
+            p = self.ffmpeg_bin / name
+            if p.is_file():
+                return p
+        found = shutil.which("ffmpeg")
+        return Path(found) if found else None
+
+    # ---- submit ------------------------------------------------------------------------------------------------------
+    def submit(self, fields, files):
+        media = files.get("image") or files.get("video")
+        if media is None:
+            raise ApiError(422, "image file is required (a portrait photo or a loop video)")
+        audio = files.get("audio")
+        if audio is None:
+            raise ApiError(422, "audio file is required")
+        mname, mtype, mdata = media
+        aname, atype, adata = audio
+        if not mdata:
+            raise ApiError(422, "image: empty file")
+        if not adata:
+            raise ApiError(422, "audio: empty file")
+        kind, mext = _media_kind(mname, mtype)
+        aext = _audio_ext(aname, atype)
+        limit = MAX_IMAGE_BYTES if kind == "image" else MAX_VIDEO_BYTES
+        if len(mdata) > limit:
+            raise ApiError(413, "image: too large (%s max %d MB)" % (kind, limit // (1024 * 1024)))
+        if len(adata) > MAX_AUDIO_BYTES:
+            raise ApiError(413, "audio: too large (max %d MB)" % (MAX_AUDIO_BYTES // (1024 * 1024)))
+        fps = _int_field(fields, "fps", DEFAULT_FPS, 1, 60)
+        batch = _int_field(fields, "batch_size", DEFAULT_BATCH, 1, 16)
+        bitrate = (fields.get("bitrate") or "").strip()
+        if bitrate and not _BITRATE.match(bitrate):
+            raise ApiError(422, "bitrate must look like 4M or 2500k")
+
+        job_id = secrets.token_hex(16)
+        work = self.jobs_dir / job_id
+        work.mkdir(parents=True, exist_ok=True)
+        media_file, audio_file = "upload" + mext, "audio" + aext
+        (work / media_file).write_bytes(mdata)
+        (work / audio_file).write_bytes(adata)
+        spec = {"kind": kind, "media": media_file, "audio": audio_file, "fps": fps, "bitrate": bitrate, "batch_size": batch}
+        with self.lock:
+            self.jobs[job_id] = {"status": "queued", "stage": "queued", "progress": 0, "kind": kind, "error": None,
+                                 "created": time.time(), "started": None, "finished": None, "output": None, "bytes": 0}
+        try:
+            self.queue.put_nowait((job_id, spec))
+        except queue.Full:
+            with self.lock:
+                self.jobs.pop(job_id, None)
+            shutil.rmtree(work, ignore_errors=True)
+            raise ApiError(429, "busy, try again later")
+        return {"id": job_id, "status": "queued", "kind": kind}
+
+    # ---- worker ------------------------------------------------------------------------------------------------------
+    def _run_job(self, job_id, spec):
+        work = self.jobs_dir / job_id
+        self._set(job_id, status="running", stage="prepare", progress=3, started=time.time())
+        try:
+            runner = self.runner or self._run_muse
+            out = Path(runner(job_id, work, spec, lambda stage, pct: self._progress(job_id, stage, pct)))
+            if not out.is_file() or out.stat().st_size < MIN_MP4_BYTES:
+                raise RuntimeError("no output video produced")
+            self._set(job_id, status="succeeded", stage="done", progress=100, output=str(out), finished=time.time(), bytes=out.stat().st_size)
+        except Exception as exc:   # the type name only: no details are sent to the browser
+            self._set(job_id, status="failed", stage="failed", error=type(exc).__name__, finished=time.time())
+        finally:
+            self._evict()
+
+    def _evict(self):
+        drop = []
+        with self.lock:
+            if len(self.jobs) <= self.keep_jobs:
+                return
+            for jid, job in self.jobs.items():
+                if len(self.jobs) - len(drop) <= self.keep_jobs:
+                    break
+                if job["status"] in ("succeeded", "failed"):
+                    drop.append(jid)
+            for jid in drop:
+                self.jobs.pop(jid, None)
+        for jid in drop:
+            shutil.rmtree(self.jobs_dir / jid, ignore_errors=True)
+
+    def _run_muse(self, job_id, work, spec, progress):
+        """The real runner: ffmpeg prepares ASCII-only inputs, MuseTalk 1.5 re-draws the mouth, the MP4 is finished."""
+        ff = self._ffmpeg_exe()
+        if ff is None:
+            raise RuntimeError("ffmpeg not found in %s" % self.ffmpeg_bin)
+        env = dict(os.environ)
+        env["PATH"] = str(self.ffmpeg_bin) + os.pathsep + env.get("PATH", "")
+        env["PYTHONUTF8"] = "1"
+        env["PYTHONIOENCODING"] = "utf-8"
+
+        # 1) ASCII-only, MuseTalk-friendly inputs under the job folder (OpenCV on Windows cannot read Korean paths)
+        media = work / spec["media"]
+        audio = work / spec["audio"]
+        prep_log = work / "prepare.log"
+        if spec["kind"] == "image":
+            source = work / "in.png"
+            run_command([ff, "-y", "-v", "error", "-i", media, "-frames:v", "1", source], log=prep_log, timeout=120)
+        else:
+            source = work / "in.mp4"
+            cmd = [ff, "-y", "-v", "error", "-i", media, "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p"]
+            if self.max_side and self.max_side > 0:
+                cmd += ["-vf", _OUTPUT_FILTER % (self.max_side, self.max_side)]
+            cmd += ["-movflags", "+faststart", source]
+            run_command(cmd, log=prep_log, timeout=600)
+        if not source.is_file() or source.stat().st_size == 0:
+            raise RuntimeError("%s conversion failed" % spec["kind"])
+        voice = work / "voice.wav"
+        run_command([ff, "-y", "-v", "error", "-i", audio, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", voice], log=prep_log, timeout=300)
+        if not voice.is_file() or voice.stat().st_size == 0:
+            raise RuntimeError("audio conversion failed")
+
+        # 2) MuseTalk 1.5 inference (same command as the verified one-click pack; video input keeps its own fps)
+        cfg = work / "inference.yaml"
+        cfg.write_text('task_0:\n video_path: "%s"\n audio_path: "%s"\n result_name: "%s.mp4"\n'
+                       % (source.as_posix(), voice.as_posix(), job_id), encoding="utf-8")
+        results = work / "results"
+        raw = results / "v15" / ("%s.mp4" % job_id)
+        base = [sys.executable, "-m", "scripts.inference", "--inference_config", cfg, "--result_dir", results,
+                "--unet_model_path", os.path.join("models", "musetalkV15", "unet.pth"),
+                "--unet_config", os.path.join("models", "musetalkV15", "musetalk.json"),
+                "--version", "v15", "--fps", spec["fps"], "--use_float16", "--batch_size", spec["batch_size"],
+                "--ffmpeg_path", self.ffmpeg_bin]
+        inf_log = work / "inference.log"
+        progress("inference", 10)
+        on_pct = lambda p: progress("inference", 10 + int(p * 0.8))
+        code = run_command(base, cwd=self.repo_dir, env=env, log=inf_log, on_progress=on_pct, timeout=self.timeout_s)
+        if (not raw.is_file() or raw.stat().st_size < MIN_MP4_BYTES) and spec["batch_size"] > OOM_BATCH and _log_has_oom(inf_log):
+            smaller = [OOM_BATCH if i > 0 and base[i - 1] == "--batch_size" else v for i, v in enumerate(base)]
+            code = run_command(smaller, cwd=self.repo_dir, env=env, log=inf_log, on_progress=on_pct, timeout=self.timeout_s)
+        if not raw.is_file() or raw.stat().st_size < MIN_MP4_BYTES:
+            raise RuntimeError("musetalk produced no video (exit %s)" % code)
+
+        # 3) finish: keep MuseTalk's CRF 18 MP4, or re-encode at the requested bitrate; +faststart for web playback
+        progress("encode", 92)
+        out = work / "out.mp4"
+        if spec.get("bitrate"):
+            run_command([ff, "-y", "-v", "error", "-i", raw, "-c:v", "libx264", "-preset", "medium", "-b:v", spec["bitrate"],
+                         "-maxrate", spec["bitrate"], "-bufsize", _bufsize(spec["bitrate"]), "-c:a", "copy", "-movflags", "+faststart", out],
+                        log=prep_log, timeout=600)
+            if not out.is_file() or out.stat().st_size < MIN_MP4_BYTES:
+                raise RuntimeError("bitrate encode failed")
+        else:
+            shutil.move(str(raw), str(out))
+        return out
+
+
+def _log_has_oom(log_path):
+    try:
+        text = Path(log_path).read_text(encoding="utf-8", errors="replace").lower()
+    except OSError:
+        return False
+    return "out of memory" in text
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    server_version = "MuseTalkWorker/1.0"
+    protocol_version = "HTTP/1.1"
+
+    @property
+    def worker(self):
+        return self.server.worker   # type: ignore[attr-defined]
+
+    def log_message(self, *args):
+        pass
+
+    def _send(self, code, body, ctype="application/json", extra=None):
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        if self.close_connection:
+            self.send_header("Connection", "close")
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        try:
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def _json(self, code, obj):
+        self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"))
+
+    def _send_file(self, path, filename):
+        size = path.stat().st_size
+        self.send_response(200)
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Content-Length", str(size))
+        self.send_header("Content-Disposition", 'inline; filename="%s"' % filename)
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        try:
+            with open(path, "rb") as fh:
+                while True:
+                    chunk = fh.read(1024 * 1024)
+                    if not chunk:
+                        break
+                    self.wfile.write(chunk)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+
+    def _authorized(self):
+        token = self.worker.token
+        if not token:
+            return True
+        got = self.headers.get("X-Local-Token") or ""
+        return hmac.compare_digest(got, token)
+
+    def do_GET(self):
+        try:
+            path = self.path.split("?", 1)[0]
+            if path == "/health":
+                return self._json(200, self.worker.health())
+            m = re.fullmatch(r"/jobs/([0-9a-f]{32})(/output)?", path)
+            if not m:
+                return self._json(404, {"detail": "not found"})
+            if not self._authorized():
+                return self._json(401, {"detail": "token required"})
+            job = self.worker.public(m.group(1))
+            if job is None:
+                return self._json(404, {"detail": "unknown job"})
+            if not m.group(2):
+                return self._json(200, job)
+            if job["status"] != "succeeded":
+                return self._json(409, {"detail": "not ready", "status": job["status"]})
+            out = self.worker.output_path(m.group(1))
+            if out is None or not out.is_file():
+                return self._json(404, {"detail": "output missing"})
+            return self._send_file(out, "musetalk_%s.mp4" % m.group(1)[:8])
+        except Exception as exc:
+            self._json(500, {"detail": type(exc).__name__})
+
+    def do_POST(self):
+        read_body = False
+        try:
+            path = self.path.split("?", 1)[0]
+            if path != "/jobs":
+                return self._json(404, {"detail": "not found"})
+            if not self._authorized():
+                return self._json(401, {"detail": "token required"})
+            try:
+                length = int(self.headers.get("Content-Length") or "")
+            except ValueError:
+                self.close_connection = True
+                return self._json(411, {"detail": "Content-Length required"})
+            if length <= 0:
+                self.close_connection = True
+                return self._json(422, {"detail": "empty body"})
+            if length > MAX_BODY_BYTES:
+                self.close_connection = True
+                return self._json(413, {"detail": "request too large"})
+            ctype = self.headers.get("Content-Type", "")
+            if not ctype.lower().startswith("multipart/form-data"):
+                self.close_connection = True
+                return self._json(415, {"detail": "multipart/form-data required"})
+            body = self.rfile.read(length)
+            read_body = True
+            fields, files = parse_multipart(body, ctype)
+            return self._json(200, self.worker.submit(fields, files))
+        except ApiError as exc:
+            self._json(exc.status, {"detail": exc.message})
+        except ValueError:
+            self._json(400, {"detail": "bad multipart body"})
+        except Exception as exc:
+            self._json(500, {"detail": type(exc).__name__})
+        finally:
+            if not read_body:   # an unread request body would corrupt the next request on a keep-alive connection
+                self.close_connection = True
+
+
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+def make_server(worker, host=DEFAULT_HOST, port=DEFAULT_PORT):
+    server = Server((host, port), Handler)
+    server.worker = worker
+    return server
+
+
+def build_worker(root=None, host=DEFAULT_HOST, port=DEFAULT_PORT, token="", **kw):
+    root = Path(root) if root else Path(os.environ.get("MUSETALK_ROOT", DEFAULT_ROOT))
+    return MuseTalkWorker(jobs_dir=root / "musetalk_service" / "jobs", repo_dir=root / "MuseTalk", ffmpeg_bin=root / "ffmpeg" / "bin",
+                          token=token, **kw).start()
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="MuseTalk 1.5 lip-sync worker for Video Studio (port 8902)")
+    ap.add_argument("--host", default=DEFAULT_HOST)
+    ap.add_argument("--port", type=int, default=DEFAULT_PORT)
+    ap.add_argument("--token", default=os.environ.get("MUSETALK_SERVICE_TOKEN", ""))
+    ap.add_argument("--root", default=os.environ.get("MUSETALK_ROOT", DEFAULT_ROOT))
+    ap.add_argument("--jobs", default=os.environ.get("MUSETALK_JOBS", ""))
+    ap.add_argument("--repo", default=os.environ.get("MUSETALK_REPO", ""))
+    ap.add_argument("--ffmpeg", default=os.environ.get("MUSETALK_FFMPEG", ""))
+    a = ap.parse_args(argv)
+    root = Path(a.root)
+    worker = MuseTalkWorker(jobs_dir=Path(a.jobs) if a.jobs else root / "musetalk_service" / "jobs",
+                            repo_dir=Path(a.repo) if a.repo else root / "MuseTalk",
+                            ffmpeg_bin=Path(a.ffmpeg) if a.ffmpeg else root / "ffmpeg" / "bin", token=a.token).start()
+    server = make_server(worker, a.host, a.port)
+    print("musetalk worker: http://%s:%d  root=%s" % (a.host, a.port, root), flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+        worker.close()
+
+
+if __name__ == "__main__":
+    main()
