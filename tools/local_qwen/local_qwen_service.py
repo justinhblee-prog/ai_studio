@@ -139,6 +139,41 @@ def _sr_up(img: Image.Image, tile: int = 256, pad: int = 16) -> Image.Image:
     return Image.fromarray(r)
 
 
+# A short skirt under a top: the edit model tends to pull the top / cardigan down over the whole skirt, so the result reads as a mini dress.
+# Keep the lower part of that skirt from the photo and let the top end at the skirt's waistband. Pants / jeans carry no skirt label and never enter this
+# path (cg11 regression: a top prompt that mentioned skirt/bottoms made Qwen draw a brown long skirt - no prompt change here, only the mask).
+SKIRT_KEEP_MIN_AREA = 0.005     # of the whole picture: smaller blobs are parser noise, not a skirt
+SKIRT_KEEP_MAX_HEIGHT = 0.28    # of the person's height: only a short (mini / above-knee) skirt
+SKIRT_KEEP_TOP_COVER = 0.20     # the new top may still lie over the top 20% of the skirt (waistband); below that the photo's skirt stays
+
+
+def _skirt_keep_region(seg_p, w: int, h: int, skirt_id: int):
+    """Pixels of the person's short skirt a top must not overwrite; None when the person wears no short skirt. numpy only."""
+    import numpy as np
+    if skirt_id is None or skirt_id < 0:
+        return None
+    sk = seg_p == skirt_id
+    if int(sk.sum()) < max(500, SKIRT_KEEP_MIN_AREA * w * h):
+        return None
+    body_y = np.nonzero(seg_p)[0]
+    if not len(body_y):
+        return None
+    ys = np.nonzero(sk)[0]
+    y0, y1 = int(np.percentile(ys, 2)), int(np.percentile(ys, 98))
+    if (y1 - y0) > SKIRT_KEEP_MAX_HEIGHT * int(body_y.max() - body_y.min() + 1):
+        return None                 # a long skirt: the short-skirt guard does not apply
+    keep = sk.copy()
+    keep[:int(y0 + SKIRT_KEEP_TOP_COVER * (y1 - y0)) + 1] = False
+    for _ in range(2):              # grow 2 px so the skirt outline is kept whole and no fringe of the new top stays painted on it
+        g = keep.copy()
+        g[1:, :] |= keep[:-1, :]
+        g[:-1, :] |= keep[1:, :]
+        g[:, 1:] |= keep[:, :-1]
+        g[:, :-1] |= keep[:, 1:]
+        keep = g
+    return keep
+
+
 def _restore(person: Image.Image, result: Image.Image, category: str, slots: str = "", props: str = "", sr_on: bool = False) -> Image.Image:
     """Original pixels everywhere except the garment area, plus low-frequency colour harmonisation (same as restore_q2.py)."""
     import cv2
@@ -180,6 +215,13 @@ def _restore(person: Image.Image, result: Image.Image, category: str, slots: str
     nk = 301 if category == "pose" else (151 if category in ("hat", "bag", "hair", "tops", "one-pieces", "outfit") else 61)   # a bent arm reaches far beyond the old silhouette   # outerwear (a puffer sleeve) sticks out beyond the slim arm silhouette
     near = cv2.dilate((seg_p != 0).astype(np.uint8), np.ones((nk, nk), np.uint8)).astype(bool)
     m0 = ((parse(person) | parse(res)) & near).astype(np.uint8)
+    if category == "tops":   # the photo's short skirt stays: a top / cardigan must not be drawn over it as a mini dress
+        try:
+            _sk = _skirt_keep_region(seg_p, w, h, LABELS_TO_IDS.get("skirt", -1))
+            if _sk is not None:
+                m0[_sk] = 0
+        except Exception as e:   # never lose the result because of the extra step
+            print(f"[skirt keep] skipped: {e}", flush=True)
     if category in ("bottoms", "one-pieces", "outfit", "shoes", "earrings", "necklace", "jewelry", "hair", "pose"):
         # old trousers leave thin unlabeled edge lines next to the legs when the new garment is shorter/narrower: widen the replaced area
         _dk = 25 if category in ("hair", "pose") else 17
