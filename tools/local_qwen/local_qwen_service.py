@@ -27,7 +27,7 @@ from PIL import Image
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run_tryon_2511 as q   # graph(), upload(), PROMPT, ComfyUI address
 
-CATEGORIES = {"tops", "bottoms", "one-pieces", "hat", "bag", "shoes", "expression", "earrings", "necklace", "glasses", "scarf", "belt", "jewelry", "hair", "pose", "posefull"}
+CATEGORIES = {"tops", "bottoms", "one-pieces", "outfit", "hat", "bag", "shoes", "expression", "earrings", "necklace", "glasses", "scarf", "belt", "jewelry", "hair", "pose", "posefull"}
 _NOGARMENT = {"shoes", "hat", "bag", "expression", "earrings", "necklace", "glasses", "scarf", "belt", "jewelry", "hair", "pose", "posefull"}   # one product photo, no garment region: only that accessory is taken from the answer
 MAX_BYTES, MAX_PIXELS, KEEP_JOBS = 15 * 1024 * 1024, 40_000_000, 50
 _ID = re.compile(r"^[0-9a-f]{32}$")
@@ -69,7 +69,10 @@ PROMPTS = {
                 "bottoms from image 2, with the same length, fit, color, fabric and waistband, keeping her current top. If image 2 is a skirt, completely remove the person's current pants and put on the skirt instead: the skirt must have the same silhouette and hem length as in image 2 and the person's bare legs must be visible below the hem. " + _TAIL),
 }
 _EXTRA = {"tops": ["arms", "hands"], "one-pieces": ["arms", "hands", "legs"], "bottoms": ["legs"], "outfit": ["arms", "hands", "legs", "feet"], "shoes": ["feet"], "hat": ["hat"], "bag": ["bag"], "expression": ["face"], "earrings": ["jewelry"], "necklace": ["jewelry"], "glasses": ["glasses"], "scarf": ["scarf"], "belt": ["belt"], "jewelry": ["jewelry", "hands"], "hair": ["hair"], "pose": ["arms", "hands"], "posefull": []}
-# The site's outfit mode puts several garment pictures side by side in ONE wide picture (see site/ko/tryon-studio.html applyMod). Wider than this = an outfit sheet.
+# The site's outfit mode puts several garment pictures side by side in ONE wide picture (see site/ko/tryon-studio.html applyMod). Wider than this AND several slots = an outfit sheet.
+# PR #305: a wide SINGLE garment photo (a long cardigan / coat flat-lay) must never flip to outfit by aspect alone - it used to
+# drop the tops prompt, the fit_hint and the single-garment restore. Multi-garment sheets now arrive as category="outfit" (the site's
+# explicit request) or, on the colour FormData path, with more than one garment slot.
 OUTFIT_ASPECT = 1.5
 # Opt-in only (form field fit_hint, tops only): the Qwen model pulls a cardigan / top down over the whole short skirt (cg16). This sentence was the
 # one verified on the GPU (B, cropped_waist). Left out of the prompt entirely unless the caller asks for it, so the default path stays PR #301.
@@ -441,6 +444,12 @@ def _up(base, path):
         return requests.post(base + "/upload/image", files={"image": (uuid.uuid4().hex[:8] + ".png", f, "image/png")}, data={"overwrite": "true"}, timeout=60).json()["name"]
 
 
+def _is_outfit_sheet(opts: dict, garment: Image.Image) -> bool:
+    """True only for a multi-garment sheet request that also has the wide sheet shape: several garment slots AND aspect > OUTFIT_ASPECT."""
+    slots = {s.strip() for s in str(opts.get("slots") or "").split(",") if s.strip()}
+    return len(slots) > 1 and garment.width / max(1, garment.height) > OUTFIT_ASPECT
+
+
 def _prompt_tail(category: str, fit_hint: str = "", extra: str = "") -> str:
     """Opt-in text appended after the category prompt. Empty ("") for the default request: the prompt is then exactly the PR #301 one."""
     add = ""
@@ -601,7 +610,7 @@ def _worker():
                     _results[job_id] = buf.getvalue()
                 _set(job_id, status="succeeded")
                 continue
-            if garment.width / max(1, garment.height) > OUTFIT_ASPECT:
+            if category != "outfit" and _is_outfit_sheet(opts, garment):
                 category = "outfit"
             _t0 = time.time()
             _hx = opts.get("color") or ""

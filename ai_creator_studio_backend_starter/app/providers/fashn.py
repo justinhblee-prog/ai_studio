@@ -78,7 +78,7 @@ class FashnProvider:
             # v1.6 does not accept an explicit resolution; input/output dimensions are model-controlled.
             # Its documented garment categories are tops, bottoms, one-pieces and auto.
             category = payload.get("category", "auto")
-            if category == "outerwear":
+            if category in ("outerwear", "outfit"):   # outfit (multi-garment sheet, local engine only) is not a FASHN category
                 category = "auto"
             inputs = {
                 "model_image": str(payload["model_image_url"]),

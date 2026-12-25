@@ -1576,6 +1576,7 @@
               "tops",
               "bottoms",
               "one-pieces",
+              "outfit",
               "outerwear",
               "hat",
               "bag",
@@ -1739,6 +1740,17 @@
             ],
             "title": "Resolution",
             "type": "string"
+          },
+          "seed": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Seed"
           },
           "style": {
             "anyOf": [

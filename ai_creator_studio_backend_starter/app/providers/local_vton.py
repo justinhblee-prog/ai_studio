@@ -20,8 +20,8 @@ from app.providers.base import ProviderAdapterError
 PSEUDO_HOST = "local-vton.invalid"          # reserved name (RFC 2606): never resolves; output_store maps it to LOCAL_VTON_BASE_URL
 MAX_INPUT_BYTES = 15 * 1024 * 1024
 _ID = re.compile(r"^[0-9a-f]{32}$")
-# The engine knows tops / bottoms / one-pieces plus the accessory categories hat / bag. "outerwear" and the default "auto" are run as "tops" (a limit, not a guess about the garment).
-_CATEGORY = {"tops": "tops", "bottoms": "bottoms", "one-pieces": "one-pieces", "outerwear": "tops", "hat": "hat", "bag": "bag", "auto": "tops"}
+# The engine knows tops / bottoms / one-pieces / outfit plus the accessory categories hat / bag. "outerwear" and the default "auto" are run as "tops" (a limit, not a guess about the garment).
+_CATEGORY = {"tops": "tops", "bottoms": "bottoms", "one-pieces": "one-pieces", "outfit": "outfit", "outerwear": "tops", "hat": "hat", "bag": "bag", "auto": "tops"}
 # PR #303: optional form fields forwarded to the PC engine's /jobs only when the job payload asks for them (the engine applies fit_hint on tops only).
 FIT_HINTS = {"cropped_waist"}
 MAX_EXTRA_CHARS = 240
@@ -81,6 +81,9 @@ class LocalVtonProvider:
         extra = str(payload.get("extra") or "").strip()[:MAX_EXTRA_CHARS]
         if extra:
             form["extra"] = extra
+        seed = payload.get("seed")      # PR #305: optional re-roll seed; absent -> the engine keeps its default (VTON_SEED, 42)
+        if seed is not None:
+            form["seed"] = str(seed)
         try:
             async with httpx.AsyncClient(timeout=config.HTTP_TIMEOUT_SECONDS) as client:
                 response = await client.post(
