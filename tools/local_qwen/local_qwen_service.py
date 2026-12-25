@@ -146,6 +146,29 @@ def _sr_up(img: Image.Image, tile: int = 256, pad: int = 16) -> Image.Image:
     return Image.fromarray(r)
 
 
+def _keep_model_hair(m0, seg_p, seg_r, near, hair_id, face_id=-1, torso_id=-1, repainted=None, beside=None):
+    """Take the hair the model drew when a top or a dress is replaced (see _restore).
+
+    The parser's hair label is coarse: on the photo it also covers the old garment seen between the strands at the collar
+    and the shoulder (a grey hood wedge, a white tee edge), so restoring the photo's hair there pastes those old garment
+    slivers back over the new clothes and chops the hair ends.  So the whole hair the model labels is kept (not only a
+    narrow seam around the garment), and so is every photo hair-label pixel the model repainted itself with the new
+    garment or with bare skin.  One hair lock lying on the neck is split by the parser between hair and skin (``torso``):
+    a photo skin pixel the model repainted, within reach of the hair (``beside``), is kept too.  Never the photo's face
+    (eyes, nose, mouth, ears), never the model's face drawing, never the plain background or anything away from the person.
+    """
+    import numpy as np
+    if hair_id is None or hair_id < 0:
+        return m0
+    keep = (seg_r == hair_id) | ((seg_p == hair_id) & (seg_r != hair_id))
+    if torso_id is not None and torso_id >= 0 and repainted is not None and beside is not None:
+        keep |= (seg_p == torso_id) & (seg_r == torso_id) & repainted & beside
+    keep &= near & (seg_p != 0) & (seg_r != 0)
+    if face_id is not None and face_id >= 0:
+        keep &= (seg_p != face_id) & (seg_r != face_id)
+    return np.maximum(m0, keep.astype(m0.dtype))
+
+
 def _restore(person: Image.Image, result: Image.Image, category: str, slots: str = "", props: str = "", sr_on: bool = False) -> Image.Image:
     """Original pixels everywhere except the garment area, plus low-frequency colour harmonisation (same as restore_q2.py)."""
     import cv2
@@ -259,15 +282,15 @@ def _restore(person: Image.Image, result: Image.Image, category: str, slots: str
             m0 = np.maximum(m0, cv2.dilate(cand, np.ones((9, 9), np.uint8)))   # tiny accessory: changed pixels near the body part
         except Exception as e:
             print(f"[tiny] skipped: {e}", flush=True)
-    if category in ("tops", "one-pieces", "outfit"):
-        # The parser's hair label is coarse and includes the old garment seen between strands at the collar and shoulder
-        # (the grey hood wedge). Near the garment, keep the hair the model drew instead of restoring the photo's hair there.
+    if category in ("tops", "one-pieces", "outfit") and (category != "outfit" or not sl or {"top", "dress"} & sl):
+        # Keep the whole hair the model drew when a top (or a dress) is replaced; an outfit of bottoms only leaves the hair alone.
         try:
-            _hid = LABELS_TO_IDS.get("hair", -1)
-            _hr = (seg_of(res) == _hid).astype(np.uint8)
-            if _hid >= 0 and _hr.any():
-                _hg = cv2.dilate(m0, np.ones((41, 41), np.uint8)).astype(bool)
-                m0 = np.maximum(m0, (_hr.astype(bool) & _hg & near).astype(np.uint8))
+            _hid, _fid, _tid = (LABELS_TO_IDS.get(n, -1) for n in ("hair", "face", "torso"))
+            _sr = seg_of(res)
+            _seed = ((seg_p == _hid) | (_sr == _hid)).astype(np.uint8)
+            _beside = cv2.dilate(_seed, np.ones((81, 81), np.uint8)).astype(bool)   # ~4% of the width: the neck / shoulder around the hair
+            _repainted = np.abs(pa - ra).sum(axis=2) > 60   # the model visibly drew something else there
+            m0 = _keep_model_hair(m0, seg_p, _sr, near, _hid, _fid, _tid, _repainted, _beside)
         except Exception as e:
             print(f"[hair seam] skipped: {e}", flush=True)
     if sr_on and result.width < w * 0.95:   # sr crop: the model answers at ~1 megapixel; sharpen x4 only the box that is taken from it, not the whole picture
