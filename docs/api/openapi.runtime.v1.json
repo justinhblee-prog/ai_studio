@@ -1594,6 +1594,33 @@
               }
             ]
           },
+          "extra": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Extra"
+          },
+          "fit_hint": {
+            "anyOf": [
+              {
+                "enum": [
+                  "",
+                  "cropped_waist"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fit Hint"
+          },
           "garment_image_url": {
             "anyOf": [
               {

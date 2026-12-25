@@ -214,6 +214,8 @@ def test_the_sleeve_reach_and_tops_prompt_stay_pr301(service):
 def test_site_checkbox_is_unchecked_by_default_and_only_then_sends_fit_hint(lang, label):
     html = (SITE / lang / "tryon-studio.html").read_text(encoding="utf-8")
     assert f'<input type="checkbox" id="cropfit"> <span>{label}</span>' in html, "one unchecked checkbox line next to the #go button"
-    assert html.count("fit_hint") == 1, "fit_hint is sent from exactly one place"
+    assert html.count("fit_hint") == 2, "fit_hint is sent from exactly two places: colorTryon (FormData) and liveTryon (JSON)"
     assert ("if(document.getElementById('cropfit')&&document.getElementById('cropfit').checked)"
-            "fd.append('fit_hint','cropped_waist')") in html, "fit_hint is appended only while the checkbox is checked"
+            "fd.append('fit_hint','cropped_waist')") in html, "colorTryon: fit_hint is appended only while the checkbox is checked"
+    assert ("if(document.getElementById('cropfit')&&document.getElementById('cropfit').checked)"
+            "jb.fit_hint='cropped_waist'") in html, "liveTryon: fit_hint is added to the JSON body only while the checkbox is checked"

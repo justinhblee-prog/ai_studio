@@ -319,6 +319,9 @@ async def create_job(body: CreateTryOnJob, idempotency_key: str | None = Header(
     payload = body.model_dump(mode="json")
     if payload.get("edit") is None:
         payload.pop("edit", None)      # old requests (and their idempotency hashes) have no such key
+    for _opt in ("fit_hint", "extra"):    # PR #303: local engine only; absent unless asked for, so old payloads and hashes stay identical
+        if not payload.get(_opt):
+            payload.pop(_opt, None)
     payload_hash = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     if idempotency_key:
         existing = repository.get_idempotent(body.workspace_id, idempotency_key)
