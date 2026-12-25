@@ -71,6 +71,10 @@ PROMPTS = {
 _EXTRA = {"tops": ["arms", "hands"], "one-pieces": ["arms", "hands", "legs"], "bottoms": ["legs"], "outfit": ["arms", "hands", "legs", "feet"], "shoes": ["feet"], "hat": ["hat"], "bag": ["bag"], "expression": ["face"], "earrings": ["jewelry"], "necklace": ["jewelry"], "glasses": ["glasses"], "scarf": ["scarf"], "belt": ["belt"], "jewelry": ["jewelry", "hands"], "hair": ["hair"], "pose": ["arms", "hands"], "posefull": []}
 # The site's outfit mode puts several garment pictures side by side in ONE wide picture (see site/ko/tryon-studio.html applyMod). Wider than this = an outfit sheet.
 OUTFIT_ASPECT = 1.5
+# Opt-in only (form field fit_hint, tops only): the Qwen model pulls a cardigan / top down over the whole short skirt (cg16). This sentence was the
+# one verified on the GPU (B, cropped_waist). Left out of the prompt entirely unless the caller asks for it, so the default path stays PR #301.
+FIT_HINTS = {"cropped_waist": "Wear the top cropped neatly at the waist above the lower garment so the entire skirt or bottom remains fully visible and unchanged."}
+MAX_EXTRA_CHARS = 240   # optional free-text addition (form field extra), trimmed to this length
 
 _MOODS = {"calm": "a calm, relaxed neutral expression with a soft gaze", "smile": "a natural gentle smile", "serious": "a serious, focused expression with a closed mouth",
           "confident": "a confident expression with a slight smile and a direct gaze", "warm": "a warm, kind smile with soft eyes", "chic": "a cool, chic, slightly aloof expression with a closed mouth",
@@ -437,6 +441,18 @@ def _up(base, path):
         return requests.post(base + "/upload/image", files={"image": (uuid.uuid4().hex[:8] + ".png", f, "image/png")}, data={"overwrite": "true"}, timeout=60).json()["name"]
 
 
+def _prompt_tail(category: str, fit_hint: str = "", extra: str = "") -> str:
+    """Opt-in text appended after the category prompt. Empty ("") for the default request: the prompt is then exactly the PR #301 one."""
+    add = ""
+    hint = FIT_HINTS.get((fit_hint or "").strip())
+    if hint and category == "tops":
+        add += " " + hint
+    free = (extra or "").strip()[:MAX_EXTRA_CHARS]
+    if free:
+        add += " " + free
+    return add
+
+
 def _glasses_crop(person: Image.Image, garment: Image.Image, seed: int, steps: int, extra: str) -> Image.Image:
     """Glasses on a full-body picture are a few dozen pixels wide and the model skips them: edit a crop of the head instead and put only the glasses back."""
     import cv2
@@ -602,6 +618,7 @@ def _worker():
                 if not _hx and len(_g) == 1 and category != "outfit":
                     _hx, _hx2, _dr = _g[0]["hex"], _g[0]["hex2"], _g[0]["dir"]
                     opts = dict(opts, color_target="garment")
+            _extra += _prompt_tail(category, opts.get("fit_hint") or "", opts.get("extra") or "")
             if category == "glasses":
                 out = _glasses_crop(person, garment, int(opts.get("seed") or os.environ.get("VTON_SEED", "42")), int(opts.get("steps") or 4), _extra)
             else:
@@ -673,10 +690,13 @@ def health():
 @app.post("/jobs")
 def create_job(person: UploadFile = File(...), garment: UploadFile = File(...), category: str = Form(...),
                steps: str = Form(""), guidance: str = Form(""), segfree: str = Form(""), gtype: str = Form(""), noprep: str = Form(""),
-               seed: str = Form(""), restore: str = Form(""), sr: str = Form(""), color: str = Form(""), color_target: str = Form(""), color_names: str = Form(""), color_items: str = Form(""), slots: str = Form(""), props: str = Form(""), mood: str = Form(""), desc: str = Form(""), up: str = Form(""), bg_color: str = Form(""), x_local_token: str | None = Header(default=None)):
+               seed: str = Form(""), restore: str = Form(""), sr: str = Form(""), color: str = Form(""), color_target: str = Form(""), color_names: str = Form(""), color_items: str = Form(""), slots: str = Form(""), props: str = Form(""), mood: str = Form(""), desc: str = Form(""), up: str = Form(""), bg_color: str = Form(""), fit_hint: str = Form(""), extra: str = Form(""), x_local_token: str | None = Header(default=None)):
     _auth(x_local_token)
     if category not in CATEGORIES:
         raise HTTPException(422, f"category must be one of {sorted(CATEGORIES)}")
+    fit_hint = fit_hint.strip()
+    if fit_hint and fit_hint not in FIT_HINTS:
+        raise HTTPException(422, f"fit_hint must be one of {sorted(FIT_HINTS)}")
     if color and not _HEX.match(color):
         raise HTTPException(422, "color must be #RRGGBB")
     if bg_color and not _HEX.match(bg_color):
@@ -685,8 +705,13 @@ def create_job(person: UploadFile = File(...), garment: UploadFile = File(...), 
     job_id = secrets.token_hex(16)
     with _lock:
         _jobs[job_id] = {"status": "queued", "error": None}
+    opts = {"steps": steps, "seed": seed, "restore": restore, "color": color, "color_target": color_target, "color_names": color_names[:120], "color_items": color_items[:2000], "slots": slots[:40], "props": props[:60], "bg_color": bg_color, "sr": sr, "mood": mood[:20], "desc": desc[:300], "up": up[:6]}
+    if fit_hint:   # only when asked for: the default job options stay exactly the PR #301 ones
+        opts["fit_hint"] = fit_hint[:40]
+    if extra.strip():
+        opts["extra"] = extra.strip()[:MAX_EXTRA_CHARS]
     try:
-        _queue.put_nowait((job_id, p, g, category, {"steps": steps, "seed": seed, "restore": restore, "color": color, "color_target": color_target, "color_names": color_names[:120], "color_items": color_items[:2000], "slots": slots[:40], "props": props[:60], "bg_color": bg_color, "sr": sr, "mood": mood[:20], "desc": desc[:300], "up": up[:6]}))
+        _queue.put_nowait((job_id, p, g, category, opts))
     except queue.Full:
         with _lock:
             _jobs.pop(job_id, None)

@@ -5,6 +5,9 @@ from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator, mod
 
 _LABEL_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,19}$")
 JobStatus = Literal["queued", "running", "post_processing", "succeeded", "failed"]
+# PR #303 (opt-in, applied by the local PC engine only): the top-crop hint whitelist and the free-text addition length.
+FIT_HINTS = ("cropped_waist",)
+MAX_EXTRA_CHARS = 240
 
 class GarmentEditIn(BaseModel):
     """Request H: change the picked garment's colour, fabric or pattern before the try-on. The value is checked by ``app.garment_edit.check`` (same shapes as ``garment_edit.apply``)."""
@@ -32,6 +35,21 @@ class CreateTryOnJob(BaseModel):
     region: Optional[str] = Field(default=None, max_length=20)
     prompt_prefix: Optional[str] = Field(default=None, max_length=400)
     edit: Optional[GarmentEditIn] = None      # needs garment_item_id (a library garment); the original asset is never changed
+    # PR #303: opt-in top-crop hint and short free-text addition for the local engine. Left out / empty -> the payload gains no key at all.
+    fit_hint: Optional[Literal["", "cropped_waist"]] = None
+    extra: Optional[str] = Field(default=None, max_length=2000)
+
+    @field_validator("fit_hint")
+    @classmethod
+    def blank_fit_hint(cls, value):
+        return (value or "").strip() or None
+
+    @field_validator("extra")
+    @classmethod
+    def trim_extra(cls, value):
+        if value is None:
+            return None
+        return value.strip()[:MAX_EXTRA_CHARS] or None
 
     @field_validator("style", "region")
     @classmethod
