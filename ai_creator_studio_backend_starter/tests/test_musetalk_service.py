@@ -1,0 +1,765 @@
+"""Video Studio x MuseTalk 1.5 lip-sync: the local PC worker (tools/local_musetalk/musetalk_service.py), the run_demo.py relay
+(/__musetalk/*, /__engine/musetalk) and the new "AI announcer lip-sync" section of site/ko|en/studio-video.html.
+
+The worker is standard library only (it runs inside the existing C:\\dev\\seoa_musetalk venv, so nothing is pip-installed),
+runs its HTTP API on a real ThreadingHTTPServer here and is driven with a fake runner (no GPU, no MuseTalk weights).
+
+Inputs: a portrait photo (.png .jpg .jpeg .webp .bmp) OR a base loop video (.mp4 .mov .webm .m4v) in the `image` field (alias
+`video`), plus speech audio (.wav .mp3 ...), optional fps / bitrate / batch_size. A still photo makes only the mouth move;
+a loop video keeps blink / head / hand motion - the site says so and recommends a 5-10 s loop video.
+"""
+from __future__ import annotations
+
+import functools
+import http.server
+import io
+import json
+import os
+import re
+import sys
+import threading
+import time
+import types
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+SERVICE = ROOT / "tools" / "local_musetalk" / "musetalk_service.py"
+RUN_DEMO = ROOT / "tools" / "run_demo.py"
+SITE = ROOT / "site"
+KO = SITE / "ko" / "studio-video.html"
+EN = SITE / "en" / "studio-video.html"
+
+PHOTO_ACCEPT = "image/png,image/jpeg,image/webp,image/*,video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm"
+FAKE_MP4 = b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 16000   # bigger than MIN_MP4_BYTES; the fake runner writes this
+BOUNDARY = "----musetalk-test-boundary"
+
+
+# --- helpers ------------------------------------------------------------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def service():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("musetalk_service_under_test", SERVICE)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _part(name, data, filename=None, ctype=None):
+    head = '--%s\r\nContent-Disposition: form-data; name="%s"' % (BOUNDARY, name)
+    if filename is not None:
+        head += '; filename="%s"\r\nContent-Type: %s' % (filename, ctype or "application/octet-stream")
+    return (head + "\r\n\r\n").encode("utf-8") + data + b"\r\n"
+
+
+def _multipart(fields=None, files=None):
+    """files: list of (field, filename, content_type, bytes)."""
+    body = b""
+    for k, v in (fields or {}).items():
+        body += _part(k, str(v).encode("utf-8"))
+    for name, filename, ctype, data in (files or []):
+        body += _part(name, data, filename, ctype)
+    body += ("--%s--\r\n" % BOUNDARY).encode("utf-8")
+    return body, "multipart/form-data; boundary=" + BOUNDARY
+
+
+def _request(url, method="GET", body=None, headers=None):
+    req = urllib.request.Request(url, data=body, method=method, headers=headers or {})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.status, dict(r.headers), r.read()
+    except urllib.error.HTTPError as e:
+        return e.code, dict(e.headers), e.read()
+
+
+def _json_request(url, method="GET", body=None, headers=None):
+    status, hdrs, raw = _request(url, method, body, headers)
+    return status, json.loads(raw.decode("utf-8"))
+
+
+class _Server:
+    def __init__(self, service, worker):
+        self.service = service
+        self.worker = worker
+        self.server = service.make_server(worker, "127.0.0.1", 0)
+        self.port = self.server.server_address[1]
+        self.base = "http://127.0.0.1:%d" % self.port
+        self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
+
+    def __enter__(self):
+        self.thread.start()
+        return self
+
+    def __exit__(self, *exc):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+def _fake_runner(calls, payload=None, progress_at=("inference", 40)):
+    data = FAKE_MP4 if payload is None else payload
+
+    def runner(job_id, work, spec, progress):
+        calls.append({"job_id": job_id, "work": Path(work), "spec": dict(spec),
+                      "files": sorted(p.name for p in Path(work).iterdir())})
+        progress(progress_at[0], progress_at[1])
+        out = Path(work) / "out.mp4"
+        out.write_bytes(data)
+        return out
+    return runner
+
+
+def _worker(service, tmp_path, runner=None, **kw):
+    return service.MuseTalkWorker(tmp_path / "jobs", tmp_path / "MuseTalk", tmp_path / "ffmpeg", runner=runner, **kw).start()
+
+
+def _post_job(base, files, fields=None, headers=None):
+    body, ctype = _multipart(fields, files)
+    h = {"Content-Type": ctype}
+    h.update(headers or {})
+    return _json_request(base + "/jobs", "POST", body, h)
+
+
+def _image(w=64, h=64):
+    """A real tiny PNG via ffmpeg is unnecessary: the worker stores the bytes and the (fake) runner never decodes them."""
+    return b"\x89PNG\r\n\x1a\n" + b"\x00" * 256
+
+
+def _wait(base, job_id, statuses=("succeeded", "failed"), timeout=10.0, headers=None):
+    deadline = time.time() + timeout
+    last = None
+    while time.time() < deadline:
+        status, job = _json_request(base + "/jobs/" + job_id, headers=headers)
+        assert status == 200, job
+        last = job
+        if job["status"] in statuses:
+            return job
+        time.sleep(0.02)
+    raise AssertionError("job did not finish: %r" % (last,))
+
+
+# --- worker: health, job flow, output -------------------------------------------------------------------------------------
+
+def test_health_reports_engine_and_readiness(service, tmp_path):
+    calls = []
+    worker = _worker(service, tmp_path, _fake_runner(calls))
+    with _Server(service, worker) as srv:
+        status, health = _json_request(srv.base + "/health")
+    assert health["ok"] is True
+    assert health["engine"] == "musetalk-1.5" and health["version"] == "v15" and health["service"] == "musetalk"
+    assert health["repo_ready"] is False   # tmp dirs have no MuseTalk source yet
+    assert health["busy"] is False and health["queued"] == 0 and health["jobs"] == 0
+    # readiness flips when the MuseTalk source and an ffmpeg binary are there
+    (tmp_path / "MuseTalk" / "scripts").mkdir(parents=True)
+    (tmp_path / "MuseTalk" / "scripts" / "inference.py").write_text("# stub", encoding="utf-8")
+    (tmp_path / "ffmpeg").mkdir()
+    (tmp_path / "ffmpeg" / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")).write_bytes(b"")
+    with _Server(service, worker) as srv:
+        status, health = _json_request(srv.base + "/health")
+    assert health["repo_ready"] is True and health["ffmpeg_ready"] is True
+    assert worker._ffmpeg_exe() == tmp_path / "ffmpeg" / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")
+
+
+def test_image_job_runs_and_output_is_served(service, tmp_path):
+    calls = []
+    worker = _worker(service, tmp_path, _fake_runner(calls))
+    with _Server(service, worker) as srv:
+        status, ans = _post_job(srv.base, [("image", "announcer.webp", "image/webp", _image()),
+                                            ("audio", "voice.wav", "audio/wav", b"RIFF" + b"\x00" * 512)])
+        assert status == 200 and re.fullmatch(r"[0-9a-f]{32}", ans["id"])
+        assert ans["status"] == "queued" and ans["kind"] == "image"
+        job = _wait(srv.base, ans["id"])
+        assert job["status"] == "succeeded" and job["stage"] == "done" and job["progress"] == 100
+        assert job["kind"] == "image" and job["error"] is None and job["bytes"] == len(FAKE_MP4)
+        assert job["elapsed"] >= 0
+        status, headers, data = _request(srv.base + "/jobs/" + ans["id"] + "/output")
+    assert status == 200
+    assert headers.get("Content-Type") == "video/mp4"
+    assert 'filename="musetalk_%s.mp4"' % ans["id"][:8] in headers.get("Content-Disposition", "")
+    assert data == FAKE_MP4
+    spec = calls[0]["spec"]
+    assert spec == {"kind": "image", "media": "upload.webp", "audio": "audio.wav", "fps": 25, "bitrate": "", "batch_size": 8}
+    # the uploads are stored under ASCII-only names inside the job folder (OpenCV on Windows cannot read Korean paths)
+    assert {"upload.webp", "audio.wav"} <= set(calls[0]["files"])
+
+
+@pytest.mark.parametrize("field,filename,ctype,kind,stored", [
+    ("image", "loop.mp4", "video/mp4", "video", "upload.mp4"),
+    ("image", "loop.mov", "video/quicktime", "video", "upload.mov"),
+    ("image", "loop.webm", "video/webm", "video", "upload.webm"),
+    ("video", "loop.mp4", "video/mp4", "video", "upload.mp4"),      # field alias `video`
+    ("image", "portrait.JPEG", "image/jpeg", "image", "upload.jpeg"),
+    ("image", "noext", "image/png", "image", "upload.png"),          # extension missing: content type decides
+    ("image", "noext", "video/webm", "video", "upload.webm"),
+])
+def test_video_and_image_inputs_are_told_apart(service, tmp_path, field, filename, ctype, kind, stored):
+    calls = []
+    worker = _worker(service, tmp_path, _fake_runner(calls))
+    with _Server(service, worker) as srv:
+        status, ans = _post_job(srv.base, [(field, filename, ctype, b"\x01" * 2048), ("audio", "v.mp3", "audio/mpeg", b"ID3" + b"\x00" * 64)])
+        assert status == 200 and ans["kind"] == kind
+        job = _wait(srv.base, ans["id"])
+    assert job["status"] == "succeeded"
+    assert calls[0]["spec"]["kind"] == kind and calls[0]["spec"]["media"] == stored
+
+
+def test_options_reach_the_runner(service, tmp_path):
+    calls = []
+    worker = _worker(service, tmp_path, _fake_runner(calls))
+    with _Server(service, worker) as srv:
+        status, ans = _post_job(srv.base, [("image", "loop.mp4", "video/mp4", b"\x00" * 4096), ("audio", "v.wav", "audio/wav", b"RIFF" + b"\x00" * 64)],
+                                fields={"fps": "30", "bitrate": "4M", "batch_size": "4"})
+        assert status == 200
+        _wait(srv.base, ans["id"])
+        status, ans2 = _post_job(srv.base, [("image", "a.png", "image/png", _image()), ("audio", "v.wav", "audio/wav", b"RIFF" + b"\x00" * 64)],
+                                 fields={"fps": "30"})
+        assert status == 200
+        _wait(srv.base, ans2["id"])
+    assert calls[0]["spec"]["fps"] == 30 and calls[0]["spec"]["bitrate"] == "4M" and calls[0]["spec"]["batch_size"] == 4
+    assert calls[1]["spec"]["fps"] == 30 and calls[1]["spec"]["bitrate"] == ""
+
+
+# --- worker: validation and error handling --------------------------------------------------------------------------------
+
+def test_missing_files_are_422(service, tmp_path):
+    worker = _worker(service, tmp_path, _fake_runner([]))
+    with _Server(service, worker) as srv:
+        status, j = _post_job(srv.base, [("audio", "v.wav", "audio/wav", b"RIFF" + b"\x00" * 32)])
+        assert status == 422 and "image file is required" in j["detail"]
+        status, j = _post_job(srv.base, [("image", "a.png", "image/png", _image())])
+        assert status == 422 and "audio file is required" in j["detail"]
+
+
+@pytest.mark.parametrize("files,fields,want_status,want_detail", [
+    ([("image", "a.png", "image/png", b""), ("audio", "v.wav", "audio/wav", b"RIFF")], None, 422, "image: empty file"),
+    ([("image", "a.png", "image/png", b"x"), ("audio", "v.wav", "audio/wav", b"")], None, 422, "audio: empty file"),
+    ([("image", "notes.txt", "text/plain", b"hello"), ("audio", "v.wav", "audio/wav", b"RIFF")], None, 422, "image: unsupported file type .txt"),
+    ([("image", "a.png", "image/png", b"x"), ("audio", "v.txt", "text/plain", b"hello")], None, 422, "audio: unsupported file type .txt"),
+    ([("image", "a.png", "image/png", b"x"), ("audio", "v.wav", "audio/wav", b"RIFF")], {"fps": "abc"}, 422, "fps must be an integer"),
+    ([("image", "a.png", "image/png", b"x"), ("audio", "v.wav", "audio/wav", b"RIFF")], {"fps": "0"}, 422, "fps must be between 1 and 60"),
+    ([("image", "a.png", "image/png", b"x"), ("audio", "v.wav", "audio/wav", b"RIFF")], {"fps": "61"}, 422, "fps must be between 1 and 60"),
+    ([("image", "a.png", "image/png", b"x"), ("audio", "v.wav", "audio/wav", b"RIFF")], {"batch_size": "17"}, 422, "batch_size must be between 1 and 16"),
+    ([("image", "a.png", "image/png", b"x"), ("audio", "v.wav", "audio/wav", b"RIFF")], {"bitrate": "fast"}, 422, "bitrate must look like"),
+    ([("image", "a.png", "image/png", b"x"), ("audio", "v.wav", "audio/wav", b"RIFF")], {"bitrate": "4M; rm -rf"}, 422, "bitrate must look like"),
+])
+def test_invalid_input_is_422(service, tmp_path, files, fields, want_status, want_detail):
+    worker = _worker(service, tmp_path, _fake_runner([]))
+    with _Server(service, worker) as srv:
+        status, j = _post_job(srv.base, files, fields)
+    assert status == want_status and want_detail in j["detail"]
+    assert worker.queue.qsize() == 0 and len(worker.jobs) == 0
+
+
+def test_size_limits_are_413(service, tmp_path, monkeypatch):
+    monkeypatch.setattr(service, "MAX_IMAGE_BYTES", 1024)
+    monkeypatch.setattr(service, "MAX_VIDEO_BYTES", 2048)
+    monkeypatch.setattr(service, "MAX_AUDIO_BYTES", 512)
+    worker = _worker(service, tmp_path, _fake_runner([]))
+    with _Server(service, worker) as srv:
+        status, j = _post_job(srv.base, [("image", "big.png", "image/png", b"\x00" * 1025), ("audio", "v.wav", "audio/wav", b"RIFF")])
+        assert status == 413 and "image: too large" in j["detail"]
+        status, j = _post_job(srv.base, [("image", "big.mp4", "video/mp4", b"\x00" * 2049), ("audio", "v.wav", "audio/wav", b"RIFF")])
+        assert status == 413 and "video" in j["detail"]
+        status, j = _post_job(srv.base, [("image", "a.png", "image/png", b"x"), ("audio", "big.wav", "audio/wav", b"RIFF" + b"\x00" * 600)])
+        assert status == 413 and "audio: too large" in j["detail"]
+        # body over MAX_BODY_BYTES is refused before it is read
+        monkeypatch.setattr(service, "MAX_BODY_BYTES", 4096)
+        status, j = _post_job(srv.base, [("image", "a.png", "image/png", b"x" * 5000), ("audio", "v.wav", "audio/wav", b"RIFF")])
+        assert status == 413 and "request too large" in j["detail"]
+
+
+def test_non_multipart_post_is_415_and_missing_boundary_is_400(service, tmp_path):
+    worker = _worker(service, tmp_path, _fake_runner([]))
+    with _Server(service, worker) as srv:
+        status, j = _json_request(srv.base + "/jobs", "POST", b'{"image": 1}', {"Content-Type": "application/json"})
+        assert status == 415
+        status, j = _json_request(srv.base + "/jobs", "POST", b"--x\r\n\r\n", {"Content-Type": "multipart/form-data"})
+        assert status == 400 and j["detail"] == "bad multipart body"
+
+
+def test_unknown_and_malformed_job_ids_are_404(service, tmp_path):
+    worker = _worker(service, tmp_path, _fake_runner([]))
+    with _Server(service, worker) as srv:
+        for path in ("/jobs/" + "0" * 32, "/jobs/not-a-job", "/jobs/../../etc/passwd", "/jobs/" + "0" * 32 + "/output", "/nope"):
+            status, j = _json_request(srv.base + path)
+            assert status == 404, path
+
+
+def test_output_before_finishing_is_409_then_200(service, tmp_path):
+    gate = threading.Event()
+    entered = threading.Event()
+
+    def blocking(job_id, work, spec, progress):
+        entered.set()
+        gate.wait(10)
+        out = Path(work) / "out.mp4"
+        out.write_bytes(FAKE_MP4)
+        return out
+
+    worker = _worker(service, tmp_path, blocking)
+    with _Server(service, worker) as srv:
+        status, ans = _post_job(srv.base, [("image", "a.png", "image/png", _image()), ("audio", "v.wav", "audio/wav", b"RIFF" + b"\x00" * 64)])
+        assert status == 200
+        assert entered.wait(5)
+        status, j = _json_request(srv.base + "/jobs/" + ans["id"])
+        assert status == 200 and j["status"] == "running" and j["stage"] == "prepare"
+        status, hdrs, raw = _request(srv.base + "/jobs/" + ans["id"] + "/output")
+        assert status == 409 and json.loads(raw)["detail"] == "not ready"
+        status, health = _json_request(srv.base + "/health")
+        assert health["busy"] is True
+        gate.set()
+        job = _wait(srv.base, ans["id"])
+        assert job["status"] == "succeeded"
+        status, hdrs, data = _request(srv.base + "/jobs/" + ans["id"] + "/output")
+        assert status == 200 and data == FAKE_MP4
+
+
+def test_runner_failure_hides_details_and_marks_failed(service, tmp_path, monkeypatch):
+    def boom(job_id, work, spec, progress):
+        progress("inference", 30)
+        raise RuntimeError("C:\\secret\\path exploded")
+
+    worker = _worker(service, tmp_path, boom)
+    with _Server(service, worker) as srv:
+        status, ans = _post_job(srv.base, [("image", "a.png", "image/png", _image()), ("audio", "v.wav", "audio/wav", b"RIFF" + b"\x00" * 64)])
+        job = _wait(srv.base, ans["id"])
+        status, hdrs, raw = _request(srv.base + "/jobs/" + ans["id"] + "/output")
+    assert job["status"] == "failed" and job["stage"] == "failed" and job["error"] == "RuntimeError"
+    assert job["progress"] == 30                      # progress does not move backwards on failure
+    assert b"secret" not in raw and status == 409
+    assert "secret" not in json.dumps(job)           # the error text stays on the PC: only the type name is sent
+
+
+def test_tiny_or_missing_output_counts_as_failure(service, tmp_path):
+    calls = []
+    worker = _worker(service, tmp_path, _fake_runner(calls, payload=b"\x00" * 10))
+    with _Server(service, worker) as srv:
+        status, ans = _post_job(srv.base, [("image", "a.png", "image/png", _image()), ("audio", "v.wav", "audio/wav", b"RIFF" + b"\x00" * 64)])
+        job = _wait(srv.base, ans["id"])
+    assert job["status"] == "failed" and job["error"] == "RuntimeError"
+
+    def no_file(job_id, work, spec, progress):
+        return Path(work) / "does-not-exist.mp4"
+
+    worker2 = _worker(service, tmp_path / "b", no_file)
+    with _Server(service, worker2) as srv:
+        status, ans = _post_job(srv.base, [("image", "a.png", "image/png", _image()), ("audio", "v.wav", "audio/wav", b"RIFF" + b"\x00" * 64)])
+        job = _wait(srv.base, ans["id"])
+    assert job["status"] == "failed" and job["error"] == "RuntimeError"
+
+
+def test_queue_full_returns_429(service, tmp_path):
+    gate = threading.Event()
+    entered = threading.Event()
+
+    def blocking(job_id, work, spec, progress):
+        entered.set()
+        gate.wait(10)
+        out = Path(work) / "out.mp4"
+        out.write_bytes(FAKE_MP4)
+        return out
+
+    worker = _worker(service, tmp_path, blocking, max_queue=1)
+    files = [("image", "a.png", "image/png", _image()), ("audio", "v.wav", "audio/wav", b"RIFF" + b"\x00" * 64)]
+    try:
+        with _Server(service, worker) as srv:
+            assert _post_job(srv.base, files)[0] == 200          # picked up by the worker
+            assert entered.wait(5)
+            assert _post_job(srv.base, files)[0] == 200          # fills the single queue slot
+            status, j = _post_job(srv.base, files)
+            assert status == 429 and "busy" in j["detail"]
+            assert len(worker.jobs) == 2                          # the refused job left no state behind
+    finally:
+        gate.set()
+
+
+def test_old_jobs_are_evicted_with_their_folders(service, tmp_path):
+    calls = []
+    worker = _worker(service, tmp_path, _fake_runner(calls), keep_jobs=2)
+    files = [("image", "a.png", "image/png", _image()), ("audio", "v.wav", "audio/wav", b"RIFF" + b"\x00" * 64)]
+    with _Server(service, worker) as srv:
+        ids = []
+        for _ in range(3):
+            status, ans = _post_job(srv.base, files)
+            assert status == 200
+            ids.append(ans["id"])
+            _wait(srv.base, ans["id"])
+            # a previous job may still be finishing; wait for the queue to drain so eviction has run
+            deadline = time.time() + 5
+            while time.time() < deadline and (len(worker.jobs) > 2 or any(j["status"] == "running" for j in worker.jobs.values())):
+                time.sleep(0.02)
+    assert len(worker.jobs) <= 2 and ids[0] not in worker.jobs
+    assert not (tmp_path / "jobs" / ids[0]).exists()
+    assert (tmp_path / "jobs" / ids[-1] / "out.mp4").is_file()
+
+
+def test_token_auth(service, tmp_path):
+    calls = []
+    worker = _worker(service, tmp_path, _fake_runner(calls), token="s3cret-token")
+    files = [("image", "a.png", "image/png", _image()), ("audio", "v.wav", "audio/wav", b"RIFF" + b"\x00" * 64)]
+    with _Server(service, worker) as srv:
+        assert _json_request(srv.base + "/health")[0] == 200            # health stays open
+        assert _post_job(srv.base, files)[0] == 401
+        assert _post_job(srv.base, files, headers={"X-Local-Token": "wrong"})[0] == 401
+        status, ans = _post_job(srv.base, files, headers={"X-Local-Token": "s3cret-token"})
+        assert status == 200
+        assert _json_request(srv.base + "/jobs/" + ans["id"])[0] == 401
+        assert _request(srv.base + "/jobs/" + ans["id"] + "/output")[0] == 401
+        status, job = _json_request(srv.base + "/jobs/" + ans["id"], headers={"X-Local-Token": "s3cret-token"})
+        assert status == 200
+        _wait(srv.base, ans["id"], headers={"X-Local-Token": "s3cret-token"})
+        status, headers, data = _request(srv.base + "/jobs/" + ans["id"] + "/output", headers={"X-Local-Token": "s3cret-token"})
+        assert status == 200 and data == FAKE_MP4
+
+
+# --- worker: the real runner's command lines (run_command is faked) -------------------------------------------------------
+
+def test_real_runner_builds_the_musetalk_command_and_retries_on_oom(service, tmp_path, monkeypatch):
+    calls = []
+    inf_calls = []
+
+    def fake_run(cmd, cwd=None, env=None, log=None, on_progress=None, timeout=None):
+        cmd = [str(c) for c in cmd]
+        calls.append({"cmd": cmd, "cwd": cwd, "env": env, "log": str(log) if log else None})
+        if "-m" in cmd and "scripts.inference" in cmd:
+            inf_calls.append(cmd)
+            if on_progress:
+                on_progress(50)
+            if len(inf_calls) == 1:      # first attempt: GPU out of memory, no video
+                Path(log).write_text("RuntimeError: CUDA out of memory. Tried to allocate 2.00 GiB\n", encoding="utf-8")
+                return 1
+            cfg_path = Path(cmd[cmd.index("--inference_config") + 1])
+            out_dir = Path(cmd[cmd.index("--result_dir") + 1]) / "v15"
+            name = re.search(r'result_name:\s*"([^"]+)"', cfg_path.read_text(encoding="utf-8")).group(1)
+            out_dir.mkdir(parents=True, exist_ok=True)
+            (out_dir / name).write_bytes(FAKE_MP4)
+            return 0
+        if "-i" in cmd and cmd[-1].endswith("in.mp4") and "libx264" in cmd and "-an" in cmd:
+            Path(cmd[-1]).write_bytes(b"converted-video")           # loop video -> in.mp4
+        elif "-frames:v" in cmd:
+            Path(cmd[-1]).write_bytes(b"converted-photo")            # photo -> in.png
+        elif "-c:a" in cmd and "pcm_s16le" in cmd:
+            Path(cmd[-1]).write_bytes(b"converted-voice")            # audio -> voice.wav
+        elif "-b:v" in cmd:
+            Path(cmd[-1]).write_bytes(FAKE_MP4)                      # bitrate re-encode -> out.mp4
+        return 0
+
+    monkeypatch.setattr(service, "run_command", fake_run)
+    (tmp_path / "ffmpeg").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "ffmpeg" / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")).write_bytes(b"")
+    worker = _worker(service, tmp_path)
+    still = tmp_path / "jobs" / ("a" * 32)
+    still.mkdir(parents=True)
+    (still / "upload.webp").write_bytes(b"photo-bytes")
+    (still / "audio.mp3").write_bytes(b"voice-bytes")
+    spec = {"kind": "image", "media": "upload.webp", "audio": "audio.mp3", "fps": 30, "bitrate": "", "batch_size": 8}
+    stages = []
+    out = worker._run_muse("a" * 32, still, spec, lambda stage, pct: stages.append((stage, pct)))
+    assert out == still / "out.mp4" and out.read_bytes() == FAKE_MP4
+    # the photo went through ffmpeg to in.png and the audio to a 16 kHz mono wav
+    assert (still / "in.png").read_bytes() == b"converted-photo"
+    assert (still / "voice.wav").read_bytes() == b"converted-voice"
+    cfg = (still / "inference.yaml").read_text(encoding="utf-8")
+    assert cfg == 'task_0:\n video_path: "%s"\n audio_path: "%s"\n result_name: "%s.mp4"\n' % (
+        (still / "in.png").as_posix(), (still / "voice.wav").as_posix(), "a" * 32)
+    assert len(inf_calls) == 2
+    first, second = inf_calls
+    assert first[0] == sys.executable and first[1:3] == ["-m", "scripts.inference"]
+    assert first[first.index("--version") + 1] == "v15"
+    assert first[first.index("--fps") + 1] == "30"
+    assert first[first.index("--batch_size") + 1] == "8"
+    assert first[first.index("--unet_model_path") + 1] == os.path.join("models", "musetalkV15", "unet.pth")
+    assert first[first.index("--unet_config") + 1] == os.path.join("models", "musetalkV15", "musetalk.json")
+    assert first[first.index("--ffmpeg_path") + 1] == str(tmp_path / "ffmpeg")
+    assert "--use_float16" in first
+    assert second[second.index("--batch_size") + 1] == "4"      # OOM retry once at batch 4
+    assert calls[2]["cwd"] == tmp_path / "MuseTalk"
+    assert any(s == "inference" for s, _ in stages) and stages[-1][1] >= 92
+    # without a bitrate the MuseTalk CRF 18 file is kept as out.mp4 (moved, not re-encoded)
+    assert not any("-b:v" in c["cmd"] for c in calls)
+
+    # a loop video: ffmpeg converts it to in.mp4 (an, h264, the 1920 px cap), MuseTalk gets that video path
+    calls.clear()
+    inf_calls.clear()
+    loop = tmp_path / "jobs" / ("b" * 32)
+    loop.mkdir(parents=True)
+    (loop / "upload.webm").write_bytes(b"loop-bytes")
+    (loop / "audio.wav").write_bytes(b"voice-bytes")
+    spec_v = {"kind": "video", "media": "upload.webm", "audio": "audio.wav", "fps": 25, "bitrate": "4M", "batch_size": 8}
+    out_v = worker._run_muse("b" * 32, loop, spec_v, lambda stage, pct: None)
+    assert out_v == loop / "out.mp4" and out_v.read_bytes() == FAKE_MP4
+    conv = [c["cmd"] for c in calls if c["cmd"][1:3] == ["-y", "-v"] and "-an" in c["cmd"] and "libx264" in c["cmd"]]
+    assert len(conv) == 1
+    assert conv[0][conv[0].index("-i") + 1] == str(loop / "upload.webm") and conv[0][-1] == str(loop / "in.mp4")
+    vf = conv[0][conv[0].index("-vf") + 1]
+    assert vf == "scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2"
+    assert Path(inf_calls[0][inf_calls[0].index("--inference_config") + 1]).read_text(encoding="utf-8").count('video_path: "%s"' % (loop / "in.mp4").as_posix()) == 1
+    recode = [c["cmd"] for c in calls if "-b:v" in c["cmd"]]
+    assert len(recode) == 1 and recode[0][recode[0].index("-b:v") + 1] == "4M" and recode[0][recode[0].index("-bufsize") + 1] == "8M"
+
+
+def test_real_runner_fails_cleanly_when_musetalk_writes_no_video(service, tmp_path, monkeypatch):
+    def fake_run(cmd, cwd=None, env=None, log=None, on_progress=None, timeout=None):
+        cmd = [str(c) for c in cmd]
+        if "-m" in cmd and "scripts.inference" in cmd:
+            Path(log).write_text("Error occurred during processing: boom\n", encoding="utf-8")
+            return 0
+        if "-frames:v" in cmd:
+            Path(cmd[-1]).write_bytes(b"photo")
+        elif "-c:a" in cmd and "pcm_s16le" in cmd:
+            Path(cmd[-1]).write_bytes(b"voice")
+        return 0
+
+    monkeypatch.setattr(service, "run_command", fake_run)
+    (tmp_path / "ffmpeg").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "ffmpeg" / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")).write_bytes(b"")
+    worker = _worker(service, tmp_path)
+    work = tmp_path / "jobs" / ("c" * 32)
+    work.mkdir(parents=True)
+    (work / "upload.png").write_bytes(b"photo")
+    (work / "audio.wav").write_bytes(b"voice")
+    with pytest.raises(RuntimeError):
+        worker._run_muse("c" * 32, work, {"kind": "image", "media": "upload.png", "audio": "audio.wav", "fps": 25, "bitrate": "", "batch_size": 8},
+                         lambda stage, pct: None)
+
+
+def test_real_ffmpeg_prepares_webp_and_webm_inputs(service, tmp_path, monkeypatch):
+    """The prepare step really runs: a .webp photo becomes in.png, a .webm loop video becomes an h264 in.mp4, audio becomes 16 kHz wav."""
+    import shutil
+    import subprocess
+    if shutil.which("ffmpeg") is None:
+        pytest.skip("ffmpeg is not installed on this machine")
+    src = tmp_path / "src"
+    src.mkdir()
+    def ff(*args):
+        return subprocess.run(["ffmpeg", "-y", "-v", "error", *[str(a) for a in args]], capture_output=True, timeout=60)
+    if ff("-f", "lavfi", "-i", "testsrc=size=320x240", "-frames:v", "1", src / "photo.webp").returncode or \
+       ff("-f", "lavfi", "-i", "testsrc=size=320x240:rate=25:duration=1", "-c:v", "libvpx", src / "loop.webm").returncode or \
+       ff("-f", "lavfi", "-i", "sine=frequency=440:duration=1", src / "voice.mp3").returncode:
+        pytest.skip("this ffmpeg build cannot make the test inputs")
+
+    real_run = service.run_command
+
+    def fake_run(cmd, cwd=None, env=None, log=None, on_progress=None, timeout=None):
+        cmd = [str(c) for c in cmd]
+        if "-m" in cmd and "scripts.inference" in cmd:      # no GPU here: stand in for MuseTalk with a file big enough to pass the size gate
+            out_dir = Path(cmd[cmd.index("--result_dir") + 1]) / "v15"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            name = re.search(r'result_name:\s*"([^"]+)"', Path(cmd[cmd.index("--inference_config") + 1]).read_text(encoding="utf-8")).group(1)
+            (out_dir / name).write_bytes(FAKE_MP4)
+            return 0
+        return real_run(cmd, cwd=cwd, env=env, log=log, on_progress=on_progress, timeout=timeout)
+
+    monkeypatch.setattr(service, "run_command", fake_run)
+    worker = service.MuseTalkWorker(tmp_path / "jobs", tmp_path / "MuseTalk", Path(shutil.which("ffmpeg")).parent)
+    for kind, upload, expected in [("image", "upload.webp", "in.png"), ("video", "upload.webm", "in.mp4")]:
+        work = tmp_path / "jobs" / ("e" * 32 if kind == "image" else "f" * 32)
+        work.mkdir(parents=True)
+        shutil.copyfile(src / upload.replace("upload", "photo" if kind == "image" else "loop"), work / upload)
+        shutil.copyfile(src / "voice.mp3", work / "audio.mp3")
+        out = worker._run_muse(work.name, work, {"kind": kind, "media": upload, "audio": "audio.mp3", "fps": 25, "bitrate": "", "batch_size": 8}, lambda s, p: None)
+        assert out == work / "out.mp4" and out.stat().st_size == len(FAKE_MP4)
+        assert (work / expected).is_file() and (work / expected).stat().st_size > 0
+        assert (work / "voice.wav").read_bytes()[:4] == b"RIFF"
+        cfg = (work / "inference.yaml").read_text(encoding="utf-8")
+        assert ("video_path: \"%s\"" % (work / expected).as_posix()) in cfg
+
+
+def test_run_command_streams_progress_and_honours_timeout(service, tmp_path):
+    seen = []
+    log = tmp_path / "out.log"
+    code = service.run_command([sys.executable, "-u", "-c",
+                                "import sys,time; print('0%|          | 0/10'); time.sleep(0.05); print('45%|#####     | 4/10', end='\\r'); time.sleep(0.05); print('100%|##########| 10/10', file=sys.stderr); print('done')"],
+                               log=log, on_progress=seen.append, timeout=30)
+    assert code == 0 and seen and max(seen) == 100 and 45 in seen
+    assert "100%|##########| 10/10" in log.read_text(encoding="utf-8", errors="replace")
+
+    t0 = time.time()
+    code = service.run_command([sys.executable, "-c", "import time; time.sleep(30)"], log=tmp_path / "t.log", timeout=0.5)
+    assert code == -9 and time.time() - t0 < 15
+
+
+def test_multipart_parser_handles_binary_files_and_fields(service):
+    payload = bytes(range(256)) * 4 + b"\r\n--not-the-boundary\r\n"
+    body, ctype = _multipart({"fps": "30", "bitrate": "4M"},
+                             [("image", "my photo.jpg", "image/jpeg", payload), ("audio", "v.wav", "audio/wav", b"RIFF....WAVE")])
+    fields, files = service.parse_multipart(body, ctype)
+    assert fields == {"fps": "30", "bitrate": "4M"}
+    assert files["image"] == ("my photo.jpg", "image/jpeg", payload)
+    assert files["audio"] == ("v.wav", "audio/wav", b"RIFF....WAVE")
+
+
+# --- run_demo.py: /__musetalk relay and /__engine/musetalk -------------------------------------------------------------------
+
+def _load_run_demo(tmp_path):
+    """Execute tools/run_demo.py with its docker bootstrap and the blocking serve_forever() removed, so its real H handler and
+    switch_engine() can be exercised on this machine (no Docker, no GPU)."""
+    src = RUN_DEMO.read_text(encoding="utf-8")
+    a = src.index('sh("docker", "stop", "ais-engine", check=False)')
+    b = src.index("DEMO_USER = json.dumps(")
+    c = src.index('print(f"engine ready:')
+    cut = src[:a] + "pass   # docker bootstrap skipped by the test\n" + src[b:c]
+    ns = {"__file__": str(RUN_DEMO), "__name__": "run_demo_under_test"}
+    old_argv = sys.argv
+    sys.argv = [str(RUN_DEMO)]
+    try:
+        exec(compile(cut, str(RUN_DEMO), "exec"), ns)
+    finally:
+        sys.argv = old_argv
+    return ns
+
+
+def test_run_demo_relays_musetalk_and_guards_the_post(service, tmp_path):
+    ns = _load_run_demo(tmp_path)
+    calls = []
+    worker = _worker(service, tmp_path, _fake_runner(calls), token="relay-token")
+    worker_srv = service.make_server(worker, "127.0.0.1", 0)
+    threading.Thread(target=worker_srv.serve_forever, daemon=True).start()
+    ns["MUSETALK_URL"] = "http://127.0.0.1:%d" % worker_srv.server_address[1]
+    ns["MUSETALK_TOKEN"] = "relay-token"
+    site_server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(ns["H"], directory=str(SITE)))
+    threading.Thread(target=site_server.serve_forever, daemon=True).start()
+    base = "http://127.0.0.1:%d" % site_server.server_address[1]
+    try:
+        status, hdrs, raw = _request(base + "/__musetalk/health")
+        assert status == 200 and json.loads(raw)["engine"] == "musetalk-1.5"
+        body, ctype = _multipart(None, [("image", "a.png", "image/png", _image()), ("audio", "v.wav", "audio/wav", b"RIFF" + b"\x00" * 64)])
+        # without the page's X-Ais-Demo header the relay refuses to start GPU work
+        assert _request(base + "/__musetalk/jobs", "POST", body, {"Content-Type": ctype})[0] == 403
+        status, hdrs, raw = _request(base + "/__musetalk/jobs", "POST", body, {"Content-Type": ctype, "X-Ais-Demo": "1"})
+        assert status == 200
+        job_id = json.loads(raw)["id"]
+        job = _wait(base + "/__musetalk", job_id)
+        assert job["status"] == "succeeded"
+        status, hdrs, data = _request(base + "/__musetalk/jobs/" + job_id + "/output")
+        assert status == 200 and hdrs.get("Content-Type") == "video/mp4" and data == FAKE_MP4
+        # the relay only forwards the four known paths
+        assert _request(base + "/__musetalk/jobs/../../secret")[0] == 404
+        assert _request(base + "/__musetalk/other")[0] == 404
+        # worker stopped: the page gets a 503 instead of a hung request
+        worker_srv.shutdown()
+        worker_srv.server_close()
+        status, hdrs, raw = _request(base + "/__musetalk/health")
+        assert status == 503 and "offline" in json.loads(raw)["detail"]
+        status, hdrs, raw = _request(base + "/__musetalk/jobs", "POST", body, {"Content-Type": ctype, "X-Ais-Demo": "1"})
+        assert status == 503
+        # the relay never exposes the local token to the browser and the page HTML gets AIS_LIVE_CONFIG injected
+        page = _request(base + "/ko/studio-video.html")[2].decode("utf-8")
+        assert "AIS_LIVE_CONFIG" in page and "relay-token" not in page and "id=\"mtlroot\"" in page
+    finally:
+        site_server.shutdown()
+        site_server.server_close()
+
+
+def test_run_demo_engine_switch_knows_musetalk(service, tmp_path, monkeypatch):
+    ns = _load_run_demo(tmp_path)
+    assert set(ns["_ENG"]) == {"vton", "i23d", "musetalk"}
+    mt = ns["_ENG"]["musetalk"]
+    assert mt["port"] == 8902 and mt["match"] == "musetalk_service" and mt["script"] == "musetalk_service.py"
+    assert mt["py"] == r"C:\dev\seoa_musetalk\venv\Scripts\python.exe"
+    assert mt["args"][:4] == ["--host", "127.0.0.1", "--port", "8902"]
+    assert mt["args"][4] == "--token" and mt["args"][5] == ns["MUSETALK_TOKEN"]
+    assert mt["dir"].endswith("local_musetalk")
+
+    ran, popen, freed = [], [], []
+    healthy_ports = set()
+    monkeypatch.setattr(ns["subprocess"], "run", lambda *a, **k: ran.append((a, k)) or types.SimpleNamespace(returncode=0, stderr="", stdout=""))
+    monkeypatch.setattr(ns["subprocess"], "Popen", lambda *a, **k: popen.append((a, k)) or types.SimpleNamespace())
+    monkeypatch.setattr(ns["time"], "sleep", lambda *a: None)
+    monkeypatch.setitem(ns, "_healthy", lambda port: port in healthy_ports)
+    monkeypatch.setitem(ns, "_stop_lhm", lambda: None)
+    monkeypatch.setattr(urllib.request, "urlopen", lambda rq, *a, **k: freed.append(rq.full_url) or types.SimpleNamespace(status=200, read=lambda: b"{}"))
+
+    # switch off: nothing happens
+    ns["ENGINE_SWITCH"] = False
+    assert ns["switch_engine"]("musetalk") == (False, "switch disabled")
+
+    # start musetalk: other PC engines are stopped by name, ComfyUI models are freed, the worker starts in its own venv
+    ns["ENGINE_SWITCH"] = True
+    mt["dir"] = str(tmp_path)
+    mt["py"] = sys.executable
+    monkeypatch.setitem(ns, "_healthy", lambda port: port in healthy_ports or (popen and port == 8902))
+    ok, info = ns["switch_engine"]("musetalk")
+    assert (ok, info) == (True, "started")
+    assert ran and "powershell" in ran[0][0][0][0]
+    kill_cmd = ran[0][0][0][-1]
+    assert "local_qwen_service|local_vton_service|local_i23d_service" in kill_cmd and "musetalk_service" not in kill_cmd
+    assert "http://127.0.0.1:8188/free" in freed
+    assert popen and popen[0][0][0] == [sys.executable, "musetalk_service.py", "--host", "127.0.0.1", "--port", "8902", "--token", ns["MUSETALK_TOKEN"]]
+
+    # already running and nothing else is holding the GPU -> no kill / no second process
+    ran.clear(); popen.clear(); freed.clear()
+    healthy_ports.add(8902)
+    assert ns["switch_engine"]("musetalk") == (True, "already running")
+    assert not ran and not popen
+
+    # asking for vton stops the MuseTalk worker too
+    monkeypatch.setitem(ns, "_healthy", lambda port: port in healthy_ports)
+    healthy_ports.clear()
+    ok, info = ns["switch_engine"]("vton")
+    assert ok is False and info == "python not found"   # C:\dev paths do not exist here; the kill command was still built
+    assert "musetalk_service" in ran[0][0][0][-1] and "local_i23d_service" in ran[0][0][0][-1]
+
+
+# --- site/ko|en/studio-video.html: slideshow intact + the new lip-sync section ----------------------------------------------
+
+def _ids(html):
+    return re.findall(r'\sid="([^"]+)"', html)
+
+
+@pytest.mark.parametrize("path", [KO, EN], ids=["ko", "en"])
+def test_slideshow_is_intact(path):
+    s = path.read_text(encoding="utf-8")
+    for marker in ('id="rail"', 'id="pans"', 'id="cv"', 'id="clips"', 'id="mk"', 'id="pv"', 'id="aigen"', 'id="out"', 'id="dl"',
+                   "function frame(", "function timeline(", "MediaRecorder", "AISLIB.fullstage", "function sheet()", "function play()"):
+        assert marker in s, marker
+    # the slideshow section still comes first under <main>, the lip-sync section is a second <section> child (AIS.gate hides only those)
+    main = s[s.index('<main id="main">'):s.index("</main>")]
+    assert main.count('<section id="lipsync"') == 1
+    assert main.index('<div class="mb vd">') < main.index('<section id="lipsync"')
+    assert main.index('<section id="lipsync"') < len(main)
+    assert main.count("<section") == main.count("</section>")
+    # no duplicate element id anywhere on the page after the addition
+    ids = _ids(s)
+    dups = sorted({x for x in ids if ids.count(x) > 1})
+    assert not dups, dups
+
+
+@pytest.mark.parametrize("path,lang", [(KO, "ko"), (EN, "en")])
+def test_lipsync_section_is_complete_and_warns_correctly(path, lang):
+    s = path.read_text(encoding="utf-8")
+    section = s[s.index('<section id="lipsync"'):s.index("</section>", s.index('<section id="lipsync"'))]
+    for marker in ('id="mtlroot"', 'id="mtl-tab-lib"', 'id="mtl-lib"', 'id="mtl-tab-up"', 'id="mtl-rights"', 'id="mtl-file"',
+                   'id="mtl-pv"', 'id="mtl-audio"', 'id="mtl-fps"', 'id="mtl-bitrate"', 'id="mtl-go"', 'id="mtl-progwrap"',
+                   'id="mtl-bar"', 'id="mtl-out"', 'id="mtl-dl"', 'id="mtl-save"', 'id="mtl-off"', "MuseTalk 1.5"):
+        assert marker in section, marker
+    # a photo OR a base loop video can be uploaded, and the audio is .wav/.mp3
+    assert 'accept="%s"' % PHOTO_ACCEPT in section
+    assert 'accept=".wav,.mp3,audio/wav,audio/mpeg"' in section
+    # fps choices include the verified 25 and an optional bitrate (auto by default)
+    assert '<option value="25" selected>' in section and 'value="30"' in section and 'value="24"' in section
+    assert '<option value="" selected>' in section and 'value="4M"' in section and 'value="2M"' in section
+    # disclosure: still photo = mouth only; loop video with blink / head / hand motion recommended; MuseTalk #431 licence caveat
+    if lang == "ko":
+        assert "입만 움직이고 고개·눈깜빡임·손은 고정" in section
+        assert "자연스러운 눈·고개·손 움직임이 든 5~10초 루프 영상" in section and "루프 영상 권장" in section
+        assert "TMElyralab/MuseTalk #431" in section and "NOTICE 2" in section and "상업적 이용 전 라이선스 확인" in section
+        assert "musetalk_service.py" in section and "8902" in section
+    else:
+        assert "head, blink and hands stay frozen" in section
+        assert "5–10 s loop video with natural eye, head and hand motion" in section and "loop video recommended" in section
+        assert "TMElyralab/MuseTalk #431" in section and "NOTICE 2" in section and "confirm the licence before commercial use" in section
+        assert "musetalk_service.py" in section and "8902" in section
+    # the script wires the relay and the engine switch
+    script = s[s.index('<script id="mtl-js">'):s.index("</script>", s.index('<script id="mtl-js">'))]
+    for marker in ("/__musetalk/jobs", "/__musetalk/jobs/'+jobId", "/output", "/__engine/musetalk", "'X-Ais-Demo':'1'",
+                   "fd.append('image'", "fd.append('audio'", "if(sel.kind==='image') fd.append('fps'", "bitrate", "mtl-progwrap",
+                   "AISLIB.addRender", "AIS.download", "AIS_LIVE_CONFIG", "mtl-save"):
+        assert marker in script, marker
+    # the browser never talks to the worker directly nor handles the local token
+    assert "127.0.0.1" not in script and "X-Local-Token" not in script and "http://" not in script and "https://" not in script
+    assert "/__musetalk/" in script and "fetch('/__musetalk" in script
