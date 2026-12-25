@@ -24,7 +24,7 @@ class CreateTryOnJob(BaseModel):
     garment_image_url: Optional[HttpUrl] = None
     model_item_id: Optional[str] = Field(default=None, min_length=4, max_length=80)
     garment_item_id: Optional[str] = Field(default=None, min_length=4, max_length=80)
-    category: Literal["tops", "bottoms", "one-pieces", "outerwear", "hat", "bag", "auto"] = "auto"
+    category: Literal["tops", "bottoms", "one-pieces", "outfit", "outerwear", "hat", "bag", "auto"] = "auto"
     mode: Literal["performance", "balanced", "quality"] = "balanced"
     resolution: Literal["1k", "2k", "4k"] = "2k"
     output_format: Literal["png", "jpeg"] = "png"
@@ -38,6 +38,8 @@ class CreateTryOnJob(BaseModel):
     # PR #303: opt-in top-crop hint and short free-text addition for the local engine. Left out / empty -> the payload gains no key at all.
     fit_hint: Optional[Literal["", "cropped_waist"]] = None
     extra: Optional[str] = Field(default=None, max_length=2000)
+    # PR #305: optional re-roll seed (the site's "make another version" button). Left out -> the engine default (VTON_SEED, 42) is unchanged.
+    seed: Optional[int] = None
 
     @field_validator("fit_hint")
     @classmethod
@@ -50,6 +52,13 @@ class CreateTryOnJob(BaseModel):
         if value is None:
             return None
         return value.strip()[:MAX_EXTRA_CHARS] or None
+
+    @field_validator("seed")
+    @classmethod
+    def seed_range(cls, value):
+        if value is not None and not (0 <= value <= 2147483647):
+            raise ValueError("seed must be between 0 and 2147483647")
+        return value
 
     @field_validator("style", "region")
     @classmethod

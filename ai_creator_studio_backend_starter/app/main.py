@@ -322,6 +322,8 @@ async def create_job(body: CreateTryOnJob, idempotency_key: str | None = Header(
     for _opt in ("fit_hint", "extra"):    # PR #303: local engine only; absent unless asked for, so old payloads and hashes stay identical
         if not payload.get(_opt):
             payload.pop(_opt, None)
+    if payload.get("seed") is None:       # PR #305: optional re-roll seed; absent unless asked for, so old payloads and hashes stay identical
+        payload.pop("seed", None)
     payload_hash = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
     if idempotency_key:
         existing = repository.get_idempotent(body.workspace_id, idempotency_key)
