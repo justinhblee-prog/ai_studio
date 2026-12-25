@@ -259,6 +259,17 @@ def _restore(person: Image.Image, result: Image.Image, category: str, slots: str
             m0 = np.maximum(m0, cv2.dilate(cand, np.ones((9, 9), np.uint8)))   # tiny accessory: changed pixels near the body part
         except Exception as e:
             print(f"[tiny] skipped: {e}", flush=True)
+    if category in ("tops", "one-pieces", "outfit"):
+        # The parser's hair label is coarse and includes the old garment seen between strands at the collar and shoulder
+        # (the grey hood wedge). Near the garment, keep the hair the model drew instead of restoring the photo's hair there.
+        try:
+            _hid = LABELS_TO_IDS.get("hair", -1)
+            _hr = (seg_of(res) == _hid).astype(np.uint8)
+            if _hid >= 0 and _hr.any():
+                _hg = cv2.dilate(m0, np.ones((41, 41), np.uint8)).astype(bool)
+                m0 = np.maximum(m0, (_hr.astype(bool) & _hg & near).astype(np.uint8))
+        except Exception as e:
+            print(f"[hair seam] skipped: {e}", flush=True)
     if sr_on and result.width < w * 0.95:   # sr crop: the model answers at ~1 megapixel; sharpen x4 only the box that is taken from it, not the whole picture
         try:
             ys, xs = np.where(m0 > 0)
