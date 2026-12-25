@@ -15,9 +15,8 @@
 <script>(function(){var R=document.documentElement,t=null;function g(){var v=null;try{v=localStorage.getItem("theme")}catch(e){}if(v!=="dark"&&v!=="light"){var m=/(?:^|;)aisTheme=(dark|light)/.exec(window.name||"");v=m?m[1]:null}return v}function w(v){try{localStorage.setItem("theme",v)}catch(e){}window.name=(window.name||"").replace(/(?:^|;)aisTheme=(dark|light)/,"")+";aisTheme="+v}var q=/[?&]th=(dark|light)/.exec(location.search);t=q?q[1]:g();if(q)w(t);if(t===null){t="light";w(t)}window.__aisTheme=t;R.setAttribute("data-theme",t);try{new MutationObserver(function(){var v=window.__aisTheme;if(v&&R.getAttribute("data-theme")!==v)R.setAttribute("data-theme",v)}).observe(R,{attributes:true,attributeFilter:["data-theme"]})}catch(e){}window.addEventListener("pageshow",function(){var v=g();if(v){window.__aisTheme=v;R.setAttribute("data-theme",v)}});window.addEventListener("storage",function(e){if(e.key==="theme"&&(e.newValue==="dark"||e.newValue==="light")){window.__aisTheme=e.newValue;R.setAttribute("data-theme",e.newValue)}})})()</script>
 <script src="../assets/ais.js"></script>
 <script src="../assets/lib.js"></script>
-<link rel="stylesheet" href="../assets/lavender.css">
 </head>
-<body class="lv-theme">
+<body>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
 <header class="nav"><div class="wrap nav-in">
   <a class="brand" href="index.html"><img class="blogo" src="../assets/logo-96.png" srcset="../assets/logo-96.png 1x,../assets/logo-192.png 2x" width="32" height="32" alt="">AI CREATOR STUDIO</a>
@@ -30,32 +29,7 @@
   <details class="mnav"><summary aria-label="메뉴">☰</summary><div class="mpanel"><a href="about.html"><b>소개</b></a><a href="services.html"><b>기능 소개</b></a><a href="workspace.html"><b>작업실</b></a><a href="studio.html">· Photo Studio</a><a href="tryon-studio.html">· Virtual Try-on</a><a href="character-studio.html">· Character Studio</a><a href="studio-3d.html">· 3D Studio</a><a href="studio-video.html">· Video Studio</a><a href="market.html">· Marketplace</a><a href="pilot.html">요금·오픈 안내</a><a href="faq.html">자주 묻는 질문</a><a href="contact.html">문의</a><a href="ops-login.html">운영자 로그인</a></div></details>
 </div></header>
 <div class="pvband">이 사이트의 사람 이미지는 AI로 만든 이미지입니다. <a href="ai-disclosure.html">자세히</a></div>
-<main id="main">
-<section id="lvApp" class="lv-shell" aria-label="AI CREATOR STUDIO 작업실">
- <aside class="lv-side">
-  <a class="lv-brand" href="index.html"><span class="lv-logo"><svg viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lvlg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a98cff"/><stop offset="1" stop-color="#4a2be0"/></linearGradient></defs><path d="M20 4 34 36h-7.6l-2.2-5.6H15.8L13.6 36H6L20 4Zm0 11.4-3 7.4h6Z" fill="url(#lvlg)"/></svg></span><b>AI CREATOR<br>STUDIO</b></a>
-  <nav class="lv-nav" aria-label="주요 메뉴">
-        <a href="workspace.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.6"/><rect x="13" y="4" width="7" height="7" rx="1.6"/><rect x="4" y="13" width="7" height="7" rx="1.6"/><rect x="13" y="13" width="7" height="7" rx="1.6"/></svg><span>작업실 홈</span></a>
-        <a href="studio.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.6-2.2h6.8L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg><span>Photo Studio</span></a>
-        <a href="tryon-studio.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6a2 2 0 1 1 2-2"/><path d="M12 6 3.5 13.2A1.8 1.8 0 0 0 4.6 16.4h14.8a1.8 1.8 0 0 0 1.1-3.2z"/></svg><span>Virtual Try-on</span></a>
-        <a href="character-studio.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8.5" r="3.6"/><path d="M5 20c.8-3.8 3.6-5.8 7-5.8s6.2 2 7 5.8"/></svg><span>Character Studio</span></a>
-        <a href="studio-3d.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5 19.5 7.8v8.4L12 20.5 4.5 16.2V7.8z"/><path d="M4.8 8 12 12.2 19.2 8M12 12.2V20"/></svg><span>3D Studio</span></a>
-        <a href="studio-video.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="m10.5 9.2 4.3 2.8-4.3 2.8z"/></svg><span>Video Studio</span></a>
-        <a href="library.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4 3.5 8.5 12 13l8.5-4.5z"/><path d="m3.5 12.5 8.5 4.5 8.5-4.5M3.5 16.5 12 21l8.5-4.5"/></svg><span>라이브러리</span></a>
-        <a href="account.html" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="6" width="17" height="12" rx="2.5"/><path d="M3.5 10h17"/><path d="M7 14.5h3"/></svg><span>사용량·계정</span></a>
-  </nav>
-  <div class="lv-up"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 17 5.8 7l4.4 4 1.8-6 1.8 6 4.4-4L20 17z"/><path d="M4.5 20h15"/></svg><b>지금 시작하세요</b><span>AI로 더 훌륭한 콘텐츠를<br>만들어 보세요.</span><a href="pilot.html">요금·오픈 안내 <span aria-hidden="true">›</span></a></div>
- </aside>
- <div class="lv-main">
-  <header class="lv-top">
-   <div class="lv-crumb"><span class="lv-crumb-eyebrow">작업실</span><b>사용량·계정</b></div>
-   <div class="lv-top-actions">
-    <nav class="lv-lang" aria-label="언어"><a href="../ko/account.html" lang="ko" hreflang="ko" data-set-lang="ko" aria-current="true">KO</a><a href="../en/account.html" lang="en" hreflang="en" data-set-lang="en">EN</a></nav>
-    <a class="lv-account" id="lvAccount" href="login.html" title="로그인"><span class="lv-avatar" id="lvAvatar" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.6 3.4-5.4 7-5.4s6.2 1.8 7 5.4"/></svg></span><span class="lv-account-name" id="lvAccountName">로그인</span></a>
-   </div>
-  </header>
-  <div class="lv-body">
-<div class="lv-hero"><div><div class="eyebrow">작업실</div><h1>내 계정</h1><p>이름을 바꾸고, 비밀번호를 바꾸고, 로그아웃합니다.</p></div></div>
+<main id="main"><div class="page-head"><div class="wrap"><div class="eyebrow">작업실</div><h1>내 계정</h1><p>이름을 바꾸고, 비밀번호를 바꾸고, 로그아웃합니다.</p></div></div>
 <section style="padding-block:8px 64px"><div class="wrap"><div class="accgrid" id="acc" hidden><div class="fgrp accprof"><h3>내 정보</h3><div class="authform" style="margin-top:8px">
 <label class="fld">이름 <input id="an" maxlength="40" autocomplete="name"></label>
 <label class="fld">이메일(변경하려면 서비스 운영자에게 요청) <input id="ae" disabled></label>
@@ -74,17 +48,10 @@
 <p class="fine" style="margin-top:10px">현재 비밀번호가 기억나지 않으면 재설정 메일을 받을 수 있습니다.</p>
 <div class="row"><button class="btn btn-ghost" id="areset" type="button">재설정 메일 보내기</button></div><p class="msg" id="rmsg" role="status"></p></div>
 <div class="fgrp"><h3>로그아웃</h3><div class="row"><button class="btn btn-ghost" id="alo" type="button">이 기기에서 로그아웃</button></div></div>
-
-<div class="fgrp accusage" id="lvUsageBox">
-<h3>사용량</h3>
-<div id="lvUsage"></div>
-<div class="row"><a class="btn btn-ghost sm" href="dashboard.html">사용량·팀·연동 자세히 →</a></div>
-<p class="fine">이 기기에서 쓴 기록입니다. 서버가 연결되면 계정 전체 사용량으로 바뀝니다.</p></div>
 </div></div></div></section>
 <script>(function(){var KO=document.documentElement.lang==='ko';var $=function(i){return document.getElementById(i)};
 function w(){if(!window.AIS){return setTimeout(w,100)}var se=AIS.session();if(!se){location.href='login.html';return}
-function lvUsage(){try{var l=AIS.get('ais_usage',[]),c={};l.forEach(function(e){var k=e.service||'?';c[k]=c[k]||{ok:0,bad:0};if(e.status==='success')c[k].ok++;else c[k].bad++});var b=$('lvUsage');if(!b)return;var ks=Object.keys(c);if(!ks.length){b.innerHTML='<p class="fine" style="margin:0">아직 기록이 없습니다.</p>';return}var NM={photo:'Photo Studio',tryon:'Virtual Try-on',character:'Character Studio','3d':'3D Studio',video:'Video Studio'};var t=document.createElement('table');t.className='utab';t.innerHTML='<tr><th>서비스</th><th>성공</th><th>그 외</th></tr>';ks.forEach(function(k){var r=t.insertRow();r.insertCell().textContent=NM[k]||k;r.insertCell().textContent=c[k].ok;r.insertCell().textContent=c[k].bad});b.appendChild(t)}catch(e){}}
-$('acc').hidden=false;lvUsage();$('an').value=se.name||'';$('ae').value=se.email||'';$('ac').value=se.company||'';$('ar').value=AIS.roleName(se.role);
+$('acc').hidden=false;$('an').value=se.name||'';$('ae').value=se.email||'';$('ac').value=se.company||'';$('ar').value=AIS.roleName(se.role);
 $('asave').onclick=function(){var n=$('an').value.replace(/^\s+|\s+$/g,'');var m=$('amsg');if(!n||n.length>40){m.textContent=KO?'이름은 1~40자로 입력해 주세요.':'Enter a name of 1 to 40 characters.';return}
 try{var acc=JSON.parse(localStorage.getItem('ais_accounts')||'[]');acc.forEach(function(x){if(x.email===se.email)x.name=n});localStorage.setItem('ais_accounts',JSON.stringify(acc));se.name=n;localStorage.setItem('ais_session',JSON.stringify(se))}catch(e){m.textContent=KO?'이 브라우저에서 저장할 수 없습니다.':'Cannot save in this browser.';return}
 m.textContent=KO?'저장했습니다.':'Saved.';var h=document.querySelector('#acct .who');if(h)h.textContent=n+' · '+AIS.roleName(se.role)};
@@ -98,10 +65,6 @@ if(b!==c){say('새 비밀번호 확인이 일치하지 않습니다.','The confi
 $('pws').disabled=true;AIS.auth.changePassword({current:a,next:b}).then(function(r){$('pw0').value=$('pw1').value=$('pw2').value='';say(r&&r.preview?'서버 연결 전 미리보기입니다. 실제 변경은 되지 않았습니다.':'비밀번호를 바꿨습니다. 다른 기기에서는 다시 로그인해야 할 수 있습니다.',r&&r.preview?'Preview before the server is connected. Nothing was changed.':'Password changed. Other devices may need to sign in again.')}).catch(function(x){var c=x&&x.code;say(c==='BADPW'?'현재 비밀번호가 맞지 않습니다.':c==='WEAK'?'너무 쉬운 비밀번호입니다. 다른 값을 써 주세요.':'지금은 변경할 수 없습니다. 잠시 뒤 다시 시도해 주세요.',c==='BADPW'?'The current password is incorrect.':c==='WEAK'?'That password is too weak.':'Could not change it now. Try again shortly.')}).then(function(){$('pws').disabled=false})};
 $('alo').onclick=function(){AIS.auth.logout()}}
 w()})()</script>
-   <div class="lv-foot"><span>이 사이트의 사람 이미지는 AI로 만든 이미지입니다.</span><a href="ai-disclosure.html">AI 생성물 고지</a><a href="terms.html">이용약관</a><a href="privacy.html">개인정보 처리방침</a></div>
-  </div>
- </div>
-</section>
 </main>
 <footer><div class="wrap">
 <div class="cols">
@@ -112,6 +75,5 @@ w()})()</script>
 </div>
 <p>사람과 캐릭터 이미지는 AI로 만든 이미지입니다. 약관과 개인정보 처리방침은 법률 검토 후 확정됩니다.</p></div></footer>
 <script src="../assets/app.js" defer></script>
-<script src="../assets/fox-data.js" defer></script><script src="../assets/fox.js" defer></script><script src="../assets/lavender-shell.js"></script>
-</body>
+<script src="../assets/fox-data.js" defer></script><script src="../assets/fox.js" defer></script></body>
 </html>
