@@ -207,3 +207,7 @@ print(f"{len(checks)} structural checks passed")
 # same `npm run test:source` command checks the site pages too.
 import runpy
 runpy.run_path(str(Path(__file__).resolve().parent / "test_pose_catalog_contract.py"), run_name="__main__")
+
+# Which library models are full-body (site/assets/lib.js shot: full / half / portrait) and the full-first order in
+# the try-on model drawer and the library grid. Kept in its own file and run here so `npm run test:source` checks it.
+runpy.run_path(str(Path(__file__).resolve().parent / "test_model_shot_contract.py"), run_name="__main__")
