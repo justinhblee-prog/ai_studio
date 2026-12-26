@@ -10,6 +10,7 @@ a loop video keeps blink / head / hand motion - the site says so and recommends 
 """
 from __future__ import annotations
 
+import base64
 import functools
 import http.server
 import io
@@ -996,14 +997,23 @@ def test_announcer_manifest_has_the_nine_presets_and_real_light_assets(service):
     assert names["seoa_3d"] == ("서아 3D", "Seoa 3D") and names["seoa"] == ("서아", "Seoa")
     assert names["cg17"][0] == "다인" and names["cg10"][0] == "유진" and names["cg12"][0] == "하연"
     assert names["cg13"][0] == "단아" and names["cg14"][0] == "유림" and names["cg4"][0] == "지수" and names["doyun"][0] == "도윤"
-    # exactly one loop-video card (3D Seoa); the other 8 are still photos
+    # six loop-video cards (3D Seoa + the five cg announcers); seoa / cg4 / doyun stay still photos
     loops = [x["id"] for x in items if x.get("loop")]
-    assert loops == ["seoa_3d"]
+    assert loops == ["seoa_3d", "cg17", "cg10", "cg12", "cg13", "cg14"]
     loop = next(x for x in items if x["id"] == "seoa_3d")
     assert loop["loop"].endswith(".mp4") and loop["image"].endswith(".webp") and loop["fps"] == 24
     lp = SITE / loop["loop"]
     assert lp.is_file() and 10_000 < lp.stat().st_size < 2_000_000       # web-optimised loop (silent, CRF 25 -> ~260KB)
     assert lp.read_bytes()[4:8] == b"ftyp"                              # a real MP4 container
+    # the five cg loops ship as base64 text (.mp4.b64, decoded in the browser by blobOf); each must
+    # decode to a real MP4 container of a sane size, at the loop's 24 fps
+    for x in items:
+        if x["id"] == "seoa_3d" or not x.get("loop"):
+            continue
+        assert x["loop"].endswith(".mp4.b64") and x["fps"] == 24, x["id"]
+        raw = base64.b64decode((SITE / x["loop"]).read_text(encoding="ascii"))
+        assert 100_000 < len(raw) < 2_000_000, (x["id"], len(raw))
+        assert raw[4:8] == b"ftyp", x["id"]                             # a real MP4 container once decoded
     voices = {p["id"] for p in service.VOICE_PRESETS}
     referenced = set()
     for x in items:
