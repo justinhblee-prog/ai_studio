@@ -29,8 +29,8 @@ if (-not (Test-Port 8902)) {
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| GET | `/health` | `{ok, engine:"musetalk-1.5", version:"v15", repo_ready, ffmpeg_ready, tts_ready, busy, queued, jobs}` |
-| POST | `/jobs` (multipart) | `image`(인물 사진 `.png .jpg .jpeg .webp .bmp` **또는** 베이스 루프 영상 `.mp4 .mov .webm .m4v`, 별칭 `video`), `audio`(`.wav .mp3 .m4a .flac .ogg .aac`), 선택 `fps`(1~60, 기본 25 · 정지 사진 전용), `bitrate`(`4M`/`2500k`, 선택), `batch_size`(1~16, 기본 8) → `{id, status:"queued", kind:"image"\|"video"}` |
+| GET | `/health` | `{ok, engine:"musetalk-1.5", version:"v15", repo_ready, ffmpeg_ready, tts_ready, gesture_ready, gestures, busy, queued, jobs}` — `gesture_ready`가 `true`면 대본 맞춤 제스처 조립 가능(ffmpeg 준비) |
+| POST | `/jobs` (multipart) | `image`(인물 사진 `.png .jpg .jpeg .webp .bmp` **또는** 베이스 루프 영상 `.mp4 .mov .webm .m4v`, 별칭 `video`), `audio`(`.wav .mp3 .m4a .flac .ogg .aac`), 선택 `fps`(1~60, 기본 25 · 정지 사진 전용), `bitrate`(`4M`/`2500k`, 선택), `batch_size`(1~16, 기본 8), 선택 `script`(대본 2000자 이하) + `gesture_greet`/`gesture_point`/`gesture_explain`/`gesture_question`/`gesture_closing`(무음 4초 제스처 클립, 각 20MB·합계 60MB 이하) → `{id, status:"queued", kind:"image"\|"video", gestures:[...]}` |
 | POST | `/tts` (multipart) | `script`(1~2000자), `voice`(실존 edge-tts ShortName — 아래 목소리 프리셋), 선택 `rate`(`+0%` … -50~+100%), `pitch`(`+0Hz` … -50~+50Hz) → `audio/mpeg` MP3 |
 | GET | `/jobs/{id}` | `{id, status:queued\|running\|succeeded\|failed, stage, progress, kind, error, elapsed, bytes}` |
 | GET | `/jobs/{id}/output` | 완성 MP4 (`video/mp4`); 아직이면 409 |
@@ -47,6 +47,24 @@ if (-not (Test-Port 8902)) {
   `AvaMultilingualNeural`, `EmmaMultilingualNeural`, `GuyNeural`, `AndrewMultilingualNeural`, `BrianMultilingualNeural`.
 - `run_demo.py` 중계는 `/__musetalk/tts`(POST, `X-Ais-Demo: 1` 필요, 64KB 상한)를 그대로 전달하며 토큰은 브라우저에 노출하지 않습니다.
 
+## 대본 맞춤 제스처 (script + gesture_*)
+
+- 정면 카드 5장(다인·유진·하연·단아·유림 정면)은 `announcers.json` 항목에 `gestures` 맵을 가집니다:
+  `greet`/`point`/`explain`/`question`/`closing` → `assets/announcers/{id}_{gesture}_4s.mp4.b64`
+  (무음 4초, 720×960, 24fps, 시작·끝 중립 자세). 기존 `loop`(정면 8초 루프)가 `neutral` 역할이자 폴백입니다.
+- 페이지에서 정면 카드를 고르고 **대본으로 만든 음성**으로 립싱크를 만들면, 대본(`script`)과 제스처 클립 5개가
+  작업과 함께 전송됩니다. 음성 파일을 직접 올린 경우에는 기존처럼 루프 단독으로 만듭니다.
+  제스처 파일을 불러오지 못하면 페이지가 자동으로 루프 단독 요청으로 폴백합니다.
+- 워커는 음성 실측 길이(`voice.wav`)를 문장 길이 비례로 나눠 구간을 배정합니다(`plan_gestures`):
+  첫 문장 `greet`, 마지막 `closing`, 숫자·첫째/둘째 `point`, 물음표·의문 표현 `question`,
+  강조어 `explain`, 느낌표 `point`, 나머지는 `neutral`/`explain` 교대. 같은 제스처 연속 방지,
+  1초 미만 구간 병합, 8초 초과 구간은 `neutral`과 교대, 구간 합 = 음성 길이.
+- 준비 단계에서 각 구간 클립을 trim/loop해 720×960·24fps·yuv420p로 정규화하고 concat해
+  음성과 같은 길이의 베이스 영상(`in_gesture.mp4`, 구간 계획은 `gesture_plan.json`)을 만든 뒤,
+  MuseTalk 추론은 기존과 동일하게 그 영상에 립싱크를 입힙니다.
+- 제스처가 없거나(구버전 페이지·정지 사진·대본 없음) 조립이 실패하면 기존 루프 반복 방식으로 폴백합니다.
+  집 PC에서 적용 확인은 `/health`의 `gesture_ready: true`와 작업 폴더의 `gesture_plan.json`으로 합니다.
+
 ## 아나운서 라이브러리 매니페스트
 
 - `site/assets/announcers/announcers.json` — 아나운서 프리셋 9종(서아 3D 루프 영상 · 서아 실사 · `cg17` 다인 · `cg10` 유진 · `cg12` 하연 ·
@@ -55,13 +73,13 @@ if (-not (Test-Port 8902)) {
   정지 사진 대신 루프가 선택됩니다(정지 사진은 포스터로 유지).
 - 정적 에셋: `site/assets/announcers/` (1280×720 WebP 3장, 268KB CRF 25 무음 MP4 1개, `announcers.json`, `voices.json`).
 
-- 상태 코드: 401 토큰 불일치 · 411/415/400 요청 형식 · 413 크기 초과(사진 20MB·영상 100MB·음성 40MB, `/tts` 64KB) ·
+- 상태 코드: 401 토큰 불일치 · 411/415/400 요청 형식 · 413 크기 초과(사진 20MB·영상 100MB·음성 40MB·제스처 각 20MB/합계 60MB, `/tts` 64KB) ·
   422 검증 실패 · 429 대기열 가득(4개) · 404/409 · 503 edge-tts 미설치 · 502 TTS 합성 실패.
 - 작업 하나씩 순차 실행. GPU OOM이면 `batch_size 4`로 한 번 재시도. 결과가 10KB 미만이면 실패로 처리
   (MuseTalk는 정지 사진에서 마지막에 `name 'save_dir_full' is not defined`를 출력하며 exit 0을 돌려줄 수 있어
   파일 자체를 검사한다 — 원클릭 팩과 같은 방식).
 - 입력은 한글·공백 경로를 피해 `C:\dev\seoa_musetalk\musetalk_service\jobs\<id>\` 아래 ASCII 이름으로 복사하고,
-  ffmpeg로 `in.png`(사진) / `in.mp4`(영상, 최대 1920px 축소·h264) / `voice.wav`(16kHz 모노)로 정규화한 뒤
+  ffmpeg로 `in.png`(사진) / `in.mp4`(영상, 최대 1920px 축소·h264) / `in_gesture.mp4`(제스처 조립 시) / `voice.wav`(16kHz 모노)로 정규화한 뒤
   `python -m scripts.inference ... --version v15 --use_float16`을 실행합니다.
 
 ## 고지 (UI·PR에도 있음)
