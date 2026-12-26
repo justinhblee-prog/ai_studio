@@ -22,7 +22,7 @@
 /* rights checkbox: reuse the site's existing rt-need shake + rtGlow pulse (assets/style.css), warning colour while unchecked */
 #lipsync label.mtl-rt{border-radius:10px;padding:6px 8px;margin:4px 0 8px;transition:background .15s,color .15s}#lipsync label.mtl-rt.mtl-need{outline:2px solid #c2410c;outline-offset:3px;background:var(--warn-bg);color:var(--warn);font-weight:700;animation:rtShake .5s ease 2,rtGlow 1.6s ease infinite}#lipsync label.mtl-rt.mtl-need input{accent-color:#c2410c;width:18px;height:18px}#lipsync label.mtl-rt.mtl-need::after{content:attr(data-need);margin-left:4px;font-weight:800;color:#c2410c;white-space:nowrap}
 /* voice presets (script to voice) */
-#lipsync .mtl-vfilt{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}#lipsync .mtl-vlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:236px;overflow:auto;padding:2px;margin-bottom:8px}#lipsync .mtl-vc{display:flex;flex-direction:column;gap:1px;text-align:left;border:2px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);padding:6px 8px;cursor:pointer;font:inherit;min-width:0}#lipsync .mtl-vc[aria-checked="true"]{border-color:#4f3fd9;box-shadow:0 0 0 2px color-mix(in srgb,#4f3fd9,transparent 70%)}#lipsync .mtl-vc b{font-size:13px;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lipsync .mtl-vtag{font-style:normal;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--chip);color:var(--muted);flex:none}#lipsync .mtl-vdesc{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lipsync .mtl-vc small{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lipsync #mtl-script{width:100%;margin:2px 0 6px}#lipsync #mtl-tts-audio{display:block;width:100%;margin:6px 0}#lipsync #mtl-vcur{margin:0 0 6px}
+#lipsync .mtl-vfilt{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}#lipsync .mtl-vlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:358px;overflow:auto;padding:2px;margin-bottom:8px}#lipsync .mtl-vc{display:flex;flex-direction:column;gap:1px;text-align:left;border:2px solid var(--line);border-radius:10px;background:var(--paper);color:var(--ink);padding:6px 8px;cursor:pointer;font:inherit;min-width:0}#lipsync .mtl-vc:focus-visible{outline:2px solid #4f3fd9;outline-offset:2px}#lipsync .mtl-vplay{align-self:flex-start;margin-top:3px;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--ink);font:inherit;font-size:11px;font-weight:700;line-height:1.45;padding:1px 9px;cursor:pointer;white-space:nowrap}#lipsync .mtl-vplay:hover{border-color:#4f3fd9}#lipsync .mtl-vplay:focus-visible{outline:2px solid #4f3fd9;outline-offset:2px}#lipsync .mtl-vplay[aria-pressed="true"]{background:#4f3fd9;border-color:#4f3fd9;color:#fff}#lipsync .mtl-vc[aria-checked="true"]{border-color:#4f3fd9;box-shadow:0 0 0 2px color-mix(in srgb,#4f3fd9,transparent 70%)}#lipsync .mtl-vc b{font-size:13px;display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lipsync .mtl-vtag{font-style:normal;font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;background:var(--chip);color:var(--muted);flex:none}#lipsync .mtl-vdesc{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lipsync .mtl-vc small{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lipsync #mtl-script{width:100%;margin:2px 0 6px}#lipsync #mtl-tts-audio{display:block;width:100%;margin:6px 0}#lipsync #mtl-vcur{margin:0 0 6px}
 /* room below the notes for the fixed bottom widgets: 100% + fit zoom bar (bottom 140px, left), fox mascot + bubble (bottom right) and the command bar */
 /* !important beats the app shell's .appmain section{padding-bottom:12px!important} so the room below the notes really exists */#lipsync{padding-bottom:180px!important;scroll-margin-bottom:240px}#lipsync .mtl-notes{scroll-margin-bottom:240px}
 @media(max-width:900px){#lipsync .mtl-grid{grid-template-columns:1fr}#lipsync .mtl-opts{grid-template-columns:1fr}#lipsync .mtl-vlist{grid-template-columns:1fr}}</style></head>
@@ -107,6 +107,7 @@
    <div id="mtl-ttspane">
     <div class="mtl-vfilt" id="mtl-vfilt" role="group" aria-label="목소리 분류"></div>
     <div id="mtl-vlist" class="mtl-vlist" role="radiogroup" aria-label="목소리 프리셋"></div>
+    <audio id="mtl-pv-audio" preload="none" hidden></audio>
     <p class="fine" id="mtl-vcur" role="status">목소리 목록을 불러오는 중…</p>
     <textarea id="mtl-script" class="wide" rows="4" maxlength="2000" placeholder="대본을 입력하세요. 예: 안녕하세요. 오늘의 주요 소식을 전해 드립니다. 첫 번째 소식입니다…"></textarea>
     <div class="row">
@@ -409,16 +410,51 @@ function voicePane(){
   VF.forEach(function(q){ var b=document.createElement('button'); b.type='button'; b.className='chip'; b.setAttribute('data-vf',q[0]); b.setAttribute('aria-pressed',vFilter===q[0]?'true':'false'); b.textContent=T(q[1],q[2]); b.onclick=function(){ if(busy)return; vFilter=q[0]; voicePane(); }; f.appendChild(b); });
   var w=$('mtl-vlist'); w.innerHTML='';
   VOICES.filter(function(v){return vMatch(v,vFilter)}).forEach(function(v){
-    var b=document.createElement('button'); b.type='button'; b.className='mtl-vc'; b.setAttribute('role','radio'); b.setAttribute('data-vid',v.id); b.setAttribute('aria-checked',v.id===voiceId?'true':'false');
+    var b=document.createElement('div'); b.className='mtl-vc'; b.setAttribute('role','radio'); b.setAttribute('tabindex','0'); b.setAttribute('data-vid',v.id); b.setAttribute('aria-checked',v.id===voiceId?'true':'false');
     var nm=document.createElement('b'); nm.appendChild(document.createTextNode(L(v.name)+' — '+L(v.tone))); var tag=document.createElement('i'); tag.className='mtl-vtag'; tag.textContent=vTag(v); nm.appendChild(tag); b.appendChild(nm);
     var d=document.createElement('span'); d.className='mtl-vdesc'; d.textContent=L(v.desc); b.appendChild(d);
     var sm=document.createElement('small'); sm.textContent=v.voice+' · '+v.rate+' · '+v.pitch; b.appendChild(sm);
+    var pb=document.createElement('button'); pb.type='button'; pb.className='mtl-vplay'; pb.setAttribute('data-pvid',v.id); pb.setAttribute('aria-pressed','false'); pb.textContent=pvText(false); pb.title=T('이 목소리로 3~4초 샘플을 들어 봅니다','Play a 3–4 second sample of this voice');
+    pb.onclick=function(ev){ ev.stopPropagation(); ev.preventDefault(); togglePreview(v); };
+    b.appendChild(pb);
     b.onclick=function(){ if(busy)return; setVoice(v.id); };
+    b.onkeydown=function(ev){ if(ev.target!==b) return; if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); if(!busy) setVoice(v.id); } };
     w.appendChild(b);
   });
+  syncPreview();
   var cur=curVoice();
   $('mtl-vcur').textContent = cur ? (T('선택한 목소리: ','Selected voice: ')+L(cur.name)+' — '+L(cur.tone)+' · '+cur.voice+' · '+cur.rate+' · '+cur.pitch) : (VOICES.length?'':T('목소리를 불러오는 중…','Loading voices…'));
 }
+/* voice sample preview: static /assets/announcers/samples/<id>.mp3 from voices.json "sample" (no PC worker, no edge-tts) */
+var pvId=null;
+function pvText(on){ return on ? T('■ 정지','■ Stop') : T('▶ 미리듣기','▶ Preview'); }
+function syncPreview(){
+  var bs=document.querySelectorAll('#mtl-vlist .mtl-vplay');
+  for(var i=0;i<bs.length;i++){
+    var id=bs[i].getAttribute('data-pvid'), on=(id===pvId), v=null;
+    for(var j=0;j<VOICES.length;j++) if(VOICES[j].id===id) v=VOICES[j];
+    bs[i].textContent=pvText(on);
+    bs[i].setAttribute('aria-pressed', on?'true':'false');
+    bs[i].setAttribute('aria-label', (on?T('정지: ','Stop: '):T('미리듣기: ','Preview: '))+(v?L(v.name):id));
+  }
+}
+function stopPreview(){ var a=$('mtl-pv-audio'); if(a){ try{a.pause()}catch(e){} } if(pvId!==null){ pvId=null; syncPreview(); } }
+function previewFail(){ if(pvId!==null){ pvId=null; syncPreview(); } mmsg(T('샘플 음성을 재생하지 못했습니다. 잠시 뒤 다시 시도해 주세요.','Could not play the sample voice. Please try again.')); }
+function togglePreview(v){
+  var a=$('mtl-pv-audio'); if(!a) return;
+  if(pvId===v.id){ stopPreview(); return; }
+  stopPreview();
+  var ta=$('mtl-tts-audio'); if(ta && !ta.paused){ try{ta.pause()}catch(e){} }
+  var src=v.sample?assetUrl(v.sample):('/assets/announcers/samples/'+v.id+'.mp3');
+  pvId=v.id; syncPreview(); mmsg('');
+  try{ a.pause(); }catch(e){}
+  a.src=src;
+  var pr=null; try{ pr=a.play(); }catch(e){}
+  if(pr && pr.catch) pr.catch(function(err){ if(pvId===v.id && (!err || err.name!=='AbortError')) previewFail(); });
+}
+$('mtl-pv-audio').onended=function(){ if(pvId!==null){ pvId=null; syncPreview(); } };
+$('mtl-pv-audio').onerror=function(){ if(pvId!==null) previewFail(); };
+$('mtl-tts-audio').addEventListener('play', function(){ if(pvId!==null) stopPreview(); });
 function ttsKey(){ var v=curVoice(); return (($('mtl-script').value||'').trim())+'|'+(v?(v.voice+v.rate+v.pitch):''); }
 function ttsFail(err){
   $('mtl-tts-state').textContent=T('실패','Failed');

@@ -1127,3 +1127,120 @@ def test_run_demo_tts_reports_worker_offline_as_503(service, tmp_path):
     finally:
         site_server.shutdown()
         site_server.server_close()
+
+
+# --- instant voice sample preview (site/assets/announcers/samples/<id>.mp3 + ▶ 미리듣기 on each voice card) --------------------
+
+SAMPLES_DIR = SITE / "assets" / "announcers" / "samples"
+
+
+def _mp3_info(path):
+    """Walk the MPEG Layer III frames of a plain (no ID3) MP3 and return (duration_s, sample_rate_hz, frame_count)."""
+    data = path.read_bytes()
+    assert data[:3] != b"ID3", "plain MP3 frames expected (no ID3 tag)"
+    n = len(data)
+    br_m1 = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320]   # MPEG1 Layer III kbps
+    br_m2 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160]       # MPEG2 / 2.5 Layer III kbps
+    sr_tab = {3: [44100, 48000, 32000], 2: [22050, 24000, 16000], 0: [11025, 12000, 8000]}
+    i, total, rate, frames = 0, 0, None, 0
+    while i + 4 <= n:
+        b0, b1, b2 = data[i], data[i + 1], data[i + 2]
+        assert b0 == 0xFF and (b1 & 0xE0) == 0xE0, "bad MP3 frame sync at byte %d" % i
+        ver, layer = (b1 >> 3) & 3, (b1 >> 1) & 3
+        assert layer == 1 and ver in (0, 2, 3), "MPEG Layer III expected"
+        bi, si, pad = (b2 >> 4) & 0xF, (b2 >> 2) & 3, (b2 >> 1) & 1
+        assert bi not in (0, 15) and si != 3, "bad bitrate/sample-rate index"
+        rate = sr_tab[ver][si]
+        if ver == 3:
+            flen = 144 * br_m1[bi] * 1000 // rate + pad
+            samples = 1152
+        else:
+            flen = 72 * br_m2[bi] * 1000 // rate + pad
+            samples = 576
+        assert flen >= 24 and i + flen <= n, (i, flen, n)
+        total += samples
+        frames += 1
+        i += flen
+    assert i == n, "trailing bytes after the last MP3 frame: %d" % (n - i)
+    assert frames >= 100, frames
+    return total / float(rate), rate, frames
+
+
+def test_voice_samples_cover_all_fifteen_presets_with_real_light_mp3s(service):
+    import hashlib
+    presets = json.loads(VOICES_JSON.read_text(encoding="utf-8"))["presets"]
+    assert len(presets) == 15
+    assert SAMPLES_DIR.is_dir(), "site/assets/announcers/samples is missing"
+    files = sorted(p.name for p in SAMPLES_DIR.iterdir() if p.is_file())
+    assert files == sorted(p["id"] + ".mp3" for p in presets)
+    hashes, durations = {}, []
+    for p in presets:
+        f = SAMPLES_DIR / (p["id"] + ".mp3")
+        size = f.stat().st_size
+        assert size > 1024, (f.name, size)                    # brief: every sample > 1KB
+        assert size < 65_536, (f.name, size)                  # light: 48 kbps mono clip of ~3-4 s
+        dur, rate, frames = _mp3_info(f)
+        assert rate == 24000 and frames > 100, (f.name, rate, frames)
+        assert 2.5 <= dur <= 4.5, (f.name, round(dur, 2))     # short 3-4 s sample (the slow/fast presets ring it slightly)
+        durations.append(dur)
+        h = hashlib.sha256(f.read_bytes()).hexdigest()
+        assert h not in hashes, "duplicated sample audio: %s == %s" % (f.name, hashes.get(h))
+        hashes[h] = f.name
+    # 15 distinct synthesis files, all in the 3-4 s neighbourhood, total kept light for Cloudflare Pages
+    assert len(hashes) == 15
+    assert 3.0 <= sum(durations) / len(durations) <= 4.0, round(sum(durations) / len(durations), 2)
+    assert sum(1 for d in durations if 3.0 <= d <= 4.0) >= 8
+    total = sum((SAMPLES_DIR / (p["id"] + ".mp3")).stat().st_size for p in presets)
+    assert total < 500_000, total
+
+
+def test_voices_json_maps_every_preset_to_its_static_sample_file(service):
+    doc = json.loads(VOICES_JSON.read_text(encoding="utf-8"))
+    presets = doc["presets"]
+    assert len(presets) == 15
+    for p in presets:
+        want = "/assets/announcers/samples/%s.mp3" % p["id"]
+        assert p.get("sample") == want, (p["id"], p.get("sample"))
+        f = SITE / want.lstrip("/")
+        assert f.is_file() and f.stat().st_size > 1024, want
+    assert len({p["sample"] for p in presets}) == 15
+    assert "/assets/announcers/samples/" in doc["note"]
+    # the sample field rides on top of the existing preset contract (voice/rate/pitch untouched)
+    assert all(p["voice"] in REAL_EDGE_TTS_VOICES for p in presets)
+
+
+@pytest.mark.parametrize("path,lang,max_height", [(KO, "ko", 358), (EN, "en", 346)], ids=["ko", "en"])
+def test_pages_wire_instant_voice_sample_preview_without_the_worker(path, lang, max_height):
+    s = path.read_text(encoding="utf-8")
+    section = s[s.index('<section id="lipsync"'):s.index("</section>", s.index('<section id="lipsync"'))]
+    css = s[s.index('<style id="mtl-css">'):s.index("</style>", s.index('<style id="mtl-css">'))]
+    script = s[s.index('<script id="mtl-js">'):s.index("</script>", s.index('<script id="mtl-js">'))]
+    # one shared hidden <audio> for the samples sits in the voice panel next to the untouched TTS audio element
+    assert '<audio id="mtl-pv-audio" preload="none" hidden></audio>' in section
+    assert '<audio id="mtl-tts-audio" controls hidden></audio>' in section
+    # each voice card stays a radio (.mtl-vc[data-vid][aria-checked]) and carries its own ▶ 미리듣기 (■ 정지) button
+    assert "b.className='mtl-vc'; b.setAttribute('role','radio'); b.setAttribute('tabindex','0'); b.setAttribute('data-vid',v.id)" in script
+    assert "pb.className='mtl-vplay'; pb.setAttribute('data-pvid',v.id)" in script
+    assert "pb.onclick=function(ev){ ev.stopPropagation(); ev.preventDefault(); togglePreview(v); };" in script
+    assert "function pvText(on){ return on ? T('■ 정지','■ Stop') : T('▶ 미리듣기','▶ Preview'); }" in script
+    # the preview plays the static sample file mapped in voices.json ("sample" -> /assets/announcers/samples/<id>.mp3),
+    # straight from Cloudflare Pages: no fetch(), no /__musetalk/tts worker call, no edge-tts
+    assert "var src=v.sample?assetUrl(v.sample):('/assets/announcers/samples/'+v.id+'.mp3');" in script
+    preview_fn = script[script.index("function togglePreview(v){"):script.index("$('mtl-pv-audio').onended=")]
+    assert "a.src=src;" in preview_fn and "a.play()" in preview_fn
+    assert "fetch(" not in preview_fn and "__musetalk" not in preview_fn and "edge-tts" not in preview_fn
+    # one audio element = only one sample at a time; switching stops the previous one; the end resets the label
+    assert "if(pvId===v.id){ stopPreview(); return; }" in preview_fn and "stopPreview();" in preview_fn
+    assert "function stopPreview(){ var a=$('mtl-pv-audio'); if(a){ try{a.pause()}catch(e){} } if(pvId!==null){ pvId=null; syncPreview(); } }" in script
+    assert "$('mtl-pv-audio').onended=function(){ if(pvId!==null){ pvId=null; syncPreview(); } };" in script
+    assert "$('mtl-pv-audio').onerror=function(){ if(pvId!==null) previewFail(); };" in script
+    assert "syncPreview();" in script and "document.querySelectorAll('#mtl-vlist .mtl-vplay')" in script
+    # TTS pause/listen interplay and the existing script-to-voice path stay intact
+    assert "$('mtl-tts-audio').addEventListener('play', function(){ if(pvId!==null) stopPreview(); });" in script
+    assert "function makeTTS(){" in script and "'/__musetalk/tts'" in script and "needTTS" in script
+    # CSS: small pill button + playing state, and the scroll list is roomier so the 4th row (민재·현수) is fully visible
+    assert "#lipsync .mtl-vplay{align-self:flex-start;" in css
+    assert '#lipsync .mtl-vplay[aria-pressed="true"]{background:#4f3fd9;border-color:#4f3fd9;color:#fff}' in css
+    assert "#lipsync .mtl-vlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:%dpx;" % max_height in css
+    assert "max-height:236px" not in css
+    assert "#lipsync .mtl-vc[aria-checked=\"true\"]{border-color:#4f3fd9" in css
