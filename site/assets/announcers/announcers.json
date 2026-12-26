@@ -1,0 +1,109 @@
+{
+  "version": 1,
+  "updated": "2026-12-26",
+  "note": "Video Studio AI announcer library (site/ko|en/studio-video.html, section #lipsync). Paths start with '/' at the site root, otherwise they are relative to site/. One click on a card selects the item and auto-satisfies the rights checkbox (every item is in-house AI-generated). To turn a card into a loop-video card, set \"loop\" to an .mp4/.webm/.mov path: the card then shows the Loop video badge and the loop is used instead of the still image (the still stays as its poster). Items without \"loop\" are still photos. \"thumb\" is optional (falls back to \"image\"). \"voice\" is a preset id from voices.json suggested for that announcer.",
+  "items": [
+    {
+      "id": "seoa_3d",
+      "name": { "ko": "서아 3D", "en": "Seoa 3D" },
+      "role": { "ko": "반실사 3D 아나운서 · 눈깜빡임·고개·손 움직임", "en": "Semi-real 3D anchor · blink, nod & hand motion" },
+      "image": "assets/announcers/seoa_3d_closed_mouth_16x9.webp",
+      "loop": "assets/announcers/seoa_3d_base_loop_6s.mp4",
+      "fps": 24,
+      "voice": "seoa",
+      "origin": "ai-generated"
+    },
+    {
+      "id": "seoa",
+      "name": { "ko": "서아", "en": "Seoa" },
+      "role": { "ko": "실사 스튜디오 아나운서 · 차분하고 신뢰감", "en": "Photoreal studio anchor · calm and trustworthy" },
+      "image": "assets/announcers/seoa_studio_closed_mouth_16x9.webp",
+      "loop": null,
+      "fps": 25,
+      "voice": "seoa",
+      "origin": "ai-generated"
+    },
+    {
+      "id": "cg17",
+      "name": { "ko": "다인", "en": "Dain" },
+      "role": { "ko": "여 · 크림 가디건 · 밝은 라이프 톤", "en": "Cream cardigan · bright lifestyle" },
+      "image": "/_blob/225274afa34a28e141ba716402396655",
+      "thumb": "/_blob/28f5d7749e983db4244c4caed611ac7f",
+      "loop": null,
+      "fps": 25,
+      "voice": "dain",
+      "origin": "ai-generated",
+      "model": "cg17"
+    },
+    {
+      "id": "cg10",
+      "name": { "ko": "유진", "en": "Yujin" },
+      "role": { "ko": "여 · 블랙 재킷 · 오피스 앵커 톤", "en": "Black jacket · office anchor" },
+      "image": "/_blob/7d1fccdb67671c54811acd032b11f493",
+      "thumb": "/_blob/a8045eabe7684384e39d1d569be5297c",
+      "loop": null,
+      "fps": 25,
+      "voice": "yujin",
+      "origin": "ai-generated",
+      "model": "cg10"
+    },
+    {
+      "id": "cg12",
+      "name": { "ko": "하연", "en": "Hayeon" },
+      "role": { "ko": "여 · 화이트 티 · 미니멀 스튜디오", "en": "White tee · minimal studio" },
+      "image": "/_blob/65c37eeded423cb9a43274266e296bd7",
+      "thumb": "/_blob/95d9e6cbbfe89dcd758144a7997f8d9a",
+      "loop": null,
+      "fps": 25,
+      "voice": "seoa",
+      "origin": "ai-generated",
+      "model": "cg12"
+    },
+    {
+      "id": "cg13",
+      "name": { "ko": "단아", "en": "Dana" },
+      "role": { "ko": "여 · 크림 니트 · 부드러운 스튜디오", "en": "Cream knit · soft studio" },
+      "image": "/_blob/a7ed01cc342ff4fa744cddf1e1e9439e",
+      "thumb": "/_blob/0e096aeab78517dd60b3d4d5901ad9fe",
+      "loop": null,
+      "fps": 25,
+      "voice": "dana",
+      "origin": "ai-generated",
+      "model": "cg13"
+    },
+    {
+      "id": "cg14",
+      "name": { "ko": "유림", "en": "Yurim" },
+      "role": { "ko": "여 · 베이지 트렌치 · 포니테일", "en": "Beige trench · ponytail" },
+      "image": "/_blob/ff81082d86ada500d9f95459b45d843c",
+      "thumb": "/_blob/42fb8f7251c15d54f57741854c5428e7",
+      "loop": null,
+      "fps": 25,
+      "voice": "dana",
+      "origin": "ai-generated",
+      "model": "cg14"
+    },
+    {
+      "id": "cg4",
+      "name": { "ko": "지수", "en": "Jisoo" },
+      "role": { "ko": "여 · 블랙 블레이저 · 오피스 컷", "en": "Black blazer · office cut" },
+      "image": "/_blob/fa33960b792d71ad65bc45a316a9733b",
+      "thumb": "/_blob/0c5014da06cc76d95b16f5de5381593f",
+      "loop": null,
+      "fps": 25,
+      "voice": "seoa",
+      "origin": "ai-generated",
+      "model": "cg4"
+    },
+    {
+      "id": "doyun",
+      "name": { "ko": "도윤", "en": "Doyun" },
+      "role": { "ko": "남 · 경제·뉴스 · 차콜 수트", "en": "Business & news · charcoal suit" },
+      "image": "assets/announcers/doyun_studio_closed_16x9.webp",
+      "loop": null,
+      "fps": 25,
+      "voice": "doyun",
+      "origin": "ai-generated"
+    }
+  ]
+}

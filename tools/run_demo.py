@@ -329,18 +329,25 @@ class H(http.server.SimpleHTTPRequestHandler):
             return self._json(503, {"error": type(e).__name__})
 
     def _musetalk_proxy(self, method):
-        """Local demo only: relays /__musetalk/<path> to the MuseTalk worker (tools/local_musetalk/musetalk_service.py, port 8902)."""
+        """Local demo only: relays /__musetalk/<path> to the MuseTalk worker (tools/local_musetalk/musetalk_service.py, port 8902).
+
+        Paths: /health, /jobs (POST), /jobs/<32 hex>[/output] (GET) and /tts (POST: script -> edge-tts mp3). The page's
+        X-Ais-Demo: 1 header is required on every POST, and the worker's local token never leaves this relay.
+        """
         tail = self.path.split("?")[0][len("/__musetalk"):]
-        if not (tail == "/health" or tail == "/jobs" or re.fullmatch(r"/jobs/[0-9a-f]{32}(/output)?", tail)):
+        if not (tail == "/health" or tail == "/jobs" or tail == "/tts" or re.fullmatch(r"/jobs/[0-9a-f]{32}(/output)?", tail)):
+            return self._json(404, {"detail": "not found"})
+        if method == "GET" and tail == "/tts":
             return self._json(404, {"detail": "not found"})
         hdr = {"X-Local-Token": MUSETALK_TOKEN}
         if method == "POST":
             if self.headers.get("X-Ais-Demo") != "1":
                 return self._json(403, {"detail": "forbidden"})
-            if tail != "/jobs":
+            if tail not in ("/jobs", "/tts"):
                 return self._json(404, {"detail": "not found"})
             n = int(self.headers.get("Content-Length") or 0)
-            if n <= 0 or n > 140 * 1024 * 1024:
+            limit = 140 * 1024 * 1024 if tail == "/jobs" else 64 * 1024   # /tts carries only a script and a few short fields
+            if n <= 0 or n > limit:
                 return self._json(413, {"detail": "bad size"})
             body = self.rfile.read(n)
             hdr["Content-Type"] = self.headers.get("Content-Type", "")
@@ -354,6 +361,8 @@ class H(http.server.SimpleHTTPRequestHandler):
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
+            if r.headers.get("Content-Disposition"):
+                self.send_header("Content-Disposition", r.headers["Content-Disposition"])
             self.end_headers()
             self.wfile.write(data)
         except urllib.error.HTTPError as e:

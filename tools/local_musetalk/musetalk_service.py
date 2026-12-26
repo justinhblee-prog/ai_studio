@@ -10,7 +10,7 @@ tools/run_demo.py relays /__musetalk/* on the demo page (4782) to this worker an
 /__engine/musetalk (AIS_ENGINE_SWITCH=1) so the 8 GB card holds only one engine at a time.
 
 API
-  GET  /health                 -> {"ok": true, "engine": "musetalk-1.5", "repo_ready": .., "ffmpeg_ready": .., "busy": ..}
+  GET  /health                 -> {"ok": true, "engine": "musetalk-1.5", "repo_ready": .., "ffmpeg_ready": .., "tts_ready": .., "busy": ..}
   POST /jobs (multipart/form-data) -> {"id": "<32 hex>", "status": "queued", "kind": "image" | "video"}
        image   a portrait photo (.png .jpg .jpeg .webp .bmp) OR a base loop video (.mp4 .mov .webm .m4v)
                (the field alias `video` is accepted too; either way the part may be a photo or a video)
@@ -18,6 +18,14 @@ API
        fps?   1..60, default 25   - still-image input only; a video keeps its own frame rate
        bitrate? e.g. 4M or 2500k  - optional final H.264 re-encode; without it MuseTalk's own CRF 18 output is kept
        batch_size? 1..16, default 8 - a run that runs out of GPU memory is retried once at 4
+  POST /tts (multipart/form-data) -> the spoken script as audio/mpeg (mp3)
+       script  the script text, 1..2000 characters
+       voice   a real edge-tts ShortName (see VOICE_PRESETS / site/assets/announcers/voices.json)
+       rate?   '+0%' .. signed percent, -50%..+100% (default +0%)
+       pitch?  '+0Hz' .. signed Hz, -50Hz..+50Hz (default +0Hz)
+       Uses edge_tts.Communicate(text, voice, rate=rate, pitch=pitch) in this interpreter. edge-tts is optional:
+       when it is not installed the endpoint answers 503 {"detail": "edge-tts is not installed ... pip install edge-tts"}
+       and the server keeps running. Install it into this venv: <venv python> -m pip install edge-tts
   GET  /jobs/{id}              -> {"id","status","stage","progress","kind","error","elapsed","bytes"}
   GET  /jobs/{id}/output       -> the finished MP4 (video/mp4; 409 while the job is not finished)
 
@@ -33,6 +41,7 @@ commercial use.
 import argparse
 import hmac
 import http.server
+import importlib.util
 import json
 import os
 import queue
@@ -62,18 +71,60 @@ MAX_IMAGE_BYTES = 20 * 1024 * 1024      # one portrait photo
 MAX_VIDEO_BYTES = 100 * 1024 * 1024     # a 5-10 s loop video
 MAX_AUDIO_BYTES = 40 * 1024 * 1024
 MAX_BODY_BYTES = MAX_VIDEO_BYTES + MAX_AUDIO_BYTES + 4 * 1024 * 1024
+MAX_TTS_BODY_BYTES = 64 * 1024          # POST /tts: a script of at most 2000 characters + a few short fields
 MIN_MP4_BYTES = 10 * 1024               # below this the output is not a playable clip (a real 8 s clip is ~260 KB+)
+MIN_MP3_BYTES = 512                     # an edge-tts mp3 of a sentence is a few KB+
 DEFAULT_FPS = 25
 DEFAULT_BATCH = 8
 OOM_BATCH = 4
 MAX_SIDE = int(os.environ.get("MUSETALK_MAX_SIDE", "1920"))   # loop videos above this are scaled down before inference (0 = off)
 JOB_TIMEOUT = float(os.environ.get("MUSETALK_TIMEOUT", "1800"))
+TTS_TIMEOUT = float(os.environ.get("MUSETALK_TTS_TIMEOUT", "90"))
 KEEP_JOBS = 20
+
+# Script-to-voice presets (edge-tts). Every `voice` below is a real ShortName from edge_tts.list_voices() (2026-12-26):
+# ko-KR only offers SunHiNeural (f), InJoonNeural (m) and HyunsuMultilingualNeural (m), so the other Korean presets shape
+# those voices with rate/pitch. Keep in sync with site/assets/announcers/voices.json (covered by a test).
+VOICE_PRESETS = [
+    {"id": "seoa", "voice": "ko-KR-SunHiNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "f", "lang": "ko"},
+    {"id": "dain", "voice": "ko-KR-SunHiNeural", "rate": "+8%", "pitch": "+3Hz", "gender": "f", "lang": "ko"},
+    {"id": "yujin", "voice": "ko-KR-SunHiNeural", "rate": "+18%", "pitch": "+2Hz", "gender": "f", "lang": "ko"},
+    {"id": "dana", "voice": "ko-KR-SunHiNeural", "rate": "-6%", "pitch": "-2Hz", "gender": "f", "lang": "ko"},
+    {"id": "doyun", "voice": "ko-KR-InJoonNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "ko"},
+    {"id": "siu", "voice": "ko-KR-InJoonNeural", "rate": "+14%", "pitch": "+2Hz", "gender": "m", "lang": "ko"},
+    {"id": "minjae", "voice": "ko-KR-InJoonNeural", "rate": "-6%", "pitch": "-3Hz", "gender": "m", "lang": "ko"},
+    {"id": "hyunsu", "voice": "ko-KR-HyunsuMultilingualNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "ko"},
+    {"id": "jenny", "voice": "en-US-JennyNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "f", "lang": "en"},
+    {"id": "aria", "voice": "en-US-AriaNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "f", "lang": "en"},
+    {"id": "ava", "voice": "en-US-AvaMultilingualNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "f", "lang": "en"},
+    {"id": "emma", "voice": "en-US-EmmaMultilingualNeural", "rate": "+6%", "pitch": "+0Hz", "gender": "f", "lang": "en"},
+    {"id": "guy", "voice": "en-US-GuyNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "en"},
+    {"id": "andrew", "voice": "en-US-AndrewMultilingualNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "en"},
+    {"id": "brian", "voice": "en-US-BrianMultilingualNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "en"},
+]
+VOICE_IDS = {p["voice"] for p in VOICE_PRESETS}
+DEFAULT_VOICE = "ko-KR-SunHiNeural"
+MAX_SCRIPT_CHARS = 2000
+EDGE_TTS_HINT = "pip install edge-tts"
+# Runs edge_tts.Communicate(text, voice, rate=rate, pitch=pitch) in this interpreter; argv = voice, rate, pitch, out, text
+_EDGE_TTS_CODE = ("import asyncio, sys, edge_tts\n"
+                  "voice, rate, pitch, out, text = sys.argv[1:6]\n"
+                  "asyncio.run(edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save(out))\n")
 
 _ID = re.compile(r"^[0-9a-f]{32}$")
 _BITRATE = re.compile(r"^\d{1,6}[kKmM]?$")
 _PCT = re.compile(rb"(\d{1,3})%")
+_RATE = re.compile(r"^([+-]?)(\d{1,3})%$")
+_PITCH = re.compile(r"^([+-]?)(\d{1,3})Hz$", re.I)
 _OUTPUT_FILTER = "scale='min(%d,iw)':'min(%d,ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2"
+
+
+def edge_tts_available():
+    """True when the edge-tts package is importable by this interpreter (the MuseTalk venv). Never raises."""
+    try:
+        return importlib.util.find_spec("edge_tts") is not None
+    except Exception:
+        return False
 
 
 class ApiError(Exception):
@@ -166,6 +217,34 @@ def _bufsize(bitrate):
     return "%d%s" % (n, m.group(2).upper())
 
 
+def _rate_field(raw):
+    """Normalise '8%' / '+8%' / '-6%' to a signed edge-tts rate (-50%..+100%)."""
+    raw = (raw or "").strip()
+    if raw == "":
+        return "+0%"
+    m = _RATE.match(raw)
+    if not m:
+        raise ApiError(422, "rate must look like +8% or -6%")
+    n = int(m.group(2)) * (-1 if m.group(1) == "-" else 1)
+    if not (-50 <= n <= 100):
+        raise ApiError(422, "rate must be between -50% and +100%")
+    return "%+d%%" % n
+
+
+def _pitch_field(raw):
+    """Normalise '3Hz' / '+3Hz' / '-3Hz' to a signed edge-tts pitch (-50Hz..+50Hz)."""
+    raw = (raw or "").strip()
+    if raw == "":
+        return "+0Hz"
+    m = _PITCH.match(raw)
+    if not m:
+        raise ApiError(422, "pitch must look like +3Hz or -3Hz")
+    n = int(m.group(2)) * (-1 if m.group(1) == "-" else 1)
+    if not (-50 <= n <= 50):
+        raise ApiError(422, "pitch must be between -50Hz and +50Hz")
+    return "%+dHz" % n
+
+
 def run_command(cmd, cwd=None, env=None, log=None, on_progress=None, timeout=None):
     """Run one command, append its combined output to `log` and report the last tqdm 'NN%' seen.
 
@@ -219,11 +298,13 @@ class MuseTalkWorker:
     """In-memory job table + one GPU worker thread. Jobs run one at a time; files live under jobs_dir/<job id>/."""
 
     def __init__(self, jobs_dir, repo_dir, ffmpeg_bin, runner=None, token="", max_queue=4,
-                 timeout_s=JOB_TIMEOUT, keep_jobs=KEEP_JOBS, max_side=MAX_SIDE):
+                 timeout_s=JOB_TIMEOUT, keep_jobs=KEEP_JOBS, max_side=MAX_SIDE, tts_runner=None, tts_timeout=TTS_TIMEOUT):
         self.jobs_dir = Path(jobs_dir)
         self.repo_dir = Path(repo_dir)
         self.ffmpeg_bin = Path(ffmpeg_bin)
         self.runner = runner                # runner(job_id, work_dir, spec, progress(stage, pct)) -> Path of the final mp4
+        self.tts_runner = tts_runner        # tts_runner(script, voice, rate, pitch, out_path) -> None (None = edge_tts.Communicate)
+        self.tts_timeout = tts_timeout
         self.token = token or ""
         self.timeout_s = timeout_s
         self.keep_jobs = keep_jobs
@@ -289,7 +370,9 @@ class MuseTalkWorker:
             n = len(self.jobs)
         return {"ok": True, "service": "musetalk", "engine": "musetalk-1.5", "version": "v15",
                 "repo_ready": (self.repo_dir / "scripts" / "inference.py").is_file(),
-                "ffmpeg_ready": self._ffmpeg_exe() is not None, "busy": busy, "queued": self.queue.qsize(), "jobs": n}
+                "ffmpeg_ready": self._ffmpeg_exe() is not None,
+                "tts_ready": self.tts_runner is not None or edge_tts_available(),
+                "busy": busy, "queued": self.queue.qsize(), "jobs": n}
 
     def _ffmpeg_exe(self):
         for name in ("ffmpeg.exe", "ffmpeg"):
@@ -344,6 +427,49 @@ class MuseTalkWorker:
             shutil.rmtree(work, ignore_errors=True)
             raise ApiError(429, "busy, try again later")
         return {"id": job_id, "status": "queued", "kind": kind}
+
+    # ---- script to voice (edge-tts) -----------------------------------------------------------------------------------
+    def tts(self, script, voice, rate=None, pitch=None):
+        """Speak `script` with an edge-tts voice (rate/pitch as edge-tts takes them) and return the MP3 bytes.
+
+        edge-tts is optional. When it is missing the call raises ApiError(503) with the one-line install hint so the
+        worker (and the page) stays alive instead of crashing.
+        """
+        script = (script or "").strip()
+        if not script:
+            raise ApiError(422, "script is required")
+        if len(script) > MAX_SCRIPT_CHARS:
+            raise ApiError(422, "script is too long (max %d characters)" % MAX_SCRIPT_CHARS)
+        voice = (voice or "").strip() or DEFAULT_VOICE
+        if voice not in VOICE_IDS:
+            raise ApiError(422, "voice must be a real edge-tts voice: %s" % ", ".join(sorted(VOICE_IDS)))
+        rate, pitch = _rate_field(rate), _pitch_field(pitch)
+        if self.tts_runner is None and not edge_tts_available():
+            raise ApiError(503, "edge-tts is not installed on this PC. Run: %s" % EDGE_TTS_HINT)
+        work = self.jobs_dir / "tts" / secrets.token_hex(8)
+        work.mkdir(parents=True, exist_ok=True)
+        out = work / "voice.mp3"
+        try:
+            runner = self.tts_runner or self._run_edge_tts
+            try:
+                runner(script, voice, rate, pitch, out)
+            except ApiError:
+                raise
+            except Exception:
+                raise ApiError(502, "tts synthesis failed (check the network connection on the PC)")
+            if not out.is_file() or out.stat().st_size < MIN_MP3_BYTES:
+                raise ApiError(502, "tts produced no audio")
+            return out.read_bytes()
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+    def _run_edge_tts(self, script, voice, rate, pitch, out_path):
+        """edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save(out) in this interpreter (stdlib worker)."""
+        out_path = Path(out_path)
+        cmd = [sys.executable, "-c", _EDGE_TTS_CODE, voice, rate, pitch, str(out_path), script]
+        code = run_command(cmd, log=out_path.parent / "tts.log", timeout=self.tts_timeout)
+        if code != 0:
+            raise RuntimeError("edge-tts exited %s" % code)
 
     # ---- worker ------------------------------------------------------------------------------------------------------
     def _run_job(self, job_id, spec):
@@ -531,7 +657,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         read_body = False
         try:
             path = self.path.split("?", 1)[0]
-            if path != "/jobs":
+            if path not in ("/jobs", "/tts"):
                 return self._json(404, {"detail": "not found"})
             if not self._authorized():
                 return self._json(401, {"detail": "token required"})
@@ -543,7 +669,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if length <= 0:
                 self.close_connection = True
                 return self._json(422, {"detail": "empty body"})
-            if length > MAX_BODY_BYTES:
+            if length > (MAX_BODY_BYTES if path == "/jobs" else MAX_TTS_BODY_BYTES):
                 self.close_connection = True
                 return self._json(413, {"detail": "request too large"})
             ctype = self.headers.get("Content-Type", "")
@@ -553,6 +679,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             body = self.rfile.read(length)
             read_body = True
             fields, files = parse_multipart(body, ctype)
+            if path == "/tts":
+                audio = self.worker.tts(fields.get("script"), fields.get("voice"), fields.get("rate"), fields.get("pitch"))
+                return self._send(200, audio, "audio/mpeg", {"Content-Disposition": 'inline; filename="tts.mp3"'})
             return self._json(200, self.worker.submit(fields, files))
         except ApiError as exc:
             self._json(exc.status, {"detail": exc.message})

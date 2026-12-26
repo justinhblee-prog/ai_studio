@@ -29,13 +29,34 @@ if (-not (Test-Port 8902)) {
 
 | 메서드 | 경로 | 설명 |
 |---|---|---|
-| GET | `/health` | `{ok, engine:"musetalk-1.5", version:"v15", repo_ready, ffmpeg_ready, busy, queued, jobs}` |
+| GET | `/health` | `{ok, engine:"musetalk-1.5", version:"v15", repo_ready, ffmpeg_ready, tts_ready, busy, queued, jobs}` |
 | POST | `/jobs` (multipart) | `image`(인물 사진 `.png .jpg .jpeg .webp .bmp` **또는** 베이스 루프 영상 `.mp4 .mov .webm .m4v`, 별칭 `video`), `audio`(`.wav .mp3 .m4a .flac .ogg .aac`), 선택 `fps`(1~60, 기본 25 · 정지 사진 전용), `bitrate`(`4M`/`2500k`, 선택), `batch_size`(1~16, 기본 8) → `{id, status:"queued", kind:"image"\|"video"}` |
+| POST | `/tts` (multipart) | `script`(1~2000자), `voice`(실존 edge-tts ShortName — 아래 목소리 프리셋), 선택 `rate`(`+0%` … -50~+100%), `pitch`(`+0Hz` … -50~+50Hz) → `audio/mpeg` MP3 |
 | GET | `/jobs/{id}` | `{id, status:queued\|running\|succeeded\|failed, stage, progress, kind, error, elapsed, bytes}` |
 | GET | `/jobs/{id}/output` | 완성 MP4 (`video/mp4`); 아직이면 409 |
 
-- 상태 코드: 401 토큰 불일치 · 411/415/400 요청 형식 · 413 크기 초과(사진 20MB·영상 100MB·음성 40MB) ·
-  422 검증 실패 · 429 대기열 가득(4개) · 404/409.
+## 대본 → 음성 (TTS, `POST /tts`)
+
+- `edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save(out)`을 이 인터프리터(`sys.executable -c ...`)로 실행합니다 —
+  워커 자체는 여전히 표준 라이브러리만 import 합니다.
+- **edge-tts는 선택 설치**: 없으면 서버는 계속 살아 있고 `/tts`만 **503** `{"detail": "edge-tts is not installed on this PC. Run: pip install edge-tts"}`를
+  돌려줍니다. 설치 1줄(워커와 같은 가상환경에): `C:\dev\seoa_musetalk\venv\Scripts\python.exe -m pip install edge-tts`
+- 음성 프리셋 15종은 `site/assets/announcers/voices.json`과 워커의 `VOICE_PRESETS`가 같은 내용입니다(테스트로 동기화 검증).
+  모든 `voice`는 2026-12-26 `edge_tts.list_voices()`로 확인한 실존 ID입니다 — `ko-KR`에는 `SunHiNeural`(여), `InJoonNeural`(남),
+  `HyunsuMultilingualNeural`(남)이 있어, 나머지 한국어 프리셋은 `rate`/`pitch`로 톤을 만듭니다. 영어는 `JennyNeural`, `AriaNeural`,
+  `AvaMultilingualNeural`, `EmmaMultilingualNeural`, `GuyNeural`, `AndrewMultilingualNeural`, `BrianMultilingualNeural`.
+- `run_demo.py` 중계는 `/__musetalk/tts`(POST, `X-Ais-Demo: 1` 필요, 64KB 상한)를 그대로 전달하며 토큰은 브라우저에 노출하지 않습니다.
+
+## 아나운서 라이브러리 매니페스트
+
+- `site/assets/announcers/announcers.json` — 아나운서 프리셋 9종(서아 3D 루프 영상 · 서아 실사 · `cg17` 다인 · `cg10` 유진 · `cg12` 하연 ·
+  `cg13` 단아 · `cg14` 유림 · `cg4` 지수 · 도윤). `cg` 6명은 이미 저장소에 있는 `/_blob/<hash>` 이미지를 경로만 재사용합니다.
+- 카드에 루프 영상을 붙이려면 항목의 `loop`에 `.mp4/.webm/.mov` 경로를 넣으면 됩니다 — 카드에 `루프 영상` 배지가 붙고
+  정지 사진 대신 루프가 선택됩니다(정지 사진은 포스터로 유지).
+- 정적 에셋: `site/assets/announcers/` (1280×720 WebP 3장, 268KB CRF 25 무음 MP4 1개, `announcers.json`, `voices.json`).
+
+- 상태 코드: 401 토큰 불일치 · 411/415/400 요청 형식 · 413 크기 초과(사진 20MB·영상 100MB·음성 40MB, `/tts` 64KB) ·
+  422 검증 실패 · 429 대기열 가득(4개) · 404/409 · 503 edge-tts 미설치 · 502 TTS 합성 실패.
 - 작업 하나씩 순차 실행. GPU OOM이면 `batch_size 4`로 한 번 재시도. 결과가 10KB 미만이면 실패로 처리
   (MuseTalk는 정지 사진에서 마지막에 `name 'save_dir_full' is not defined`를 출력하며 exit 0을 돌려줄 수 있어
   파일 자체를 검사한다 — 원클릭 팩과 같은 방식).
