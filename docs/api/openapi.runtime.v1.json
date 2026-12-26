@@ -8686,6 +8686,37 @@
         "title": "Totals",
         "type": "object"
       },
+      "TtsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "pitch": {
+            "default": "+0Hz",
+            "title": "Pitch",
+            "type": "string"
+          },
+          "rate": {
+            "default": "+0%",
+            "title": "Rate",
+            "type": "string"
+          },
+          "script": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Script",
+            "type": "string"
+          },
+          "voice": {
+            "default": "ko-KR-SunHiNeural",
+            "title": "Voice",
+            "type": "string"
+          }
+        },
+        "required": [
+          "script"
+        ],
+        "title": "TtsRequest",
+        "type": "object"
+      },
       "UsageRow": {
         "properties": {
           "blocked": {
@@ -20338,6 +20369,110 @@
         "summary": "Put Project Products",
         "tags": [
           "project-products"
+        ]
+      }
+    },
+    "/v1/tts": {
+      "post": {
+        "operationId": "create_tts_v1_tts_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TtsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Tts",
+        "tags": [
+          "tts"
+        ]
+      }
+    },
+    "/v1/tts/health": {
+      "get": {
+        "operationId": "tts_health_v1_tts_health_get",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "authorization",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tts Health",
+        "tags": [
+          "tts"
         ]
       }
     },

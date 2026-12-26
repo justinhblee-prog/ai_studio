@@ -43,6 +43,7 @@ from app.photo_presets import router as photo_presets_router
 from app.workspace_library import router as workspace_library_router
 from app.model_drafts import router as model_drafts_router
 from app.assist import router as assist_router
+from app.tts import router as tts_router
 from app.video_jobs import router as video_jobs_router
 from app.render3d_jobs import router as render3d_jobs_router
 from app.model_export import router as model_export_router
@@ -165,6 +166,7 @@ app.include_router(photo_presets_router)
 app.include_router(workspace_library_router)
 app.include_router(model_drafts_router)
 app.include_router(assist_router)
+app.include_router(tts_router)
 app.include_router(video_jobs_router)
 app.include_router(render3d_jobs_router)
 app.include_router(ease_router)

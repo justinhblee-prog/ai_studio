@@ -1237,7 +1237,9 @@ def test_pages_wire_instant_voice_sample_preview_without_the_worker(path, lang, 
     assert "syncPreview();" in script and "document.querySelectorAll('#mtl-vlist .mtl-vplay')" in script
     # TTS pause/listen interplay and the existing script-to-voice path stay intact
     assert "$('mtl-tts-audio').addEventListener('play', function(){ if(pvId!==null) stopPreview(); });" in script
-    assert "function makeTTS(){" in script and "'/__musetalk/tts'" in script and "needTTS" in script
+    assert "function makeTTS(forPreview){" in script and "'/__musetalk/tts'" in script and "needTTS" in script
+    # server TTS first (public page, PC off), browser voice as listen-only fallback
+    assert "srv.base+'/v1/tts'" in script and "speechSynthesis" in script and "makeTTS(true)" in script
     # CSS: small pill button + playing state, and the scroll list is roomier so the 4th row (민재·현수) is fully visible
     assert "#lipsync .mtl-vplay{align-self:flex-start;" in css
     assert '#lipsync .mtl-vplay[aria-pressed="true"]{background:#4f3fd9;border-color:#4f3fd9;color:#fff}' in css
