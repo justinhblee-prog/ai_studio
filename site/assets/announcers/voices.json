@@ -1,112 +1,367 @@
 {
   "version": 1,
   "updated": "2026-12-26",
-  "note": "Voice presets for Video Studio 'script to voice' (edge-tts). Every 'voice' is a real ShortName returned by edge_tts.list_voices() on 2026-12-26 (ko-KR has only SunHiNeural, InJoonNeural and HyunsuMultilingualNeural; the other Korean presets shape those three voices with rate/pitch). Keep in sync with VOICE_PRESETS in tools/local_musetalk/musetalk_service.py. rate: '-50%'..'+100%', pitch: '-50Hz'..'+50Hz'. \"sample\" is a short 3-4s MP3 (site/assets/announcers/samples/<id>.mp3) synthesized with edge-tts using that preset's own voice/rate/pitch (trailing silence trimmed), so each voice card plays an instant preview from static files without the PC worker or edge-tts.",
+  "note": "Voice presets for Video Studio 'script to voice'. The four Korean female presets are four DIFFERENT Supertonic 3 voices (seoa=F3 announcer, dain=F2 bright, yujin=F4 clear/fast, dana=F5 soft; free, offline, CPU) because edge-tts offers only one Korean female voice (ko-KR-SunHiNeural) and rate/pitch alone still sounds like the same person. 'voice'/'rate'/'pitch' are the edge-tts fallback and 'timbre' is the formant-shift factor applied to that fallback so the four still differ before `pip install supertonic`. Other presets are edge-tts voices (siu/minjae get a timbre shift so they differ from doyun). Keep in sync with VOICE_PRESETS in tools/local_musetalk/musetalk_service.py and PRESETS in ai_creator_studio_backend_starter/app/tts.py. 'sample' is a short MP3 preview; the four Korean female samples are Supertonic syntheses shipped as .mp3.b64 text (decoded in the browser, same as the announcer loop videos).",
   "presets": [
     {
-      "id": "seoa", "name": { "ko": "서아", "en": "Seoa" }, "gender": "f", "lang": "ko",
-      "tone": { "ko": "차분한 뉴스 앵커", "en": "Calm news anchor" },
-      "desc": { "ko": "또박또박 신뢰감 있는 기본 뉴스 톤", "en": "Clear, trustworthy default news tone" },
-      "voice": "ko-KR-SunHiNeural", "rate": "+0%", "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/seoa.mp3"
+      "id": "seoa",
+      "name": {
+        "ko": "서아",
+        "en": "Seoa"
+      },
+      "gender": "f",
+      "lang": "ko",
+      "tone": {
+        "ko": "차분한 뉴스 앵커",
+        "en": "Calm news anchor"
+      },
+      "desc": {
+        "ko": "또박또박 신뢰감 있는 기본 뉴스 톤",
+        "en": "Clear, trustworthy default news tone"
+      },
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "sample": "/assets/announcers/samples/seoa.mp3.b64",
+      "engine": "supertonic",
+      "style": "F3",
+      "timbre": 1.0
     },
     {
-      "id": "dain", "name": { "ko": "다인", "en": "Dain" }, "gender": "f", "lang": "ko",
-      "tone": { "ko": "밝은 쇼호스트·라이프", "en": "Bright host · lifestyle" },
-      "desc": { "ko": "조금 빠르고 환하게 — 라이프·제품 소개에", "en": "A little faster and brighter — lifestyle and product intros" },
-      "voice": "ko-KR-SunHiNeural", "rate": "+8%", "pitch": "+3Hz",
-      "sample": "/assets/announcers/samples/dain.mp3"
+      "id": "dain",
+      "name": {
+        "ko": "다인",
+        "en": "Dain"
+      },
+      "gender": "f",
+      "lang": "ko",
+      "tone": {
+        "ko": "밝은 쇼호스트·라이프",
+        "en": "Bright host · lifestyle"
+      },
+      "desc": {
+        "ko": "조금 빠르고 환하게 — 라이프·제품 소개에",
+        "en": "A little faster and brighter — lifestyle and product intros"
+      },
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+8%",
+      "pitch": "+3Hz",
+      "sample": "/assets/announcers/samples/dain.mp3.b64",
+      "engine": "supertonic",
+      "style": "F2",
+      "timbre": 1.09
     },
     {
-      "id": "yujin", "name": { "ko": "유진", "en": "Yujin" }, "gender": "f", "lang": "ko",
-      "tone": { "ko": "빠른 숏폼·리뷰", "en": "Fast shorts · review" },
-      "desc": { "ko": "템포 빠른 숏폼·리뷰·정보 전달에", "en": "Snappy pace for shorts, reviews and quick facts" },
-      "voice": "ko-KR-SunHiNeural", "rate": "+18%", "pitch": "+2Hz",
-      "sample": "/assets/announcers/samples/yujin.mp3"
+      "id": "yujin",
+      "name": {
+        "ko": "유진",
+        "en": "Yujin"
+      },
+      "gender": "f",
+      "lang": "ko",
+      "tone": {
+        "ko": "빠른 숏폼·리뷰",
+        "en": "Fast shorts · review"
+      },
+      "desc": {
+        "ko": "템포 빠른 숏폼·리뷰·정보 전달에",
+        "en": "Snappy pace for shorts, reviews and quick facts"
+      },
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+18%",
+      "pitch": "+2Hz",
+      "sample": "/assets/announcers/samples/yujin.mp3.b64",
+      "engine": "supertonic",
+      "style": "F4",
+      "timbre": 1.17
     },
     {
-      "id": "dana", "name": { "ko": "단아", "en": "Dana" }, "gender": "f", "lang": "ko",
-      "tone": { "ko": "부드러운 내레이션·에세이", "en": "Soft narration · essay" },
-      "desc": { "ko": "느리고 포근하게 — 내레이션·에세이에", "en": "Slower and softer — narration and essays" },
-      "voice": "ko-KR-SunHiNeural", "rate": "-6%", "pitch": "-2Hz",
-      "sample": "/assets/announcers/samples/dana.mp3"
+      "id": "dana",
+      "name": {
+        "ko": "단아",
+        "en": "Dana"
+      },
+      "gender": "f",
+      "lang": "ko",
+      "tone": {
+        "ko": "부드러운 내레이션·에세이",
+        "en": "Soft narration · essay"
+      },
+      "desc": {
+        "ko": "느리고 포근하게 — 내레이션·에세이에",
+        "en": "Slower and softer — narration and essays"
+      },
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "-6%",
+      "pitch": "-2Hz",
+      "sample": "/assets/announcers/samples/dana.mp3.b64",
+      "engine": "supertonic",
+      "style": "F5",
+      "timbre": 0.89
     },
     {
-      "id": "doyun", "name": { "ko": "도윤", "en": "Doyun" }, "gender": "m", "lang": "ko",
-      "tone": { "ko": "신뢰감 있는 뉴스 앵커", "en": "Confident news anchor" },
-      "desc": { "ko": "중저음의 안정적인 기본 뉴스 톤", "en": "Steady, deep-voiced default news tone" },
-      "voice": "ko-KR-InJoonNeural", "rate": "+0%", "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/doyun.mp3"
+      "id": "doyun",
+      "name": {
+        "ko": "도윤",
+        "en": "Doyun"
+      },
+      "gender": "m",
+      "lang": "ko",
+      "tone": {
+        "ko": "신뢰감 있는 뉴스 앵커",
+        "en": "Confident news anchor"
+      },
+      "desc": {
+        "ko": "중저음의 안정적인 기본 뉴스 톤",
+        "en": "Steady, deep-voiced default news tone"
+      },
+      "voice": "ko-KR-InJoonNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "sample": "/assets/announcers/samples/doyun.mp3",
+      "engine": "edge",
+      "style": "",
+      "timbre": 1.0
     },
     {
-      "id": "siu", "name": { "ko": "시우", "en": "Siu" }, "gender": "m", "lang": "ko",
-      "tone": { "ko": "활기찬 리뷰·정보 쇼츠", "en": "Lively review · shorts" },
-      "desc": { "ko": "경쾌한 리뷰·정보 쇼츠에", "en": "Upbeat pace for reviews and info shorts" },
-      "voice": "ko-KR-InJoonNeural", "rate": "+14%", "pitch": "+2Hz",
-      "sample": "/assets/announcers/samples/siu.mp3"
+      "id": "siu",
+      "name": {
+        "ko": "시우",
+        "en": "Siu"
+      },
+      "gender": "m",
+      "lang": "ko",
+      "tone": {
+        "ko": "활기찬 리뷰·정보 쇼츠",
+        "en": "Lively review · shorts"
+      },
+      "desc": {
+        "ko": "경쾌한 리뷰·정보 쇼츠에",
+        "en": "Upbeat pace for reviews and info shorts"
+      },
+      "voice": "ko-KR-InJoonNeural",
+      "rate": "+14%",
+      "pitch": "+2Hz",
+      "sample": "/assets/announcers/samples/siu.mp3",
+      "engine": "edge",
+      "style": "",
+      "timbre": 1.1
     },
     {
-      "id": "minjae", "name": { "ko": "민재", "en": "Minjae" }, "gender": "m", "lang": "ko",
-      "tone": { "ko": "진중한 경제·해설", "en": "Serious economy · explainer" },
-      "desc": { "ko": "낮고 차분하게 — 경제·해설에", "en": "Lower and slower — economy and explainers" },
-      "voice": "ko-KR-InJoonNeural", "rate": "-6%", "pitch": "-3Hz",
-      "sample": "/assets/announcers/samples/minjae.mp3"
+      "id": "minjae",
+      "name": {
+        "ko": "민재",
+        "en": "Minjae"
+      },
+      "gender": "m",
+      "lang": "ko",
+      "tone": {
+        "ko": "진중한 경제·해설",
+        "en": "Serious economy · explainer"
+      },
+      "desc": {
+        "ko": "낮고 차분하게 — 경제·해설에",
+        "en": "Lower and slower — economy and explainers"
+      },
+      "voice": "ko-KR-InJoonNeural",
+      "rate": "-6%",
+      "pitch": "-3Hz",
+      "sample": "/assets/announcers/samples/minjae.mp3",
+      "engine": "edge",
+      "style": "",
+      "timbre": 0.9
     },
     {
-      "id": "hyunsu", "name": { "ko": "현수", "en": "Hyunsu" }, "gender": "m", "lang": "ko",
-      "tone": { "ko": "자연스러운 다국어 톤", "en": "Natural multilingual tone" },
-      "desc": { "ko": "한국어·영어 모두 자연스러운 멀티링구얼 톤", "en": "Multilingual voice — natural in Korean and English" },
-      "voice": "ko-KR-HyunsuMultilingualNeural", "rate": "+0%", "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/hyunsu.mp3"
+      "id": "hyunsu",
+      "name": {
+        "ko": "현수",
+        "en": "Hyunsu"
+      },
+      "gender": "m",
+      "lang": "ko",
+      "tone": {
+        "ko": "자연스러운 다국어 톤",
+        "en": "Natural multilingual tone"
+      },
+      "desc": {
+        "ko": "한국어·영어 모두 자연스러운 멀티링구얼 톤",
+        "en": "Multilingual voice — natural in Korean and English"
+      },
+      "voice": "ko-KR-HyunsuMultilingualNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "sample": "/assets/announcers/samples/hyunsu.mp3",
+      "engine": "edge",
+      "style": "",
+      "timbre": 1.0
     },
     {
-      "id": "jenny", "name": { "ko": "Jenny", "en": "Jenny" }, "gender": "f", "lang": "en",
-      "tone": { "ko": "Warm Presenter", "en": "Warm Presenter" },
-      "desc": { "ko": "따뜻하고 친근한 영어 진행 톤", "en": "Warm, friendly presenter tone" },
-      "voice": "en-US-JennyNeural", "rate": "+0%", "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/jenny.mp3"
+      "id": "jenny",
+      "name": {
+        "ko": "Jenny",
+        "en": "Jenny"
+      },
+      "gender": "f",
+      "lang": "en",
+      "tone": {
+        "ko": "Warm Presenter",
+        "en": "Warm Presenter"
+      },
+      "desc": {
+        "ko": "따뜻하고 친근한 영어 진행 톤",
+        "en": "Warm, friendly presenter tone"
+      },
+      "voice": "en-US-JennyNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "sample": "/assets/announcers/samples/jenny.mp3",
+      "engine": "edge",
+      "style": "",
+      "timbre": 1.0
     },
     {
-      "id": "aria", "name": { "ko": "Aria", "en": "Aria" }, "gender": "f", "lang": "en",
-      "tone": { "ko": "Bright Explainer", "en": "Bright Explainer" },
-      "desc": { "ko": "밝고 또렷한 설명·해설 톤", "en": "Bright, confident explainer tone" },
-      "voice": "en-US-AriaNeural", "rate": "+0%", "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/aria.mp3"
+      "id": "aria",
+      "name": {
+        "ko": "Aria",
+        "en": "Aria"
+      },
+      "gender": "f",
+      "lang": "en",
+      "tone": {
+        "ko": "Bright Explainer",
+        "en": "Bright Explainer"
+      },
+      "desc": {
+        "ko": "밝고 또렷한 설명·해설 톤",
+        "en": "Bright, confident explainer tone"
+      },
+      "voice": "en-US-AriaNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "sample": "/assets/announcers/samples/aria.mp3",
+      "engine": "edge",
+      "style": "",
+      "timbre": 1.0
     },
     {
-      "id": "ava", "name": { "ko": "Ava", "en": "Ava" }, "gender": "f", "lang": "en",
-      "tone": { "ko": "Friendly Storyteller", "en": "Friendly Storyteller" },
-      "desc": { "ko": "표정 풍부하고 다정한 스토리텔링 톤", "en": "Expressive, caring storytelling tone" },
-      "voice": "en-US-AvaMultilingualNeural", "rate": "+0%", "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/ava.mp3"
+      "id": "ava",
+      "name": {
+        "ko": "Ava",
+        "en": "Ava"
+      },
+      "gender": "f",
+      "lang": "en",
+      "tone": {
+        "ko": "Friendly Storyteller",
+        "en": "Friendly Storyteller"
+      },
+      "desc": {
+        "ko": "표정 풍부하고 다정한 스토리텔링 톤",
+        "en": "Expressive, caring storytelling tone"
+      },
+      "voice": "en-US-AvaMultilingualNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "sample": "/assets/announcers/samples/ava.mp3",
+      "engine": "edge",
+      "style": "",
+      "timbre": 1.0
     },
     {
-      "id": "emma", "name": { "ko": "Emma", "en": "Emma" }, "gender": "f", "lang": "en",
-      "tone": { "ko": "Cheerful Conversational", "en": "Cheerful Conversational" },
-      "desc": { "ko": "명랑하고 편안한 일상 대화 톤", "en": "Cheerful, clear conversational tone" },
-      "voice": "en-US-EmmaMultilingualNeural", "rate": "+6%", "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/emma.mp3"
+      "id": "emma",
+      "name": {
+        "ko": "Emma",
+        "en": "Emma"
+      },
+      "gender": "f",
+      "lang": "en",
+      "tone": {
+        "ko": "Cheerful Conversational",
+        "en": "Cheerful Conversational"
+      },
+      "desc": {
+        "ko": "명랑하고 편안한 일상 대화 톤",
+        "en": "Cheerful, clear conversational tone"
+      },
+      "voice": "en-US-EmmaMultilingualNeural",
+      "rate": "+6%",
+      "pitch": "+0Hz",
+      "sample": "/assets/announcers/samples/emma.mp3",
+      "engine": "edge",
+      "style": "",
+      "timbre": 1.0
     },
     {
-      "id": "guy", "name": { "ko": "Guy", "en": "Guy" }, "gender": "m", "lang": "en",
-      "tone": { "ko": "News Anchor", "en": "News Anchor" },
-      "desc": { "ko": "힘 있고 자신감 있는 영어 뉴스 톤", "en": "Passionate, confident news tone" },
-      "voice": "en-US-GuyNeural", "rate": "+0%", "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/guy.mp3"
+      "id": "guy",
+      "name": {
+        "ko": "Guy",
+        "en": "Guy"
+      },
+      "gender": "m",
+      "lang": "en",
+      "tone": {
+        "ko": "News Anchor",
+        "en": "News Anchor"
+      },
+      "desc": {
+        "ko": "힘 있고 자신감 있는 영어 뉴스 톤",
+        "en": "Passionate, confident news tone"
+      },
+      "voice": "en-US-GuyNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "sample": "/assets/announcers/samples/guy.mp3",
+      "engine": "edge",
+      "style": "",
+      "timbre": 1.0
     },
     {
-      "id": "andrew", "name": { "ko": "Andrew", "en": "Andrew" }, "gender": "m", "lang": "en",
-      "tone": { "ko": "Calm Host", "en": "Calm Host" },
-      "desc": { "ko": "차분하고 믿음 가는 진행 톤", "en": "Warm, honest, confident host tone" },
-      "voice": "en-US-AndrewMultilingualNeural", "rate": "+0%", "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/andrew.mp3"
+      "id": "andrew",
+      "name": {
+        "ko": "Andrew",
+        "en": "Andrew"
+      },
+      "gender": "m",
+      "lang": "en",
+      "tone": {
+        "ko": "Calm Host",
+        "en": "Calm Host"
+      },
+      "desc": {
+        "ko": "차분하고 믿음 가는 진행 톤",
+        "en": "Warm, honest, confident host tone"
+      },
+      "voice": "en-US-AndrewMultilingualNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "sample": "/assets/announcers/samples/andrew.mp3",
+      "engine": "edge",
+      "style": "",
+      "timbre": 1.0
     },
     {
-      "id": "brian", "name": { "ko": "Brian", "en": "Brian" }, "gender": "m", "lang": "en",
-      "tone": { "ko": "Casual Sincere Host", "en": "Casual Sincere Host" },
-      "desc": { "ko": "편안하고 진솔한 캐주얼 톤", "en": "Approachable, casual and sincere tone" },
-      "voice": "en-US-BrianMultilingualNeural", "rate": "+0%", "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/brian.mp3"
+      "id": "brian",
+      "name": {
+        "ko": "Brian",
+        "en": "Brian"
+      },
+      "gender": "m",
+      "lang": "en",
+      "tone": {
+        "ko": "Casual Sincere Host",
+        "en": "Casual Sincere Host"
+      },
+      "desc": {
+        "ko": "편안하고 진솔한 캐주얼 톤",
+        "en": "Approachable, casual and sincere tone"
+      },
+      "voice": "en-US-BrianMultilingualNeural",
+      "rate": "+0%",
+      "pitch": "+0Hz",
+      "sample": "/assets/announcers/samples/brian.mp3",
+      "engine": "edge",
+      "style": "",
+      "timbre": 1.0
     }
   ]
 }
