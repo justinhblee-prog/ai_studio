@@ -20,9 +20,10 @@ API
        bitrate? e.g. 4M or 2500k  - optional final H.264 re-encode; without it MuseTalk's own CRF 18 output is kept
        batch_size? 1..16, default 8 - a run that runs out of GPU memory is retried once at 4
        script?    the spoken script (<= 2000 chars). With gesture clips below (and a loop-video `image`), the base
-                  video is assembled per script sentence instead of looping one clip: first sentence greet, last
-                  closing, numbers / 첫째·둘째 point, questions question, emphasis explain, the rest alternate
-                  neutral (the loop itself) / explain. See plan_gestures().
+                  video is assembled in three fixed stages instead of looping one clip: an opening greet (first
+                  sentence, at most 4 s), a neutral body (the loop itself) for the middle, and a closing greet
+                  (last sentence, at most 4 s); adjacent stages cross-fade for 0.4 s. Short scripts stay on
+                  neutral alone. See plan_gestures().
        gesture_greet? / gesture_point? / gesture_explain? / gesture_question? / gesture_closing?
                   silent 4 s gesture clips (.mp4 .mov .webm .m4v, <= 20 MB each, <= 60 MB total) that start and end
                   in the neutral pose. Without script+gestures (or if assembly fails) the job falls back to the
@@ -32,8 +33,9 @@ API
        preset? a voice preset id (seoa/dain/yujin/dana/...). The four Korean female presets are four
                DIFFERENT Supertonic 3 voices (F3/F2/F4/F5, free, offline, CPU) because edge-tts offers only
                one Korean female voice (SunHiNeural) and rate/pitch alone still sounds like the same person.
-               Without the supertonic package they fall back to SunHiNeural + a formant (timbre) shift, so
-               they still sound different. Install for the real distinct voices:
+               Without the supertonic package they fall back to the plain SunHiNeural voice (the preset's
+               rate/pitch only - the old formant/timbre shift is OFF, it made the voice sound robotic).
+               Install for the real distinct voices:
                <venv python> -m pip install supertonic   (first run downloads the ~400 MB model)
        voice   a real edge-tts ShortName (see VOICE_PRESETS / site/assets/announcers/voices.json)
        rate?   '+0%' .. signed percent, -50%..+100% (default +0%)
@@ -104,9 +106,11 @@ KEEP_JOBS = 20
 # ko-KR only offers SunHiNeural (f), InJoonNeural (m) and HyunsuMultilingualNeural (m). Shaping SunHiNeural with
 # rate/pitch alone still sounds like the same person (user complaint 2026-12-26), so the four Korean female
 # presets use four different Supertonic 3 female styles (engine="supertonic", style F3/F2/F4/F5; free, offline,
-# CPU, Korean is a primary language). `voice`/`rate`/`pitch` stay as the edge-tts fallback, and `timbre` is the
-# formant-shift factor applied to that fallback (and to the Korean male edge presets) so voices differ audibly
-# even before `pip install supertonic`. Keep in sync with site/assets/announcers/voices.json (covered by a test).
+# CPU, Korean is a primary language). `voice`/`rate`/`pitch` stay as the edge-tts fallback. `timbre` is kept in
+# the manifest for compatibility with site/assets/announcers/voices.json, but the formant shift it described is OFF
+# (TIMBRE_SHIFT = False, 2026-12-27): rubberband/asetrate distorted the voice into a helium/chipmunk sound.
+# Keep in sync with site/assets/announcers/voices.json (covered by a test).
+TIMBRE_SHIFT = False            # apply VOICE_PRESETS `timbre` (formant shift) to the edge-tts fallback? was ON, off now
 VOICE_PRESETS = [
     {"id": "seoa", "voice": "ko-KR-SunHiNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F3", "timbre": 1.0},
     {"id": "dain", "voice": "ko-KR-SunHiNeural", "rate": "+8%", "pitch": "+3Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F2", "timbre": 1.09},
@@ -160,8 +164,9 @@ def supertonic_available():
 
 
 def timbre_filter(factor):
-    """ffmpeg filter that shifts pitch AND formants (vocal-tract size), so the same base voice sounds like a
-    different person. rubberband when the build has it; the asetrate chain is the always-available fallback."""
+    """ffmpeg filter that shifts pitch AND formants (vocal-tract size) (kept, but OFF by default: TIMBRE_SHIFT).
+
+    rubberband when the build has it; the asetrate chain is the always-available fallback."""
     return "rubberband=pitch=%.4f:formant=shifted:pitchq=quality" % factor
 
 
@@ -298,23 +303,24 @@ def _pitch_field(raw):
 # ---- script-matched gestures -----------------------------------------------------------------------------------------
 # The frontal announcer cards ship five silent 4 s gesture clips (greet/point/explain/question/closing, 720x960,
 # 24 fps, neutral pose at both ends) next to the 8 s neutral loop. When a job carries the script plus those clips,
-# plan_gestures() cuts the script into sentences, classifies each one and shares the measured audio duration out
-# proportionally to sentence length; _run_muse then assembles a base video of exactly the audio length (each clip
-# trimmed or looped, normalised to 720x960 / 24 fps / yuv420p) and MuseTalk lip-syncs that. "neutral" is the loop
-# clip itself, so it is always available. Any failure falls back to the plain loop.
+# Since 2026-12-27 the plan is a FIXED three-stage structure (the old per-sentence greet/point/explain/question mix
+# raised a hand on short sentences and looked robotic):
+#   1. opening greeting - the first sentence's share, at most GREETING_MAX_S (4 s), `greet` clip once (neutral if absent)
+#   2. body             - ONE `neutral` segment (the frontal loop) for the whole middle; point/explain/question are
+#                         never inserted automatically
+#   3. closing greeting - the last sentence's share, at most GREETING_MAX_S (4 s), `closing` clip once (neutral if absent)
+# A one-sentence script, or a script of SHORT_SCRIPT_S (6 s) or less where a greeting + closing would crowd out the
+# body, stays on neutral alone. "neutral" is the loop clip itself, so it is always available. GESTURE_NAMES and the
+# five clips (25 assets) stay for the health/contract API. _run_muse then assembles a base video of exactly the
+# audio length (each clip trimmed or looped, normalised to 720x960 / 24 fps / yuv420p, adjacent stages joined with a
+# XFADE_S dissolve instead of a hard concat cut) and MuseTalk lip-syncs that. Any failure falls back to the plain loop.
 GESTURE_NAMES = ("greet", "point", "explain", "question", "closing")
 GESTURE_W, GESTURE_H, GESTURE_FPS = 720, 960, 24
-MIN_SEGMENT_S = 1.0        # shorter sentence shares merge into a neighbour instead of flashing a gesture
-MAX_SEGMENT_S = 8.0        # longer shares alternate gesture / neutral so one 4 s clip never loops visibly for long
-MAX_GESTURE_SEGMENTS = 40  # ffmpeg input cap for very long scripts; the shortest shares merge first
+GREETING_MAX_S = 4.0       # opening / closing greeting share cap
+SHORT_SCRIPT_S = 6.0       # at or under this, greet + closing would be too much: neutral alone
+MIN_SEGMENT_S = 1.0        # a share shorter than this is not worth its own stage (left to neutral)
+XFADE_S = 0.4              # dissolve between adjacent stages (a hard concat cut made hand/shoulder teleport)
 _SENTENCE = re.compile(r"[^.!?…\n]+(?:[.!?…]+|$)")
-_QUESTION_WORDS = ("까요", "습니까", "인가요", "무엇", "왜 ", "어떻게", "언제", "어디", "누구", "어떤", "얼마")
-_POINT_WORDS = ("첫째", "둘째", "셋째", "넷째", "첫 번째", "두 번째", "세 번째", "네 번째", "첫번째", "두번째", "세번째")
-_EMPHASIS_WORDS = ("중요", "핵심", "주목", "반드시", "특히", "바로 ", "무려", "사상", "최고", "최대", "최소",
-                   "급증", "급등", "폭락", "돌파", "신기록", "기록적", "충격", "긴급", "속보", "단독")
-_GESTURE_FALLBACK = {"greet": ("neutral", "explain"), "closing": ("neutral", "explain"),
-                     "question": ("explain", "neutral"), "point": ("explain", "neutral"),
-                     "explain": ("neutral",), "neutral": ("explain",)}
 
 
 def split_sentences(script):
@@ -322,95 +328,76 @@ def split_sentences(script):
     return [m.group(0).strip() for m in _SENTENCE.finditer(script or "") if m.group(0).strip()]
 
 
-def _classify(sentence, index, count, plain_index):
-    """One sentence -> (wanted gesture, is_plain). plain_index counts only plain sentences (neutral/explain alternate)."""
-    if index == 0:
-        return "greet", False
-    if index == count - 1 and count > 1:
-        return "closing", False
-    if "?" in sentence or any(w in sentence for w in _QUESTION_WORDS):
-        return "question", False
-    if any(ch.isdigit() for ch in sentence) or "%" in sentence or any(w in sentence for w in _POINT_WORDS):
-        return "point", False
-    if "!" in sentence:
-        return "point", False
-    if any(w in sentence for w in _EMPHASIS_WORDS):
-        return "explain", False
-    return ("neutral" if plain_index % 2 == 0 else "explain"), True
+def _sentence_weights(sentences):
+    """Sentence length without whitespace (min 4) - the share each sentence gets of the audio duration."""
+    return [max(4, len(re.sub(r"\s+", "", s))) for s in sentences]
 
 
 def plan_gestures(script, duration, available):
     """Pure planner: (script, audio seconds, available gesture names) -> [(gesture, seconds), ...].
 
-    Durations follow sentence length, sum to `duration`, no two neighbours share a gesture, shares under
-    MIN_SEGMENT_S merge into a neighbour and shares over MAX_SEGMENT_S alternate with neutral. "neutral" (the
-    loop clip) counts as always available; a wanted gesture that is missing falls back (question/point ->
-    explain -> neutral, greet/closing -> neutral). An empty script or duration plans one neutral segment.
+    Fixed three-stage structure: an opening `greet` for the first sentence (at most GREETING_MAX_S), ONE `neutral`
+    body (the frontal loop) for every middle sentence, and a closing `closing` for the last sentence (at most
+    GREETING_MAX_S). `point` / `explain` / `question` are never inserted automatically. A one-sentence script, a
+    script of SHORT_SCRIPT_S or less, a script whose greeting shares leave under MIN_SEGMENT_S for the body, or a
+    script with neither greet nor closing clip available plans neutral alone; a missing clip is simply left to
+    neutral. The segment durations always sum to `duration`; an empty script or duration <= 0 plans nothing (or
+    one neutral segment for an empty script).
     """
     duration = float(duration or 0)
     if duration <= 0:
         return []
     sentences = split_sentences(script)
-    if not sentences:
+    if len(sentences) < 2 or duration <= SHORT_SCRIPT_S:
         return [("neutral", round(duration, 3))]
     avail = set(available or ()) | {"neutral"}
-
-    def pick(wanted):
-        if wanted in avail:
-            return wanted
-        for alt in _GESTURE_FALLBACK.get(wanted, ("neutral",)):
-            if alt in avail:
-                return alt
-        return "neutral"
-
-    weights, gestures, plain = [], [], 0
-    for i, sentence in enumerate(sentences):
-        wanted, is_plain = _classify(sentence, i, len(sentences), plain)
-        if is_plain:
-            plain += 1
-        gestures.append(pick(wanted))
-        weights.append(max(4, len(re.sub(r"\s+", "", sentence))))
+    weights = _sentence_weights(sentences)
     total = float(sum(weights))
-    segments = [[g, duration * w / total] for g, w in zip(gestures, weights)]
-    # merge shares that are too short to read as a gesture (and cap the segment count), shortest first
-    while len(segments) > 1 and (min(s[1] for s in segments) < MIN_SEGMENT_S or len(segments) > MAX_GESTURE_SEGMENTS):
-        i = min(range(len(segments)), key=lambda k: segments[k][1])
-        if i == 0:                                      # keep the opening greet: absorb the next share into it
-            segments[0][1] += segments[1][1]
-            del segments[1]
-        elif i == len(segments) - 1 and segments[i][0] == "closing":   # keep the closing gesture, start it earlier
-            segments[i - 1] = ["closing", segments[i - 1][1] + segments[i][1]]
-            del segments[i]
-        else:                                           # merge into the previous neighbour
-            segments[i - 1][1] += segments[i][1]
-            del segments[i]
-    # split over-long shares, alternating with neutral so a 4 s clip does not loop in place
-    split = []
-    for gesture, secs in segments:
-        if secs <= MAX_SEGMENT_S or gesture == "neutral":
-            split.append([gesture, secs])
-            continue
-        pieces = int(-(-secs // MAX_SEGMENT_S))
-        for k in range(pieces):
-            split.append([gesture if k % 2 == 0 else pick("neutral"), secs / pieces])
-    segments = split
-    # no identical neighbours: flip the second to its alternate when that creates no new clash, else coalesce
-    deduped = []
-    for i, (gesture, secs) in enumerate(segments):
-        if deduped and deduped[-1][0] == gesture:
-            alt = pick("explain" if gesture == "neutral" else "neutral")
-            nxt = segments[i + 1][0] if i + 1 < len(segments) else None
-            if alt != gesture and alt != nxt:
-                deduped.append([alt, secs])
-            else:
-                deduped[-1][1] += secs
-        else:
-            deduped.append([gesture, secs])
-    plan = [(g, round(secs, 3)) for g, secs in deduped]
+    first = duration * weights[0] / total
+    last = duration * weights[-1] / total
+    greet = min(GREETING_MAX_S, first) if "greet" in avail and first >= MIN_SEGMENT_S else 0.0
+    closing = min(GREETING_MAX_S, last) if "closing" in avail and last >= MIN_SEGMENT_S else 0.0
+    body = duration - greet - closing
+    if (greet <= 0 and closing <= 0) or body < MIN_SEGMENT_S:
+        return [("neutral", round(duration, 3))]
+    plan = []
+    if greet > 0:
+        plan.append(("greet", round(greet, 3)))
+    plan.append(("neutral", round(body, 3)))
+    if closing > 0:
+        plan.append(("closing", round(closing, 3)))
     drift = round(duration - sum(secs for _, secs in plan), 3)
-    if drift and plan:
-        plan[-1] = (plan[-1][0], round(plan[-1][1] + drift, 3))
+    if drift:
+        k = next(i for i, (g, _s) in enumerate(plan) if g == "neutral")
+        plan[k] = ("neutral", round(plan[k][1] + drift, 3))
     return plan
+
+
+def _gesture_filter_graph(plan, base_frames):
+    """filter_complex for the gesture base video: normalise each stage, then join them with XFADE_S dissolves.
+
+    Every stage except the last is lengthened by the dissolve overlap so the dissolve only eats the overlap and
+    the output keeps sum(base_frames) frames, the audio length. A dissolve starts at its planned boundary (the
+    cumulative base time). A single stage has nothing to dissolve and gets no xfade.
+    """
+    overlap = max(1, int(round(XFADE_S * GESTURE_FPS)))
+    chains = []
+    for i, n in enumerate(base_frames):
+        end = n if i == len(plan) - 1 else n + overlap
+        chains.append("[%d:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,fps=%d,"
+                      "trim=end_frame=%d,setpts=PTS-STARTPTS,format=yuv420p[v%d]"
+                      % (i, GESTURE_W, GESTURE_H, GESTURE_W, GESTURE_H, GESTURE_FPS, end, i))
+    if len(plan) == 1:
+        chains.append("[v0]null[v]")
+        return ";".join(chains)
+    prev, elapsed = "[v0]", 0
+    for i in range(1, len(plan)):
+        elapsed += base_frames[i - 1]
+        out_label = "[v]" if i == len(plan) - 1 else "[x%d]" % i
+        chains.append("%s[v%d]xfade=transition=fade:duration=%.2f:offset=%.4f%s"
+                      % (prev, i, XFADE_S, elapsed / float(GESTURE_FPS), out_label))
+        prev = out_label
+    return ";".join(chains)
 
 
 def run_command(cmd, cwd=None, env=None, log=None, on_progress=None, timeout=None):
@@ -633,9 +620,9 @@ class MuseTalkWorker:
         """Speak `script` and return the MP3 bytes.
 
         With a preset id the preset is authoritative: the four Korean female presets are four different
-        Supertonic 3 voices (F3/F2/F4/F5) when the supertonic package is installed, and fall back to
-        SunHiNeural + a formant (timbre) shift when it is not, so they never collapse back to one voice.
-        Without a preset this is the plain edge-tts call it always was.
+        Supertonic 3 voices (F3/F2/F4/F5) when the supertonic package is installed, and fall back to the plain
+        SunHiNeural voice (the preset's rate/pitch only) when it is not. The old formant (timbre) shift is OFF
+        (TIMBRE_SHIFT = False): it distorted the voice. Without a preset this is the plain edge-tts call it always was.
         """
         script = (script or "").strip()
         if not script:
@@ -669,7 +656,7 @@ class MuseTalkWorker:
                 else:
                     runner = self.tts_runner or self._run_edge_tts
                     runner(script, voice, rate, pitch, out)
-                    factor = float(spec["timbre"]) if spec else 1.0
+                    factor = float(spec["timbre"]) if (spec and TIMBRE_SHIFT) else 1.0
                     if factor != 1.0:
                         shifted = work / "voice-shifted.mp3"
                         self._ffmpeg_convert(out, shifted, factor)
@@ -753,8 +740,9 @@ class MuseTalkWorker:
         """Assemble the script-matched base video (720x960, 24 fps, exactly the audio length) or return None.
 
         Each planned segment loops/trims its clip (neutral = the uploaded loop) and is normalised before the
-        concat filter joins them, so cuts land on the neutral pose every clip starts and ends in. Any failure
-        returns None and the caller keeps the plain loop source.
+        xfade chain joins them with a XFADE_S (0.4 s) dissolve instead of a hard concat cut. Every segment except
+        the last carries the dissolve overlap, so the result still lasts exactly the audio length. A single
+        segment has nothing to dissolve and returns None (the caller keeps the plain loop source).
         """
         gestures = spec.get("gestures") or {}
         if not gestures or not (spec.get("script") or "").strip():
@@ -770,25 +758,19 @@ class MuseTalkWorker:
         if len(plan) < 2 or all(g == "neutral" for g, _ in plan):
             return None
         total_frames = max(1, int(round(duration * GESTURE_FPS)))
-        frames, used = [], 0
+        base_frames, used = [], 0
         for i, (_g, secs) in enumerate(plan):
             n = total_frames - used if i == len(plan) - 1 else max(1, int(round(secs * GESTURE_FPS)))
-            frames.append(n)
+            base_frames.append(n)
             used += n
         cmd = [ff, "-y", "-v", "error"]
         for gesture, _secs in plan:
             src = work / (spec["media"] if gesture == "neutral" else gestures[gesture])
             cmd += ["-stream_loop", "-1", "-i", src]
-        chains = []
-        for i, n in enumerate(frames):
-            chains.append("[%d:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,fps=%d,"
-                          "trim=end_frame=%d,setpts=PTS-STARTPTS,format=yuv420p[v%d]"
-                          % (i, GESTURE_W, GESTURE_H, GESTURE_W, GESTURE_H, GESTURE_FPS, n, i))
-        chains.append("%sconcat=n=%d:v=1:a=0[v]" % ("".join("[v%d]" % i for i in range(len(plan))), len(plan)))
         base = work / "in_gesture.mp4"
-        cmd += ["-filter_complex", ";".join(chains), "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "veryfast",
-                "-crf", "18", "-pix_fmt", "yuv420p", "-r", str(GESTURE_FPS), "-frames:v", str(total_frames),
-                "-movflags", "+faststart", base]
+        cmd += ["-filter_complex", _gesture_filter_graph(plan, base_frames), "-map", "[v]", "-an", "-c:v", "libx264",
+                "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-r", str(GESTURE_FPS),
+                "-frames:v", str(total_frames), "-movflags", "+faststart", base]
         try:
             code = run_command(cmd, log=log, timeout=600)
         except Exception:
@@ -797,7 +779,7 @@ class MuseTalkWorker:
             return None
         try:
             (work / "gesture_plan.json").write_text(
-                json.dumps({"duration": round(duration, 3),
+                json.dumps({"duration": round(duration, 3), "xfade": XFADE_S,
                             "plan": [{"gesture": g, "seconds": secs} for g, secs in plan]},
                            ensure_ascii=False, indent=1), encoding="utf-8")
         except OSError:
