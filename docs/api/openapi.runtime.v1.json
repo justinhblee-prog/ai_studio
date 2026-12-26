@@ -8694,6 +8694,11 @@
             "title": "Pitch",
             "type": "string"
           },
+          "preset": {
+            "default": "",
+            "title": "Preset",
+            "type": "string"
+          },
           "rate": {
             "default": "+0%",
             "title": "Rate",

@@ -1000,22 +1000,25 @@ def _manifest():
     return json.loads(ANNOUNCERS_JSON.read_text(encoding="utf-8"))["items"]
 
 
-def test_announcer_manifest_has_the_nine_presets_and_real_light_assets(service):
+def test_announcer_manifest_has_the_presets_and_real_light_assets(service):
     items = _manifest()
-    assert [x["id"] for x in items] == ["seoa_3d", "seoa", "cg17", "cg10", "cg12", "cg13", "cg14", "cg4", "doyun"]
+    assert [x["id"] for x in items] == ["seoa_3d", "seoa", "cg17", "cg17_front", "cg10", "cg10_front", "cg12", "cg12_front", "cg13", "cg13_front", "cg14", "cg14_front", "cg4", "doyun"]
     names = {x["id"]: (x["name"]["ko"], x["name"]["en"]) for x in items}
     assert names["seoa_3d"] == ("서아 3D", "Seoa 3D") and names["seoa"] == ("서아", "Seoa")
     assert names["cg17"][0] == "다인" and names["cg10"][0] == "유진" and names["cg12"][0] == "하연"
     assert names["cg13"][0] == "단아" and names["cg14"][0] == "유림" and names["cg4"][0] == "지수" and names["doyun"][0] == "도윤"
-    # six loop-video cards (3D Seoa + the five cg announcers); seoa / cg4 / doyun stay still photos
+    # frontal variants sit next to their originals as separate cards (originals unchanged)
+    assert names["cg17_front"][0] == "다인 정면" and names["cg10_front"][0] == "유진 정면"
+    assert names["cg12_front"][0] == "하연 정면" and names["cg13_front"][0] == "단아 정면" and names["cg14_front"][0] == "유림 정면"
+    # eleven loop-video cards (3D Seoa + five cg announcers + their five frontal variants); seoa / cg4 / doyun stay still photos
     loops = [x["id"] for x in items if x.get("loop")]
-    assert loops == ["seoa_3d", "cg17", "cg10", "cg12", "cg13", "cg14"]
+    assert loops == ["seoa_3d", "cg17", "cg17_front", "cg10", "cg10_front", "cg12", "cg12_front", "cg13", "cg13_front", "cg14", "cg14_front"]
     loop = next(x for x in items if x["id"] == "seoa_3d")
     assert loop["loop"].endswith(".mp4") and loop["image"].endswith(".webp") and loop["fps"] == 24
     lp = SITE / loop["loop"]
     assert lp.is_file() and 10_000 < lp.stat().st_size < 2_000_000       # web-optimised loop (silent, CRF 25 -> ~260KB)
     assert lp.read_bytes()[4:8] == b"ftyp"                              # a real MP4 container
-    # the five cg loops ship as base64 text (.mp4.b64, decoded in the browser by blobOf); each must
+    # the ten cg loops ship as base64 text (.mp4.b64, decoded in the browser by blobOf); each must
     # decode to a real MP4 container of a sane size, at the loop's 24 fps
     for x in items:
         if x["id"] == "seoa_3d" or not x.get("loop"):
@@ -1043,9 +1046,9 @@ def test_announcer_manifest_has_the_nine_presets_and_real_light_assets(service):
                 assert f.stat().st_size < 300_000, (ref, f.stat().st_size)
             if ref.startswith("assets/"):
                 referenced.add(f.name)
-    # the six cg models reuse the site's existing /_blob images (no duplicate copies)
+    # the cg cards (incl. frontal variants) reuse the site's existing /_blob images (no duplicate copies)
     cg = [x for x in items if x["id"].startswith("cg")]
-    assert len(cg) == 6 and all(x["image"].startswith("/_blob/") and x["model"] == x["id"] for x in cg)
+    assert len(cg) == 11 and all(x["image"].startswith("/_blob/") and x["model"] == x["id"].removesuffix("_front") for x in cg)
     assert all(_blob_file(x["image"]) and _blob_file(x["thumb"]) for x in cg)
     # the two separately generated look-alikes (mc_hayeon / mc_dain) were dropped in favour of cg12 / cg17
     files = {p.name for p in (SITE / "assets" / "announcers").iterdir() if p.is_file() and p.suffix != ".json"}
