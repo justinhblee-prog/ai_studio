@@ -71,7 +71,7 @@ if (-not (Test-Port 8902)) {
   `cg13` 단아 · `cg14` 유림 · `cg4` 지수 · 도윤). `cg` 6명은 이미 저장소에 있는 `/_blob/<hash>` 이미지를 경로만 재사용합니다.
 - 카드에 루프 영상을 붙이려면 항목의 `loop`에 `.mp4/.webm/.mov` 경로를 넣으면 됩니다 — 카드에 `루프 영상` 배지가 붙고
   정지 사진 대신 루프가 선택됩니다(정지 사진은 포스터로 유지).
-- 정적 에셋: `site/assets/announcers/` (1280×720 WebP 3장, 268KB CRF 25 무음 MP4 1개, `announcers.json`, `voices.json`).
+- 정적 에셋: `site/assets/announcers/` (1280×720 WebP 3장, 268KB CRF 25 무음 MP4 1개, 정면 루프·썸네일 `.b64`, 제스처 클립 25개 `.mp4.b64`(다인·유진·하연·단아·유림 × greet/point/explain/question/closing, 무음 4초 720×960 24fps), `announcers.json`, `voices.json`).
 
 - 상태 코드: 401 토큰 불일치 · 411/415/400 요청 형식 · 413 크기 초과(사진 20MB·영상 100MB·음성 40MB·제스처 각 20MB/합계 60MB, `/tts` 64KB) ·
   422 검증 실패 · 429 대기열 가득(4개) · 404/409 · 503 edge-tts 미설치 · 502 TTS 합성 실패.
