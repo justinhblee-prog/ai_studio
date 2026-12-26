@@ -1,0 +1,104 @@
+"""Server TTS (POST /v1/tts): the public Video Studio page makes the announcer voice on the
+engine server, so listening works with the home PC off. Synthesis is stubbed; no network."""
+import pytest
+from fastapi.testclient import TestClient
+
+from app import tts
+from app.main import app
+from tests.test_photo_steps_api import auth, env  # noqa: F401  (wa: owner a + viewer c, wb: owner b)
+
+client = TestClient(app)
+MP3 = b"\xff\xfb" + b"\x00" * 2048
+
+
+@pytest.fixture(autouse=True)
+def fresh(monkeypatch):
+    tts._recent.clear()
+    calls = []
+
+    async def fake(script, voice, rate, pitch):
+        calls.append((script, voice, rate, pitch))
+        return MP3
+
+    monkeypatch.setattr(tts, "_synthesize", fake)
+    yield calls
+    tts._recent.clear()
+
+
+def post(body, who="a"):
+    return client.post("/v1/tts", headers=auth(who), json=body)
+
+
+def test_script_becomes_mp3_on_the_server(env, fresh):
+    r = post({"script": "안녕하세요. 오늘의 소식입니다.", "voice": "ko-KR-SunHiNeural", "rate": "+8%", "pitch": "+3Hz"})
+    assert r.status_code == 200, r.text
+    assert r.headers["content-type"].startswith("audio/mpeg")
+    assert r.content == MP3
+    assert fresh == [("안녕하세요. 오늘의 소식입니다.", "ko-KR-SunHiNeural", "+8%", "+3Hz")]
+
+
+def test_defaults_and_clamping(env, fresh):
+    r = post({"script": "hello", "rate": "+999%", "pitch": "-999Hz"})
+    assert r.status_code == 200, r.text
+    assert fresh[0][1:] == ("ko-KR-SunHiNeural", "+100%", "-50Hz")
+
+
+def test_token_is_required(env):
+    r = client.post("/v1/tts", json={"script": "안녕"})
+    assert r.status_code in (401, 403)
+
+
+@pytest.mark.parametrize("body", [
+    {"script": ""},
+    {"script": "   "},
+    {"script": "x" * 2001},
+    {"script": "안녕", "voice": "ko-KR-NotARealVoice"},
+    {"script": "안녕", "rate": "fast"},
+    {"script": "안녕", "pitch": "high"},
+    {"script": "안녕", "extra": 1},
+])
+def test_invalid_input_is_refused(env, body):
+    assert post(body).status_code == 422
+
+
+def test_rate_limit(env, monkeypatch):
+    monkeypatch.setenv("TTS_RATE_PER_MINUTE", "2")
+    assert post({"script": "하나"}).status_code == 200
+    assert post({"script": "둘"}).status_code == 200
+    r = post({"script": "셋"})
+    assert r.status_code == 429
+    assert r.json()["detail"]["code"] == "TTS_RATE_LIMITED"
+
+
+def test_missing_edge_tts_is_a_clear_503(env, monkeypatch):
+    from fastapi import HTTPException
+
+    async def unavailable(script, voice, rate, pitch):
+        raise HTTPException(status_code=503, detail={"code": "TTS_UNAVAILABLE", "message": "edge-tts is not installed on this server."})
+
+    monkeypatch.setattr(tts, "_synthesize", unavailable)
+    r = post({"script": "안녕"})
+    assert r.status_code == 503
+    assert r.json()["detail"]["code"] == "TTS_UNAVAILABLE"
+
+
+def test_health_lists_voices(env):
+    r = client.get("/v1/tts/health", headers=auth("a"))
+    assert r.status_code == 200
+    assert "ko-KR-SunHiNeural" in r.json()["voices"]
+
+
+def test_public_page_uses_server_tts_then_browser_voice():
+    """Static contract: ko/en Video Studio try the engine server, keep the local relay, and
+    fall back to the browser voice for listening only (no LIVE gate on the listen button)."""
+    from pathlib import Path
+
+    site = Path(__file__).resolve().parents[2] / "site"
+    for lang in ("ko", "en"):
+        page = (site / lang / "studio-video.html").read_text(encoding="utf-8")
+        assert "ais_engine_conn.js" in page
+        assert "data-ais-engine-conn" in page
+        assert "srv.base+'/v1/tts'" in page
+        assert "'/__musetalk/tts'" in page
+        assert "speechSynthesis" in page
+        assert "makeTTS(true)" in page

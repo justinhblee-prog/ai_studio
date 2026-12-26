@@ -8,6 +8,7 @@
 <meta property="og:title" content="Video Studio — AI CREATOR STUDIO"><meta property="og:description" content="이미지를 이어 붙여 짧은 영상 파일로 만듭니다."><meta property="og:type" content="website">
 <meta property="og:image" content="../img/og.jpg"><meta property="og:locale" content="ko_KR"><meta name="twitter:card" content="summary_large_image">
 
+<script src="../assets/ais_engine_conn.js"></script>
 <link rel="icon" type="image/png" href="../assets/logo-96.png">
 <link rel="stylesheet" href="../assets/fonts.css">
 <link rel="stylesheet" href="../assets/style.css">
@@ -139,10 +140,11 @@
   </div>
  </div>
  <div class="mtl-notes">
+  <div data-ais-engine-conn></div>
   <p class="fine"><b>알아 두세요 —</b> 정지 사진만 넣으면 <b>입만 움직이고 고개·눈깜빡임·손은 고정</b>됩니다. 사람처럼 보이려면 <b>자연스러운 눈·고개·손 움직임이 든 5~10초 루프 영상</b>을 넣어 주세요. 그 움직임은 그대로 살아 있고 입 모양만 음성에 맞춰 다시 그립니다(루프 영상 권장 · 라이브러리의 <b>서아 3D</b> 카드가 루프 영상입니다).</p>
-  <p class="fine"><b>목소리 —</b> 대본 → 음성은 Microsoft Edge 신경망 음성(edge-tts · 별도로 설치하는 오픈소스이며 이 저장소에 포함하지 않음)을 씁니다. 목소리 프리셋 15종은 모두 실존 edge-tts 음성 ID이고 톤은 rate/pitch로 맞춥니다. 설치 1줄: <span class="mtl-code">C:\dev\seoa_musetalk\venv\Scripts\python.exe -m pip install edge-tts</span></p>
+  <p class="fine"><b>목소리 —</b> 대본 → 음성은 Microsoft Edge 신경망 음성(edge-tts)을 씁니다. 엔진 서버(Render)에 연결하면 서버가 음성 파일을 만들어 집 PC가 꺼져 있어도 들을 수 있습니다. 목소리 프리셋 15종은 모두 실존 edge-tts 음성 ID이고 톤은 rate/pitch로 맞춥니다. 집 PC 워커용 설치 1줄: <span class="mtl-code">C:\dev\seoa_musetalk\venv\Scripts\python.exe -m pip install edge-tts</span></p>
   <p class="fine"><b>라이선스 —</b> MuseTalk 1.5: 코드 MIT · 모델 가중치는 HDTF·비공개 데이터로 학습되어 상업적 이용 전 라이선스 확인이 필요합니다(NOTICE 2 · TMElyralab/MuseTalk #431 · 얼굴 파싱 가중치는 비상업 연구용 CelebAMask-HQ 학습).</p>
-  <p class="fine" id="mtl-off" hidden>이 기능은 집 PC에서 로컬 데모 서버(<code>run_demo.py</code>)와 MuseTalk 워커(포트 8902)가 켜져 있을 때 동작합니다. 실행 1줄: <span class="mtl-code">C:\dev\seoa_musetalk\venv\Scripts\python.exe tools\local_musetalk\musetalk_service.py</span></p>
+  <p class="fine" id="mtl-off" hidden>립싱크 영상 만들기는 집 PC에서 로컬 데모 서버(<code>run_demo.py</code>)와 MuseTalk 워커(포트 8902)가 켜져 있을 때 동작합니다. 음성 먼저 듣기는 엔진 서버를 연결하면 집 PC 없이도 되고, 연결이 없으면 브라우저 내장 음성으로 읽어 드립니다(파일로는 저장되지 않습니다). 실행 1줄: <span class="mtl-code">C:\dev\seoa_musetalk\venv\Scripts\python.exe tools\local_musetalk\musetalk_service.py</span></p>
  </div>
 </div>
 </div></section>
@@ -464,16 +466,51 @@ function ttsFail(err){
   if(err&&err.status===422) return mmsg(T('대본이나 목소리 입력이 올바르지 않습니다: ','Invalid script or voice: ')+d);
   mmsg(T('음성을 만들지 못했습니다: ','Could not make the voice: ')+((err&&err.message)||'error'));
 }
-function makeTTS(){
+function ttsServer(){ var c=window.AIS_LIVE_CONFIG; return (c&&c.base)?{base:String(c.base).replace(/\/+$/,''),token:c.token||''}:null; }
+function ttsFetchBlob(url,init){
+  return fetch(url,init).then(function(r){
+    if(!r.ok){ return r.json().catch(function(){return {}}).then(function(j){ var d=j&&(j.detail||j.error); var e=new Error((d&&d.message)||d||('HTTP '+r.status)); e.status=r.status; e.detail=(d&&d.message)||d||''; throw e; }); }
+    return r.blob();
+  });
+}
+function speakBrowser(script,v){
+  /* Listen-only fallback: the browser voice cannot be saved as a file for lip-sync. */
+  if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined') return false;
+  try{
+    window.speechSynthesis.cancel();
+    var u=new SpeechSynthesisUtterance(script);
+    u.lang=(v&&v.lang==='en')?'en-US':'ko-KR';
+    var vs=window.speechSynthesis.getVoices()||[];
+    for(var i=0;i<vs.length;i++){ if(vs[i].lang&&vs[i].lang.indexOf(u.lang.slice(0,2))===0){ u.voice=vs[i]; break; } }
+    var rate=parseFloat(String((v&&v.rate)||'+0%')); if(isFinite(rate)) u.rate=Math.max(0.5,Math.min(2,1+rate/100));
+    $('mtl-tts-state').textContent=T('브라우저 음성으로 듣는 중','Playing browser voice');
+    $('mtl-tts-info').textContent=T('서버 음성을 만들지 못해 브라우저 내장 음성으로 읽어 드립니다. 이 음성은 파일로 저장되지 않아 립싱크 입력으로 쓸 수 없습니다. 엔진 서버를 연결하면 실제 음성 파일이 만들어집니다.','The server voice could not be made, so your browser voice is reading the script. It is not saved as a file and cannot feed lip-sync; connect the engine server to make a real voice file.');
+    mmsg('');
+    window.speechSynthesis.speak(u);
+    return true;
+  }catch(e){ return false; }
+}
+function makeTTS(forPreview){
   var v=curVoice(), script=($('mtl-script').value||'').trim();
   if(!script){ mmsg(T('대본을 먼저 입력해 주세요.','Type a script first.')); try{$('mtl-script').focus()}catch(e){} return Promise.reject({handled:true}); }
   if(!v){ mmsg(T('목소리 목록을 아직 불러오지 못했습니다.','The voice list is not loaded yet.')); return Promise.reject({handled:true}); }
-  var fd=new FormData(); fd.append('script',script); fd.append('voice',v.voice); fd.append('rate',v.rate); fd.append('pitch',v.pitch);
   $('mtl-tts-state').textContent=T('음성 만드는 중…','Making voice…');
-  return fetch('/__musetalk/tts',{method:'POST',headers:{'X-Ais-Demo':'1'},body:fd}).then(function(r){
-    if(!r.ok){ return r.json().catch(function(){return {}}).then(function(j){ var e=new Error((j&&(j.detail||j.error))||('HTTP '+r.status)); e.status=r.status; e.detail=(j&&(j.detail||j.error))||''; throw e; }); }
-    return r.blob();
+  var srv=ttsServer(), tries=[];
+  if(srv){ /* engine server (Render): works on the public page with the home PC off */
+    var h={'Content-Type':'application/json'}; if(srv.token) h['Authorization']='Bearer '+srv.token;
+    tries.push(function(){ return ttsFetchBlob(srv.base+'/v1/tts',{method:'POST',headers:h,body:JSON.stringify({script:script,voice:v.voice,rate:v.rate,pitch:v.pitch})}); });
+  }
+  if(LIVE){ /* local run_demo.py relay to the MuseTalk worker */
+    tries.push(function(){ var fd=new FormData(); fd.append('script',script); fd.append('voice',v.voice); fd.append('rate',v.rate); fd.append('pitch',v.pitch);
+      return ttsFetchBlob('/__musetalk/tts',{method:'POST',headers:{'X-Ais-Demo':'1'},body:fd}); });
+  }
+  var chain=Promise.reject({status:0,detail:'no tts server'});
+  tries.forEach(function(t){ chain=chain.catch(function(){ return t(); }); });
+  return chain.catch(function(err){
+    if(forPreview&&speakBrowser(script,v)) return null;
+    throw err;
   }).then(function(bl){
+    if(!bl) return null;
     var name='tts_'+v.id+'.mp3';
     audio=new File([bl],name,{type:'audio/mpeg'}); audioFrom='tts'; audioKey=ttsKey();
     if(ttsUrl){ try{URL.revokeObjectURL(ttsUrl)}catch(e){} }
@@ -489,9 +526,8 @@ function makeTTS(){
 }
 $('mtl-tts-mk').onclick=function(){
   if(busy) return;
-  if(!LIVE){ $('mtl-off').hidden=false; return mmsg(T('로컬 PC에서 run_demo.py와 MuseTalk 워커(8902)를 켠 뒤, 그 서버 주소로 연 페이지에서 사용해 주세요.','Open the page from the local run_demo.py server on the PC with the MuseTalk worker (8902) running.')); }
   $('mtl-tts-mk').disabled=true;
-  makeTTS().then(function(){ $('mtl-tts-mk').disabled=false; }).catch(function(err){ $('mtl-tts-mk').disabled=false; if(err&&err.handled) return; ttsFail(err); });
+  makeTTS(true).then(function(){ $('mtl-tts-mk').disabled=false; }).catch(function(err){ $('mtl-tts-mk').disabled=false; if(err&&err.handled) return; ttsFail(err); });
 };
 $('mtl-apick').onclick=function(){ if(busy)return; $('mtl-audio').click(); };
 $('mtl-audio').onchange=function(){

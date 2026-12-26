@@ -104,7 +104,7 @@ curl -s -X POST https://<서비스>.onrender.com/v1/workspaces \
 
 ## 4. 사이트에서 서버 연결하기 (주소 넣고 저장·시험)
 
-시착(`ko/tryon-studio.html`, `en/tryon-studio.html`)과 포토(`ko/studio.html`, `en/studio.html`) 화면에 **"엔진 서버 연결 (외부 서버 주소 넣기)"**
+시착(`ko/tryon-studio.html`, `en/tryon-studio.html`)·포토(`ko/studio.html`, `en/studio.html`)·비디오(`ko/studio-video.html`, `en/studio-video.html`) 화면에 **"엔진 서버 연결 (외부 서버 주소 넣기)"**
 접이식 패널이 있다(`site/assets/ais_engine_conn.js`).
 
 1. 서버 주소 `https://<서비스>.onrender.com`, 작업공간 ID `ws-demo`, 토큰을 넣는다.
@@ -112,6 +112,16 @@ curl -s -X POST https://<서비스>.onrender.com/v1/workspaces \
 3. 저장한 값은 **그 브라우저의 localStorage**(`ais_engine_conn`)에만 남고, `window.AIS_LIVE_CONFIG` 로 올라가 화면의 라이브 연결이 그대로 쓴다.
    새로고침하면 모든 작업실에 적용된다. **지움**을 누르면 서버 연결이 사라지고 화면은 원래(서버 없음) 동작으로 돌아간다.
 4. 로컬 시연(`tools/run_demo.py`)은 이 패널 없이 설정을 페이지에 직접 넣는다. 패널은 이미 값이 있으면 그것을 덮지 않는다.
+
+### 아나운서 음성 먼저 듣기 (서버 TTS)
+
+Video Studio 립싱크의 **음성 먼저 듣기 (TTS)**는 엔진 서버가 연결돼 있으면 서버의 `POST /v1/tts`
+(edge-tts, API 키·호출 비용 없음, 같은 Bearer 토큰 필요, 대본 2000자·분당 기본 20회 제한)가
+MP3를 만들어 돌려주므로 **집 PC가 꺼져 있어도** 공개 페이지에서 들을 수 있고, 그 파일이 립싱크
+입력으로 이어진다. 서버 연결이 없거나 합성에 실패하면 브라우저 내장 음성으로 대본을 읽어 주지만
+파일로 저장되지 않아 립싱크 입력으로는 쓸 수 없다. 립싱크 영상 만들기 자체는 여전히 집 PC
+MuseTalk 워커(8902)가 필요하다. 대본 텍스트는 음성 합성을 위해 Microsoft Edge 음성 서비스로
+전송되며 서버에 저장하지 않는다.
 
 ## 5. 시착 엔진: 이 PC를 터널로 열기 (또는 FASHN API)
 
