@@ -1236,7 +1236,7 @@ def test_voices_json_maps_every_preset_to_its_static_sample_file(service):
     assert all(p["voice"] in REAL_EDGE_TTS_VOICES for p in presets)
 
 
-@pytest.mark.parametrize("path,lang,max_height", [(KO, "ko", 358), (EN, "en", 346)], ids=["ko", "en"])
+@pytest.mark.parametrize("path,lang,max_height", [(KO, "ko", 332), (EN, "en", 332)], ids=["ko", "en"])
 def test_pages_wire_instant_voice_sample_preview_without_the_worker(path, lang, max_height):
     s = path.read_text(encoding="utf-8")
     section = s[s.index('<section id="lipsync"'):s.index("</section>", s.index('<section id="lipsync"'))]
@@ -1267,12 +1267,17 @@ def test_pages_wire_instant_voice_sample_preview_without_the_worker(path, lang, 
     assert "function makeTTS(forPreview){" in script and "'/__musetalk/tts'" in script and "needTTS" in script
     # server TTS first (public page, PC off), browser voice as listen-only fallback
     assert "srv.base+'/v1/tts'" in script and "speechSynthesis" in script and "makeTTS(true)" in script
-    # CSS: small pill button + playing state, and the scroll list is roomier so the 4th row (민재·현수) is fully visible
-    assert "#lipsync .mtl-vplay{align-self:flex-start;" in css
-    assert '#lipsync .mtl-vplay[aria-pressed="true"]{background:#4f3fd9;border-color:#4f3fd9;color:#fff}' in css
-    assert "#lipsync .mtl-vlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:%dpx;" % max_height in css
+    # CSS: compact card (radio check + name/tone + right-hand preview pill + faint engine meta),
+    # selected state is a check badge + tinted background + ring, not just a border
+    assert "#lipsync .mtl-vplay{grid-area:play;align-self:center;" in css
+    assert '#lipsync .mtl-vplay[aria-pressed="true"]{background:var(--violet);border-color:var(--violet);color:var(--violet-ink)}' in css
+    assert "#lipsync .mtl-vlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:%dpx;" % max_height in css
     assert "max-height:236px" not in css
-    assert "#lipsync .mtl-vc[aria-checked=\"true\"]{border-color:#4f3fd9" in css
+    assert 'grid-template-areas:"check name play" "check desc play" ". meta meta"' in css
+    assert "#lipsync .mtl-vc[aria-checked=\"true\"]{border-color:var(--violet);" in css
+    assert '#lipsync .mtl-vc[aria-checked="true"]::before{content:"\\2713";background:var(--violet)' in css
+    assert "vn.className='mtl-vname'" in script and "vt.className='mtl-vtone'" in script
+    assert "@media(max-width:620px){#lipsync .mtl-vlist{grid-template-columns:1fr;" in css
 
 
 def test_tts_preset_korean_female_uses_distinct_supertonic_style(service, tmp_path, monkeypatch):
