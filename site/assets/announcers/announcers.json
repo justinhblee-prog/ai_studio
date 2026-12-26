@@ -54,6 +54,24 @@
       "model": "cg17"
     },
     {
+      "id": "cg17_front",
+      "name": {
+        "ko": "다인 정면",
+        "en": "Dain Front"
+      },
+      "role": {
+        "ko": "여 · 크림 가디건 · 밝은 라이프 톤 · 정면 루프 영상(정면 자세·눈·고개·손 움직임)",
+        "en": "Cream cardigan · bright lifestyle · frontal loop video (front-facing, blink, nod & hand motion)"
+      },
+      "image": "/_blob/225274afa34a28e141ba716402396655",
+      "thumb": "/_blob/28f5d7749e983db4244c4caed611ac7f",
+      "loop": "assets/announcers/cg17_dain_front_loop_8s.mp4.b64",
+      "fps": 24,
+      "voice": "dain",
+      "origin": "ai-generated",
+      "model": "cg17"
+    },
+    {
       "id": "cg10",
       "name": {
         "ko": "유진",
@@ -66,6 +84,24 @@
       "image": "/_blob/7d1fccdb67671c54811acd032b11f493",
       "thumb": "/_blob/a8045eabe7684384e39d1d569be5297c",
       "loop": "assets/announcers/cg10_yujin_base_loop_8s.mp4.b64",
+      "fps": 24,
+      "voice": "yujin",
+      "origin": "ai-generated",
+      "model": "cg10"
+    },
+    {
+      "id": "cg10_front",
+      "name": {
+        "ko": "유진 정면",
+        "en": "Yujin Front"
+      },
+      "role": {
+        "ko": "여 · 블랙 재킷 · 오피스 앵커 톤 · 정면 루프 영상(정면 자세·눈·고개·손 움직임)",
+        "en": "Black jacket · office anchor · frontal loop video (front-facing, blink, nod & hand motion)"
+      },
+      "image": "/_blob/7d1fccdb67671c54811acd032b11f493",
+      "thumb": "/_blob/a8045eabe7684384e39d1d569be5297c",
+      "loop": "assets/announcers/cg10_yujin_front_loop_8s.mp4.b64",
       "fps": 24,
       "voice": "yujin",
       "origin": "ai-generated",
@@ -90,6 +126,24 @@
       "model": "cg12"
     },
     {
+      "id": "cg12_front",
+      "name": {
+        "ko": "하연 정면",
+        "en": "Hayeon Front"
+      },
+      "role": {
+        "ko": "여 · 화이트 티 · 미니멀 스튜디오 · 정면 루프 영상(정면 자세·눈·고개·손 움직임)",
+        "en": "White tee · minimal studio · frontal loop video (front-facing, blink, nod & hand motion)"
+      },
+      "image": "/_blob/65c37eeded423cb9a43274266e296bd7",
+      "thumb": "/_blob/95d9e6cbbfe89dcd758144a7997f8d9a",
+      "loop": "assets/announcers/cg12_hayeon_front_loop_8s.mp4.b64",
+      "fps": 24,
+      "voice": "seoa",
+      "origin": "ai-generated",
+      "model": "cg12"
+    },
+    {
       "id": "cg13",
       "name": {
         "ko": "단아",
@@ -108,6 +162,24 @@
       "model": "cg13"
     },
     {
+      "id": "cg13_front",
+      "name": {
+        "ko": "단아 정면",
+        "en": "Dana Front"
+      },
+      "role": {
+        "ko": "여 · 크림 니트 · 부드러운 스튜디오 · 정면 루프 영상(정면 자세·눈·고개·손 움직임)",
+        "en": "Cream knit · soft studio · frontal loop video (front-facing, blink, nod & hand motion)"
+      },
+      "image": "/_blob/a7ed01cc342ff4fa744cddf1e1e9439e",
+      "thumb": "/_blob/0e096aeab78517dd60b3d4d5901ad9fe",
+      "loop": "assets/announcers/cg13_dana_front_loop_8s.mp4.b64",
+      "fps": 24,
+      "voice": "dana",
+      "origin": "ai-generated",
+      "model": "cg13"
+    },
+    {
       "id": "cg14",
       "name": {
         "ko": "유림",
@@ -120,6 +192,24 @@
       "image": "/_blob/ff81082d86ada500d9f95459b45d843c",
       "thumb": "/_blob/42fb8f7251c15d54f57741854c5428e7",
       "loop": "assets/announcers/cg14_yurim_base_loop_8s.mp4.b64",
+      "fps": 24,
+      "voice": "dana",
+      "origin": "ai-generated",
+      "model": "cg14"
+    },
+    {
+      "id": "cg14_front",
+      "name": {
+        "ko": "유림 정면",
+        "en": "Yurim Front"
+      },
+      "role": {
+        "ko": "여 · 베이지 트렌치 · 포니테일 · 정면 루프 영상(정면 자세·눈·고개·손 움직임)",
+        "en": "Beige trench · ponytail · frontal loop video (front-facing, blink, nod & hand motion)"
+      },
+      "image": "/_blob/ff81082d86ada500d9f95459b45d843c",
+      "thumb": "/_blob/42fb8f7251c15d54f57741854c5428e7",
+      "loop": "assets/announcers/cg14_yurim_front_loop_8s.mp4.b64",
       "fps": 24,
       "voice": "dana",
       "origin": "ai-generated",
