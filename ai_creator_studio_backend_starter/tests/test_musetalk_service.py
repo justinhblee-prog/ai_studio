@@ -763,3 +763,367 @@ def test_lipsync_section_is_complete_and_warns_correctly(path, lang):
     # the browser never talks to the worker directly nor handles the local token
     assert "127.0.0.1" not in script and "X-Local-Token" not in script and "http://" not in script and "https://" not in script
     assert "/__musetalk/" in script and "fetch('/__musetalk" in script
+
+
+# --- script to voice (POST /tts): presets, mock synthesis, edge-tts missing -> 503 ---------------------------------------------
+
+FAKE_MP3 = b"ID3\x04\x00\x00\x00\x00\x00\x00" + b"\x00" * 2048     # bigger than MIN_MP3_BYTES
+ANNOUNCERS_JSON = SITE / "assets" / "announcers" / "announcers.json"
+VOICES_JSON = SITE / "assets" / "announcers" / "voices.json"
+# Real ShortNames returned by edge_tts.list_voices() on 2026-12-26 (309 voices total; ko-KR has only these three).
+REAL_EDGE_TTS_VOICES = {
+    "ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural",
+    "en-US-JennyNeural", "en-US-AriaNeural", "en-US-AvaMultilingualNeural", "en-US-EmmaMultilingualNeural",
+    "en-US-GuyNeural", "en-US-AndrewMultilingualNeural", "en-US-BrianMultilingualNeural",
+}
+
+
+def _post_tts(base, fields, headers=None):
+    body, ctype = _multipart(fields, None)
+    h = {"Content-Type": ctype}
+    h.update(headers or {})
+    return _request(base + "/tts", "POST", body, h)
+
+
+def _fake_tts(calls, payload=None):
+    data = FAKE_MP3 if payload is None else payload
+
+    def runner(script, voice, rate, pitch, out):
+        calls.append({"script": script, "voice": voice, "rate": rate, "pitch": pitch, "out": Path(out)})
+        Path(out).write_bytes(data)
+    return runner
+
+
+def _tts_worker(service, tmp_path, tts_runner=None, **kw):
+    return _worker(service, tmp_path, _fake_runner([]), tts_runner=tts_runner, **kw)
+
+
+def test_tts_returns_audio_mpeg_with_voice_rate_pitch(service, tmp_path):
+    calls = []
+    worker = _tts_worker(service, tmp_path, _fake_tts(calls))
+    with _Server(service, worker) as srv:
+        status, hdrs, data = _post_tts(srv.base, {"script": "안녕하세요. 오늘의 소식을 전해 드립니다.",
+                                                  "voice": "ko-KR-SunHiNeural", "rate": "+8%", "pitch": "+3Hz"})
+    assert status == 200 and data == FAKE_MP3
+    assert hdrs.get("Content-Type") == "audio/mpeg"
+    assert 'filename="tts.mp3"' in hdrs.get("Content-Disposition", "")
+    assert calls and calls[0]["script"] == "안녕하세요. 오늘의 소식을 전해 드립니다."
+    assert calls[0]["voice"] == "ko-KR-SunHiNeural" and calls[0]["rate"] == "+8%" and calls[0]["pitch"] == "+3Hz"
+    # the temporary mp3 folder is removed after the bytes are read
+    assert not calls[0]["out"].exists() and not calls[0]["out"].parent.exists()
+    assert not worker.jobs          # TTS never touches the GPU job queue
+
+
+def test_tts_defaults_and_normalises_rate_and_pitch(service, tmp_path):
+    calls = []
+    worker = _tts_worker(service, tmp_path, _fake_tts(calls))
+    with _Server(service, worker) as srv:
+        assert _post_tts(srv.base, {"script": "hello", "voice": "en-US-JennyNeural"})[0] == 200
+        assert _post_tts(srv.base, {"script": "hello", "voice": "ko-KR-InJoonNeural", "rate": "8%", "pitch": "-2hz"})[0] == 200
+    assert calls[0]["rate"] == "+0%" and calls[0]["pitch"] == "+0Hz"
+    assert calls[1]["rate"] == "+8%" and calls[1]["pitch"] == "-2Hz"
+
+
+def test_tts_without_edge_tts_is_503_with_install_hint_and_server_survives(service, tmp_path, monkeypatch):
+    monkeypatch.setattr(service, "edge_tts_available", lambda: False)
+    worker = _tts_worker(service, tmp_path, None)
+    with _Server(service, worker) as srv:
+        status, hdrs, raw = _post_tts(srv.base, {"script": "hi", "voice": "en-US-GuyNeural"})
+        j = json.loads(raw)
+        assert status == 503
+        assert "edge-tts is not installed" in j["detail"] and "pip install edge-tts" in j["detail"]
+        # the worker did not crash: health still answers and says TTS is not ready, and /tts keeps answering 503
+        status, health = _json_request(srv.base + "/health")
+        assert status == 200 and health["ok"] is True and health["tts_ready"] is False
+        status, hdrs, raw = _post_tts(srv.base, {"script": "hi", "voice": "en-US-GuyNeural"})
+        assert status == 503 and "pip install edge-tts" in json.loads(raw)["detail"]
+
+
+def test_health_reports_tts_ready_when_edge_tts_or_a_runner_is_there(service, tmp_path, monkeypatch):
+    monkeypatch.setattr(service, "edge_tts_available", lambda: False)
+    worker = _tts_worker(service, tmp_path, _fake_tts([]))
+    with _Server(service, worker) as srv:
+        assert _json_request(srv.base + "/health")[1]["tts_ready"] is True
+    monkeypatch.setattr(service, "edge_tts_available", lambda: True)
+    plain = _tts_worker(service, tmp_path, None)
+    with _Server(service, plain) as srv:
+        assert _json_request(srv.base + "/health")[1]["tts_ready"] is True
+
+
+@pytest.mark.parametrize("fields,want_detail", [
+    ({"voice": "ko-KR-SunHiNeural"}, "script is required"),
+    ({"script": "   \n ", "voice": "ko-KR-SunHiNeural"}, "script is required"),
+    ({"script": "x" * 2001, "voice": "ko-KR-SunHiNeural"}, "script is too long"),
+    ({"script": "hi", "voice": "ko-KR-JiMinNeural"}, "voice must be a real edge-tts voice"),   # not offered by edge-tts any more
+    ({"script": "hi", "voice": "en-US-NotAVoiceNeural"}, "voice must be a real edge-tts voice"),
+    ({"script": "hi", "voice": "en-US-JennyNeural", "rate": "fast"}, "rate must look like"),
+    ({"script": "hi", "voice": "en-US-JennyNeural", "rate": "+150%"}, "rate must be between -50% and +100%"),
+    ({"script": "hi", "voice": "en-US-JennyNeural", "pitch": "high"}, "pitch must look like"),
+    ({"script": "hi", "voice": "en-US-JennyNeural", "pitch": "+60Hz"}, "pitch must be between -50Hz and +50Hz"),
+])
+def test_tts_invalid_input_is_422(service, tmp_path, fields, want_detail):
+    calls = []
+    worker = _tts_worker(service, tmp_path, _fake_tts(calls))
+    with _Server(service, worker) as srv:
+        status, hdrs, raw = _post_tts(srv.base, fields)
+    assert status == 422 and want_detail in json.loads(raw)["detail"]
+    assert not calls
+
+
+def test_tts_auth_format_and_size(service, tmp_path, monkeypatch):
+    calls = []
+    worker = _tts_worker(service, tmp_path, _fake_tts(calls), token="tts-secret")
+    with _Server(service, worker) as srv:
+        body, ctype = _multipart({"script": "hi", "voice": "en-US-GuyNeural"}, None)
+        assert _request(srv.base + "/tts", "POST", body, {"Content-Type": ctype})[0] == 401
+        assert _request(srv.base + "/tts", "POST", body, {"Content-Type": ctype, "X-Local-Token": "wrong"})[0] == 401
+        assert _request(srv.base + "/tts", "POST", json.dumps({"script": "hi"}).encode(),
+                        {"Content-Type": "application/json", "X-Local-Token": "tts-secret"})[0] == 415
+        assert _request(srv.base + "/tts")[0] == 404          # GET /tts is not a path
+        monkeypatch.setattr(service, "MAX_TTS_BODY_BYTES", 128)
+        body, ctype = _multipart({"script": "x" * 300, "voice": "en-US-GuyNeural"}, None)
+        assert _request(srv.base + "/tts", "POST", body, {"Content-Type": ctype, "X-Local-Token": "tts-secret"})[0] == 413
+    assert not calls
+
+
+def test_tts_synthesis_failure_is_502_without_details(service, tmp_path):
+    def boom(script, voice, rate, pitch, out):
+        raise RuntimeError("C:\\secret\\edge_tts exploded")
+
+    worker = _tts_worker(service, tmp_path, boom)
+    with _Server(service, worker) as srv:
+        status, hdrs, raw = _post_tts(srv.base, {"script": "hi", "voice": "en-US-GuyNeural"})
+        j = json.loads(raw)
+        assert status == 502 and "secret" not in raw.decode("utf-8") and "failed" in j["detail"]
+        # an empty/short file is a failure too
+        status2, _, raw2 = _post_tts(srv.base, {"script": "hi", "voice": "en-US-GuyNeural"})
+        assert status2 == 502
+    tiny = _tts_worker(service, tmp_path, _fake_tts([], payload=b"ID3"))
+    with _Server(service, tiny) as srv:
+        status, hdrs, raw = _post_tts(srv.base, {"script": "hi", "voice": "en-US-GuyNeural"})
+    assert status == 502 and "no audio" in json.loads(raw)["detail"]
+
+
+def test_edge_tts_runner_uses_communicate_with_voice_rate_pitch(service, tmp_path, monkeypatch):
+    seen = []
+
+    def fake_run(cmd, **kw):
+        seen.append(([str(c) for c in cmd], kw))
+        Path(cmd[6]).write_bytes(FAKE_MP3)      # argv: voice, rate, pitch, out, text
+        return 0
+
+    monkeypatch.setattr(service, "run_command", fake_run)
+    worker = _tts_worker(service, tmp_path, None)
+    worker._run_edge_tts("안녕하세요", "ko-KR-SunHiNeural", "+18%", "+2Hz", tmp_path / "voice.mp3")
+    cmd, kw = seen[0]
+    assert cmd[:3] == [sys.executable, "-c", service._EDGE_TTS_CODE]
+    assert "edge_tts.Communicate(text, voice, rate=rate, pitch=pitch)" in cmd[2]
+    assert cmd[3:6] == ["ko-KR-SunHiNeural", "+18%", "+2Hz"] and cmd[6] == str(tmp_path / "voice.mp3") and cmd[7] == "안녕하세요"
+    assert kw.get("timeout") == worker.tts_timeout
+
+    monkeypatch.setattr(service, "run_command", lambda cmd, **kw: 1)
+    with pytest.raises(RuntimeError):
+        worker._run_edge_tts("hi", "en-US-GuyNeural", "+0%", "+0Hz", tmp_path / "v2.mp3")
+
+
+def test_edge_tts_available_checks_the_running_interpreter(service, monkeypatch):
+    monkeypatch.setattr(service.importlib.util, "find_spec", lambda name: object() if name == "edge_tts" else None)
+    assert service.edge_tts_available() is True
+    monkeypatch.setattr(service.importlib.util, "find_spec", lambda name: None)
+    assert service.edge_tts_available() is False
+
+    def broken(name):
+        raise ValueError(name)
+    monkeypatch.setattr(service.importlib.util, "find_spec", broken)
+    assert service.edge_tts_available() is False
+
+
+def test_voice_presets_are_real_edge_tts_voices_and_match_the_site_manifest(service):
+    doc = json.loads(VOICES_JSON.read_text(encoding="utf-8"))
+    presets = doc["presets"]
+    assert len(presets) >= 10 and len(presets) == len(service.VOICE_PRESETS)
+    assert len({p["id"] for p in presets}) == len(presets)
+    site = [(p["id"], p["voice"], p["rate"], p["pitch"], p["gender"], p["lang"]) for p in presets]
+    srv = [(p["id"], p["voice"], p["rate"], p["pitch"], p["gender"], p["lang"]) for p in service.VOICE_PRESETS]
+    assert site == srv
+    for p in presets:
+        assert p["voice"] in REAL_EDGE_TTS_VOICES, p["voice"]
+        assert p["voice"] in service.VOICE_IDS
+        assert service._rate_field(p["rate"]) == p["rate"] and service._pitch_field(p["pitch"]) == p["pitch"]
+        assert p["gender"] in ("f", "m") and p["lang"] in ("ko", "en")
+        for key in ("name", "tone", "desc"):
+            assert p[key]["ko"] and p[key]["en"]
+    by_id = {p["id"]: p for p in presets}
+    # the steering's picks: 4 Korean female presets shape SunHiNeural, Korean male InJoon/Hyunsu, English Jenny/Aria/Guy/Andrew
+    assert by_id["seoa"]["voice"] == "ko-KR-SunHiNeural" and (by_id["seoa"]["rate"], by_id["seoa"]["pitch"]) == ("+0%", "+0Hz")
+    assert by_id["dain"]["voice"] == "ko-KR-SunHiNeural" and (by_id["dain"]["rate"], by_id["dain"]["pitch"]) == ("+8%", "+3Hz")
+    assert by_id["yujin"]["voice"] == "ko-KR-SunHiNeural" and (by_id["yujin"]["rate"], by_id["yujin"]["pitch"]) == ("+18%", "+2Hz")
+    assert by_id["dana"]["voice"] == "ko-KR-SunHiNeural" and (by_id["dana"]["rate"], by_id["dana"]["pitch"]) == ("-6%", "-2Hz")
+    assert by_id["doyun"]["voice"] == "ko-KR-InJoonNeural" and (by_id["doyun"]["rate"], by_id["doyun"]["pitch"]) == ("+0%", "+0Hz")
+    assert by_id["siu"]["voice"] == "ko-KR-InJoonNeural" and (by_id["siu"]["rate"], by_id["siu"]["pitch"]) == ("+14%", "+2Hz")
+    assert by_id["minjae"]["voice"] == "ko-KR-InJoonNeural" and (by_id["minjae"]["rate"], by_id["minjae"]["pitch"]) == ("-6%", "-3Hz")
+    assert by_id["hyunsu"]["voice"] == "ko-KR-HyunsuMultilingualNeural"
+    assert by_id["jenny"]["voice"] == "en-US-JennyNeural" and by_id["aria"]["voice"] == "en-US-AriaNeural"
+    assert by_id["guy"]["voice"] == "en-US-GuyNeural" and by_id["andrew"]["voice"] == "en-US-AndrewMultilingualNeural"
+    ko_f = [p for p in presets if p["lang"] == "ko" and p["gender"] == "f"]
+    ko_m = [p for p in presets if p["lang"] == "ko" and p["gender"] == "m"]
+    en = [p for p in presets if p["lang"] == "en"]
+    assert len(ko_f) >= 4 and len(ko_m) >= 4 and len(en) >= 4
+    # never a made-up Korean voice id (edge-tts has no JiMin/SeoHyeon/SoonBok/YuJin Korean voices)
+    assert all(p["voice"] in REAL_EDGE_TTS_VOICES for p in presets)
+    assert "ko-KR-JiMinNeural" not in service.VOICE_IDS
+
+
+# --- announcer library manifest (site/assets/announcers/announcers.json) -------------------------------------------------------
+
+def _blob_file(ref):
+    h = ref.rsplit("/", 1)[-1]
+    for folder in ("_blob_local", "_blob_hires", "_blob_cat"):
+        p = SITE / folder / (h + ".webp")
+        if p.is_file():
+            return p
+    return None
+
+
+def _manifest():
+    return json.loads(ANNOUNCERS_JSON.read_text(encoding="utf-8"))["items"]
+
+
+def test_announcer_manifest_has_the_nine_presets_and_real_light_assets(service):
+    items = _manifest()
+    assert [x["id"] for x in items] == ["seoa_3d", "seoa", "cg17", "cg10", "cg12", "cg13", "cg14", "cg4", "doyun"]
+    names = {x["id"]: (x["name"]["ko"], x["name"]["en"]) for x in items}
+    assert names["seoa_3d"] == ("서아 3D", "Seoa 3D") and names["seoa"] == ("서아", "Seoa")
+    assert names["cg17"][0] == "다인" and names["cg10"][0] == "유진" and names["cg12"][0] == "하연"
+    assert names["cg13"][0] == "단아" and names["cg14"][0] == "유림" and names["cg4"][0] == "지수" and names["doyun"][0] == "도윤"
+    # exactly one loop-video card (3D Seoa); the other 8 are still photos
+    loops = [x["id"] for x in items if x.get("loop")]
+    assert loops == ["seoa_3d"]
+    loop = next(x for x in items if x["id"] == "seoa_3d")
+    assert loop["loop"].endswith(".mp4") and loop["image"].endswith(".webp") and loop["fps"] == 24
+    lp = SITE / loop["loop"]
+    assert lp.is_file() and 10_000 < lp.stat().st_size < 2_000_000       # web-optimised loop (silent, CRF 25 -> ~260KB)
+    assert lp.read_bytes()[4:8] == b"ftyp"                              # a real MP4 container
+    voices = {p["id"] for p in service.VOICE_PRESETS}
+    referenced = set()
+    for x in items:
+        assert x["origin"] == "ai-generated"
+        assert x["voice"] in voices
+        assert isinstance(x["fps"], int) and 1 <= x["fps"] <= 60
+        for lang in ("ko", "en"):
+            assert x["name"][lang] and x["role"][lang]
+        for key in ("image", "thumb", "loop"):
+            ref = x.get(key)
+            if not ref:
+                continue
+            assert ref.startswith("assets/announcers/") or ref.startswith("/_blob/"), ref
+            f = (SITE / ref) if ref.startswith("assets/") else _blob_file(ref)
+            assert f is not None and f.is_file(), ref
+            if key != "loop":
+                assert f.stat().st_size < 300_000, (ref, f.stat().st_size)
+            if ref.startswith("assets/"):
+                referenced.add(f.name)
+    # the six cg models reuse the site's existing /_blob images (no duplicate copies)
+    cg = [x for x in items if x["id"].startswith("cg")]
+    assert len(cg) == 6 and all(x["image"].startswith("/_blob/") and x["model"] == x["id"] for x in cg)
+    assert all(_blob_file(x["image"]) and _blob_file(x["thumb"]) for x in cg)
+    # the two separately generated look-alikes (mc_hayeon / mc_dain) were dropped in favour of cg12 / cg17
+    files = {p.name for p in (SITE / "assets" / "announcers").iterdir() if p.is_file() and p.suffix != ".json"}
+    assert files == referenced, (files, referenced)
+    assert "hayeon_studio_closed_16x9.webp" not in files and "dain_studio_closed_16x9.webp" not in files
+
+
+# --- site/ko|en/studio-video.html: announcer library, TTS panel, rights emphasis, notes clearance ---------------------------
+
+@pytest.mark.parametrize("path,lang", [(KO, "ko"), (EN, "en")], ids=["ko", "en"])
+def test_pages_wire_announcer_library_tts_and_the_two_ux_fixes(path, lang):
+    s = path.read_text(encoding="utf-8")
+    section = s[s.index('<section id="lipsync"'):s.index("</section>", s.index('<section id="lipsync"'))]
+    css = s[s.index('<style id="mtl-css">'):s.index("</style>", s.index('<style id="mtl-css">'))]
+    script = s[s.index('<script id="mtl-js">'):s.index("</script>", s.index('<script id="mtl-js">'))]
+    # announcer library + voice tabs exist next to the untouched upload / library picker
+    for marker in ('id="mtl-ann"', 'id="mtl-annnote"', 'id="mtl-chips"', 'id="mtl-lib"', 'id="mtl-tab-up"', 'id="mtl-file"',
+                   'id="mtl-atab-tts"', 'id="mtl-atab-file"', 'id="mtl-ttspane"', 'id="mtl-filepane"', 'id="mtl-vfilt"',
+                   'id="mtl-vlist"', 'id="mtl-vcur"', 'id="mtl-script"', 'id="mtl-tts-mk"', 'id="mtl-tts-audio"', 'id="mtl-tts-info"',
+                   'id="mtl-apick"', 'id="mtl-audio"', 'id="mtl-aname"'):
+        assert marker in section, marker
+    # one click selects an announcer; the loop badge name is in the page and the manifest holds the data
+    assert "announcers.json" in script and "voices.json" in script
+    assert "'루프 영상','Loop video'" in script and "mtl-badge" in script and "mtl-annc" in script
+    # a card whose manifest entry has a loop is a loop card: the loop is fetched instead of the still and selected at once
+    assert "var useLoop=!!it.loop;" in script and "useLoop?blobOf(it.loop,'video/mp4'):blobOf(it.image,'image/webp')" in script
+    assert "if(preset){ $('mtl-rights').checked=true; rightsAuto=true; }" in script          # AI preset auto-satisfies
+    assert "if(!lib && rightsAuto){ $('mtl-rights').checked=false; rightsAuto=false; }" in script   # own uploads still need the tick
+    assert "if(!$('mtl-rights').checked){ syncNeed(); return mmsg(" in script
+    assert "if(!$('mtl-rights').checked) return mmsg(" in script
+    # UX fix 1: the unchecked rights box is emphasised with the site's existing rt-need shake + rtGlow pulse, warning colour
+    assert 'class="chk mtl-rt" data-need=' in section
+    assert '<input type="checkbox" id="mtl-rights">' in section       # unchecked by default
+    assert "#lipsync label.mtl-rt.mtl-need{" in css and "rtShake" in css and "rtGlow" in css and "#c2410c" in css
+    assert "classList.toggle('mtl-need'" in script
+    # UX fix 2: room for the fixed zoom bar / fox bubble below the notes
+    assert 'style="padding-block:8px 180px"' in section
+    assert "#lipsync{padding-bottom:180px!important;scroll-margin-bottom:240px}" in css and "#lipsync .mtl-notes{scroll-margin-bottom:240px}" in css
+    # TTS wiring: script + voice + rate + pitch go to /__musetalk/tts, one button also runs TTS before the job
+    for marker in ("'/__musetalk/tts'", "fd.append('script'", "fd.append('voice'", "fd.append('rate'", "fd.append('pitch'",
+                   "'X-Ais-Demo':'1'", "pip install edge-tts", "ko-f", "ko-m", "mtl-vc", "ttsFail", "needTTS", "makeTTS()"):
+        assert marker in script, marker
+    assert "음성 먼저 듣기" in section if lang == "ko" else "Listen first" in section
+    assert "needTTS" in script and "makeTTS()" in script
+    # the voice list is data-driven (15 presets in voices.json), not hard-coded in the HTML
+    assert "ko-KR-SunHiNeural" not in section
+
+
+# --- run_demo.py: /__musetalk/tts relay with the same guards -------------------------------------------------------------------
+
+def test_run_demo_relays_tts_with_the_same_guards(service, tmp_path):
+    ns = _load_run_demo(tmp_path)
+    calls = []
+    worker = _tts_worker(service, tmp_path, _fake_tts(calls), token="relay-token")
+    worker_srv = service.make_server(worker, "127.0.0.1", 0)
+    threading.Thread(target=worker_srv.serve_forever, daemon=True).start()
+    ns["MUSETALK_URL"] = "http://127.0.0.1:%d" % worker_srv.server_address[1]
+    ns["MUSETALK_TOKEN"] = "relay-token"
+    site_server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(ns["H"], directory=str(SITE)))
+    threading.Thread(target=site_server.serve_forever, daemon=True).start()
+    base = "http://127.0.0.1:%d" % site_server.server_address[1]
+    try:
+        body, ctype = _multipart({"script": "안녕하세요", "voice": "ko-KR-SunHiNeural", "rate": "+8%", "pitch": "+3Hz"}, None)
+        # without the page's X-Ais-Demo header the relay refuses (403), GET is not a route (404)
+        assert _request(base + "/__musetalk/tts", "POST", body, {"Content-Type": ctype})[0] == 403
+        assert _request(base + "/__musetalk/tts")[0] == 404
+        status, hdrs, raw = _request(base + "/__musetalk/tts", "POST", body, {"Content-Type": ctype, "X-Ais-Demo": "1"})
+        assert status == 200 and hdrs.get("Content-Type") == "audio/mpeg" and raw == FAKE_MP3
+        assert "relay-token" not in json.dumps(dict(hdrs))
+        assert calls and calls[0]["script"] == "안녕하세요" and calls[0]["rate"] == "+8%" and calls[0]["pitch"] == "+3Hz"
+        # the relay's own 64KB cap for /tts
+        big, bctype = _multipart({"script": "x" * 70000, "voice": "ko-KR-SunHiNeural"}, None)
+        assert _request(base + "/__musetalk/tts", "POST", big, {"Content-Type": bctype, "X-Ais-Demo": "1"})[0] == 413
+        # a validation error from the worker is passed through with its status and detail
+        bad, badct = _multipart({"script": "hi", "voice": "ko-KR-JiMinNeural"}, None)
+        status, hdrs, raw = _request(base + "/__musetalk/tts", "POST", bad, {"Content-Type": badct, "X-Ais-Demo": "1"})
+        assert status == 422 and "real edge-tts voice" in json.loads(raw)["detail"]
+        # the relay still serves the page and never exposes the local token
+        page = _request(base + "/ko/studio-video.html")[2].decode("utf-8")
+        assert 'id="mtl-vlist"' in page and "relay-token" not in page
+    finally:
+        site_server.shutdown()
+        site_server.server_close()
+        worker_srv.shutdown()
+        worker_srv.server_close()
+
+
+def test_run_demo_tts_reports_worker_offline_as_503(service, tmp_path):
+    ns = _load_run_demo(tmp_path)
+    ns["MUSETALK_URL"] = "http://127.0.0.1:9"          # nothing listens there
+    ns["MUSETALK_TOKEN"] = "relay-token"
+    site_server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(ns["H"], directory=str(SITE)))
+    threading.Thread(target=site_server.serve_forever, daemon=True).start()
+    base = "http://127.0.0.1:%d" % site_server.server_address[1]
+    try:
+        body, ctype = _multipart({"script": "hi", "voice": "en-US-GuyNeural"}, None)
+        status, hdrs, raw = _request(base + "/__musetalk/tts", "POST", body, {"Content-Type": ctype, "X-Ais-Demo": "1"})
+        assert status == 503 and "offline" in json.loads(raw)["detail"]
+    finally:
+        site_server.shutdown()
+        site_server.server_close()
