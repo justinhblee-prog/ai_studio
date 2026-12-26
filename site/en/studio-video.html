@@ -305,7 +305,7 @@ function annPane(){
   });
   $('mtl-annnote').textContent = ANNS.length ? T('AI가 직접 만든 아나운서 자산이라 클릭 한 번이면 선택되고 권리 확인이 자동으로 채워집니다.','In-house AI-generated announcers: one click selects one and fills the rights check automatically.') : annErr;
 }
-function blobOf(url,wantType){return fetch(assetUrl(url)).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status); return r.blob()}).then(function(bl){return (bl.type||'').split(';')[0]===wantType?bl:new Blob([bl],{type:wantType})})}
+function blobOf(url,wantType){return fetch(assetUrl(url)).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status); if(/\.b64$/.test(url)){return r.text().then(function(t){var bin=atob(t.replace(/\s+/g,''));var bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new Blob([bytes],{type:wantType})})} return r.blob()}).then(function(bl){return (bl.type||'').split(';')[0]===wantType?bl:new Blob([bl],{type:wantType})})}
 function pickAnn(it){
   if(busy) return;
   mmsg('');
