@@ -321,7 +321,7 @@ function annPane(){
     var loop=!!it.loop;
     var b=document.createElement('button'); b.type='button'; b.className='mtl-annc'; b.setAttribute('data-id',it.id); b.setAttribute('aria-pressed',(sel&&sel.presetId===it.id)?'true':'false');
     var box=document.createElement('span'); box.className='mtl-annimg';
-    var im=document.createElement('img'); im.alt=''; im.loading='lazy'; im.src=assetUrl(it.thumb||it.image); box.appendChild(im);
+    var im=document.createElement('img'); im.alt=''; im.loading='lazy'; var tp=it.thumb||it.image; if(/\.b64$/.test(tp)){blobOf(tp,'image/webp').then(function(bl){im.src=URL.createObjectURL(bl)}).catch(function(){im.src=assetUrl(it.image)})}else im.src=assetUrl(tp); box.appendChild(im);
     var bd=document.createElement('span'); bd.className='mtl-badge'+(loop?' loop':''); bd.textContent=loop?T('루프 영상','Loop video'):T('정지 사진','Still photo'); box.appendChild(bd);
     var mt=document.createElement('span'); mt.className='mtl-annmeta';
     var nm=document.createElement('b'); nm.textContent=L(it.name); mt.appendChild(nm);
