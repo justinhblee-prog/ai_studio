@@ -42,6 +42,9 @@ if (-not (Test-Port 8902)) {
 - **edge-tts는 선택 설치**: 없으면 서버는 계속 살아 있고 `/tts`만 **503** `{"detail": "edge-tts is not installed on this PC. Run: pip install edge-tts"}`를
   돌려줍니다. 설치 1줄(워커와 같은 가상환경에): `C:\dev\seoa_musetalk\venv\Scripts\python.exe -m pip install edge-tts`
 - 음성 프리셋 15종은 `site/assets/announcers/voices.json`과 워커의 `VOICE_PRESETS`가 같은 내용입니다(테스트로 동기화 검증).
+  `supertonic`이 설치되어 있으면 한국어 여성 4종은 서로 다른 Supertonic 3 음색(F3/F2/F4/F5)으로 합성하고,
+  설치되어 있지 않으면 `SunHiNeural` 기본 음색 그대로(프리셋의 `rate`/`pitch`만) 냅니다. 예전 `timbre`(rubberband/asetrate) 포먼트 변조는
+  기계음(헬륨/변성기) 문제로 **꺼져 있습니다**(`TIMBRE_SHIFT = False`, 매니페스트의 `timbre` 값은 호환용으로만 유지).
   모든 `voice`는 2026-12-26 `edge_tts.list_voices()`로 확인한 실존 ID입니다 — `ko-KR`에는 `SunHiNeural`(여), `InJoonNeural`(남),
   `HyunsuMultilingualNeural`(남)이 있어, 나머지 한국어 프리셋은 `rate`/`pitch`로 톤을 만듭니다. 영어는 `JennyNeural`, `AriaNeural`,
   `AvaMultilingualNeural`, `EmmaMultilingualNeural`, `GuyNeural`, `AndrewMultilingualNeural`, `BrianMultilingualNeural`.
@@ -55,13 +58,13 @@ if (-not (Test-Port 8902)) {
 - 페이지에서 정면 카드를 고르고 **대본으로 만든 음성**으로 립싱크를 만들면, 대본(`script`)과 제스처 클립 5개가
   작업과 함께 전송됩니다. 음성 파일을 직접 올린 경우에는 기존처럼 루프 단독으로 만듭니다.
   제스처 파일을 불러오지 못하면 페이지가 자동으로 루프 단독 요청으로 폴백합니다.
-- 워커는 음성 실측 길이(`voice.wav`)를 문장 길이 비례로 나눠 구간을 배정합니다(`plan_gestures`):
-  첫 문장 `greet`, 마지막 `closing`, 숫자·첫째/둘째 `point`, 물음표·의문 표현 `question`,
-  강조어 `explain`, 느낌표 `point`, 나머지는 `neutral`/`explain` 교대. 같은 제스처 연속 방지,
-  1초 미만 구간 병합, 8초 초과 구간은 `neutral`과 교대, 구간 합 = 음성 길이.
-- 준비 단계에서 각 구간 클립을 trim/loop해 720×960·24fps·yuv420p로 정규화하고 concat해
-  음성과 같은 길이의 베이스 영상(`in_gesture.mp4`, 구간 계획은 `gesture_plan.json`)을 만든 뒤,
-  MuseTalk 추론은 기존과 동일하게 그 영상에 립싱크를 입힙니다.
+- 워커는 음성 실측 길이(`voice.wav`)로 **고정 3단 구조**를 배정합니다(`plan_gestures`):
+  시작 인사 `greet`(첫 문장 몫, 최대 4초) → 본문 `neutral` 단일 구간(정면 루프) → 클로징 인사 `closing`(마지막 문장 몫, 최대 4초).
+  `point`/`explain`/`question`은 자동 삽입하지 않습니다. 문장이 1개거나 전체가 짧아(6초 이하, 또는 인사·클로징이 본문을 먹는 경우)
+  인사·클로징이 과하면 `neutral` 단독으로 처리하고, 클립이 없으면 그 구간은 `neutral`로 둡니다. `greet`/`closing` 몫이 1초 미만이면 그 인사는 생략합니다.
+- 준비 단계에서 각 구간 클립을 trim/loop해 720×960·24fps·yuv420p로 정규화하고, 인접 구간은 **0.4초 `xfade` 디졸브**로 연결해 (하드컷 대신)
+  음성과 정확히 같은 길이의 베이스 영상(`in_gesture.mp4`, 구간 계획은 `gesture_plan.json`)을 만든 뒤, MuseTalk 추론은 기존과 동일하게 그 영상에 립싱크를 입힙니다.
+  단일 구간이면 xfade 없이 루프 단독입니다.
 - 제스처가 없거나(구버전 페이지·정지 사진·대본 없음) 조립이 실패하면 기존 루프 반복 방식으로 폴백합니다.
   집 PC에서 적용 확인은 `/health`의 `gesture_ready: true`와 작업 폴더의 `gesture_plan.json`으로 합니다.
 

@@ -1322,23 +1322,33 @@ def test_tts_preset_korean_female_uses_distinct_supertonic_style(service, tmp_pa
     assert seen["style"] == "F5" and seen["rate"] == "-6%" and seen["convert"] == ("voice.wav", None)
 
 
-def test_tts_preset_without_supertonic_falls_back_to_timbre_shift(service, tmp_path, monkeypatch):
-    """Before `pip install supertonic`, dana/yujin still differ: SunHiNeural + formant shift."""
-    calls, shifts = [], []
+def test_tts_preset_without_supertonic_keeps_plain_voice_without_timbre_shift(service, tmp_path, monkeypatch):
+    """Before `pip install supertonic`, dana/yujin use the plain SunHiNeural voice - the formant shift is OFF."""
+    calls, converts = [], []
     monkeypatch.setattr(service, "supertonic_available", lambda: False)
     worker = _tts_worker(service, tmp_path, _fake_tts(calls))
 
     def fake_convert(src, dst, factor):
-        shifts.append(factor)
+        converts.append(factor)
         Path(dst).write_bytes(FAKE_MP3)
 
     monkeypatch.setattr(worker, "_ffmpeg_convert", fake_convert)
     with _Server(service, worker) as srv:
-        assert _post_tts(srv.base, {"script": "안녕", "preset": "dana"})[0] == 200
-        assert _post_tts(srv.base, {"script": "안녕", "preset": "yujin"})[0] == 200
+        status, _h, dana = _post_tts(srv.base, {"script": "안녕", "preset": "dana"})
+        assert status == 200 and dana == FAKE_MP3
+        status, _h, yujin = _post_tts(srv.base, {"script": "안녕", "preset": "yujin"})
+        assert status == 200 and yujin == FAKE_MP3
         assert _post_tts(srv.base, {"script": "안녕", "preset": "nobody"})[0] == 422
-    assert shifts == [0.89, 1.17]
+    # the timbre (formant) shift is off by default: no ffmpeg asetrate/rubberband pass, bytes come back as spoken
+    assert service.TIMBRE_SHIFT is False
+    assert converts == []
     assert [c["voice"] for c in calls] == ["ko-KR-SunHiNeural", "ko-KR-SunHiNeural"]
+    assert [c["rate"] for c in calls] == ["-6%", "+18%"] and [c["pitch"] for c in calls] == ["-2Hz", "+2Hz"]
+    # the manifest's `timbre` metadata is kept (voices.json sync) even though it is no longer applied
+    by_id = {p["id"]: p for p in service.VOICE_PRESETS}
+    assert (by_id["dana"]["timbre"], by_id["yujin"]["timbre"]) == (0.89, 1.17)
+    # the timbre filters still exist for the contract, and none of them is built into the edge-tts path
+    assert "asetrate" in service.timbre_filter_fallback(1.09) and "rubberband" in service.timbre_filter(1.09)
 
 
 # --- script-matched gestures (plan_gestures + gesture_* job parts + assembled base video) --------------------------------
@@ -1352,43 +1362,90 @@ GESTURE_SCRIPT = ("안녕하세요, 오늘의 소식입니다. 첫째, 수출이
 ALL_GESTURES = {"greet", "point", "explain", "question", "closing"}
 
 
-def test_plan_gestures_classifies_each_sentence(service):
-    plan = service.plan_gestures(GESTURE_SCRIPT, 24.0, ALL_GESTURES)
-    assert [g for g, _ in plan] == ["greet", "point", "question", "explain", "neutral", "closing"]
-    assert abs(sum(secs for _, secs in plan) - 24.0) < 0.001
-    # plain sentences alternate neutral / explain; emphasis and exclamation are not plain
-    plan = service.plan_gestures(
-        "안녕하세요. 시장은 조용했습니다. 거래량은 평범했습니다. 이것은 정말 중요한 소식입니다! "
-        "다음 소식입니다. 또 다른 소식입니다. 감사합니다.", 35.0, ALL_GESTURES)
-    assert [g for g, _ in plan] == ["greet", "neutral", "explain", "point", "neutral", "explain", "closing"]
-    # English scripts classify the same way (first/last, digit, question mark)
-    plan = service.plan_gestures(
-        "Hello everyone. Sales rose 12 percent today. Why did that happen? Experts point to demand. "
-        "Thank you for watching.", 20.0, ALL_GESTURES)
-    assert [g for g, _ in plan] == ["greet", "point", "question", "neutral", "closing"]
+def test_plan_gestures_three_stage_structure(service):
+    """Fixed three stages: opening greet (<=4 s) -> one neutral body -> closing greet (<=4 s); no point/explain/question."""
+    for script, dur in [(GESTURE_SCRIPT, 24.0), (GESTURE_SCRIPT, 30.0),
+                        ("Hello everyone. Sales rose 12 percent today. Why did that happen? "
+                         "Experts point to demand. Thank you for watching.", 20.0)]:
+        plan = service.plan_gestures(script, dur, ALL_GESTURES)
+        assert [g for g, _ in plan] == ["greet", "neutral", "closing"], plan
+        assert 0 < plan[0][1] <= service.GREETING_MAX_S + 0.001 and plan[0][1] >= service.MIN_SEGMENT_S
+        assert 0 < plan[-1][1] <= service.GREETING_MAX_S + 0.001 and plan[-1][1] >= service.MIN_SEGMENT_S
+        assert plan[1][1] >= service.MIN_SEGMENT_S
+        assert abs(sum(secs for _, secs in plan) - dur) < 0.001
+    # whatever the length: never point/explain/question, neighbours differ, the sum is the audio length
+    for script in (GESTURE_SCRIPT, "Hello everyone. Sales rose 12 percent today. Thank you for watching."):
+        for dur in (7.0, 12.0, 18.5, 24.0, 45.0):
+            plan = service.plan_gestures(script, dur, ALL_GESTURES)
+            assert not ({"point", "explain", "question"} & {g for g, _ in plan}), plan
+            assert [g for g, _ in plan] in (["neutral"], ["greet", "neutral"], ["neutral", "closing"],
+                                            ["greet", "neutral", "closing"]), plan
+            assert all(a != b for (a, _), (b, _) in zip(plan, plan[1:])), plan
+            assert abs(sum(secs for _, secs in plan) - dur) < 0.001
+            if plan[0][0] == "greet":
+                assert plan[0][1] <= service.GREETING_MAX_S + 0.001
+            if plan[-1][0] == "closing":
+                assert plan[-1][1] <= service.GREETING_MAX_S + 0.001
+    # the greeting share follows the first/last sentence length up to the 4 s cap: a short opener gets its share,
+    # a long closer is capped at 4 s (never a full-clip hand-wave on one sentence)
+    long_script = ("안녕하세요. 첫째, 수출이 12% 늘었습니다. 전문가들은 반도체 수요를 핵심 원인으로 꼽습니다. "
+                   "시장은 조용히 반응했습니다. 오늘 정말로 여러분께 꼭 전해 드리고 싶은 이야기가 아주 많이 "
+                   "남았으며 끝까지 들어 주셔서 진심으로 감사합니다.")
+    plan = service.plan_gestures(long_script, 30.0, ALL_GESTURES)
+    assert [g for g, _ in plan] == ["greet", "neutral", "closing"]
+    weights = service._sentence_weights(service.split_sentences(long_script))
+    assert plan[0][1] == pytest.approx(round(30.0 * weights[0] / sum(weights), 3))   # its own share, under the cap
+    assert plan[0][1] < service.GREETING_MAX_S
+    assert plan[-1][1] == pytest.approx(service.GREETING_MAX_S)                       # capped
+    assert abs(sum(secs for _, secs in plan) - 30.0) < 0.001
 
 
-def test_plan_gestures_merges_splits_and_falls_back(service):
-    # no script / no duration: one neutral segment (the plain loop), or nothing
+def test_plan_gestures_short_scripts_and_missing_clips_stay_neutral(service):
+    # short (<= 6 s) scripts or a one-sentence script: greet + closing would be too much -> neutral alone
     assert service.plan_gestures("", 10.0, ALL_GESTURES) == [("neutral", 10.0)]
     assert service.plan_gestures(GESTURE_SCRIPT, 0, ALL_GESTURES) == []
-    # missing clips fall back (question/point -> explain -> neutral, greet/closing -> neutral)
-    plan = service.plan_gestures(GESTURE_SCRIPT, 30.0, {"explain"})
-    assert {g for g, _ in plan} <= {"neutral", "explain"}
+    assert service.plan_gestures("안녕하세요, 오늘의 소식입니다.", 20.0, ALL_GESTURES) == [("neutral", 20.0)]
+    assert service.plan_gestures(GESTURE_SCRIPT, 6.0, ALL_GESTURES) == [("neutral", 6.0)]
+    assert service.plan_gestures(GESTURE_SCRIPT, 4.0, ALL_GESTURES) == [("neutral", 4.0)]
+    # two sentences at 7 s would leave no body for neutral -> neutral alone as well
+    assert service.plan_gestures("안녕하세요 여러분. 감사합니다.", 7.0, ALL_GESTURES) == [("neutral", 7.0)]
+    # missing clips are simply left to neutral: no point/explain/question fallback is ever used
     assert service.plan_gestures(GESTURE_SCRIPT, 30.0, set()) == [("neutral", 30.0)]
-    # very short shares merge instead of flashing a gesture; the total still matches the audio
-    plan = service.plan_gestures("가나다라마바사. 아자차카타파하. 거너더러머버서. 어저처커터퍼허. "
-                                 "고노도로모보소. 오조초코토포호.", 3.0, ALL_GESTURES)
-    assert abs(sum(secs for _, secs in plan) - 3.0) < 0.001 and len(plan) <= 3
-    assert all(secs >= service.MIN_SEGMENT_S or len(plan) == 1 for _, secs in plan)
-    # an over-long gesture share alternates with neutral instead of looping one 4 s clip in place
-    plan = service.plan_gestures("안녕하세요. 핵심은 바로 이것입니다. 감사합니다.", 30.0, ALL_GESTURES)
-    assert [g for g, _ in plan] == ["greet", "explain", "neutral", "closing"]
-    # neighbours never repeat a gesture, whatever the script
+    assert service.plan_gestures(GESTURE_SCRIPT, 30.0, {"point", "explain", "question"}) == [("neutral", 30.0)]
+    plan = service.plan_gestures(GESTURE_SCRIPT, 24.0, {"greet"})
+    assert [g for g, _ in plan] == ["greet", "neutral"] and abs(sum(s for _, s in plan) - 24.0) < 0.001
+    plan = service.plan_gestures(GESTURE_SCRIPT, 24.0, {"closing"})
+    assert [g for g, _ in plan] == ["neutral", "closing"] and abs(sum(s for _, s in plan) - 24.0) < 0.001
+    # a share shorter than MIN_SEGMENT_S is not worth its own stage (a tiny opener is left to neutral)
+    tiny_opener = "네. " + "시장은 조용히 반응했습니다. " * 6 + "참. 감사합니다."
+    plan = service.plan_gestures(tiny_opener, 20.0, ALL_GESTURES)
+    assert [g for g, _ in plan] == ["neutral", "closing"], plan
+    weights = service._sentence_weights(service.split_sentences(tiny_opener))
+    assert plan[1][1] == pytest.approx(round(20.0 * weights[-1] / sum(weights), 3))
+    assert abs(sum(secs for _, secs in plan) - 20.0) < 0.001
+    assert all(a != b for (a, _), (b, _) in zip(plan, plan[1:])), plan
     for script, dur in [(GESTURE_SCRIPT, 12.0), ("안녕하세요. " + "시장은 조용했습니다. " * 8 + "감사합니다.", 40.0)]:
         plan = service.plan_gestures(script, dur, ALL_GESTURES)
         assert all(a != b for (a, _), (b, _) in zip(plan, plan[1:])), plan
         assert abs(sum(secs for _, secs in plan) - dur) < 0.001
+
+
+def test_gesture_filter_graph_uses_xfade_without_changing_total_length(service):
+    """Adjacent stages dissolve (xfade 0.4 s at the planned boundary) and the graph has no hard concat cut."""
+    plan = [("greet", 4.0), ("neutral", 18.46), ("closing", 1.54)]
+    frames = [96, 443, 37]
+    graph = service._gesture_filter_graph(plan, frames)
+    assert "concat" not in graph
+    assert graph.count("xfade=transition=fade:duration=0.40") == len(plan) - 1
+    # offsets are the planned boundaries (cumulative base time); the 0.4 s dissolve starts there
+    assert "xfade=transition=fade:duration=0.40:offset=4.0000[x1]" in graph
+    assert "xfade=transition=fade:duration=0.40:offset=22.4583[v]" in graph
+    # every stage except the last is lengthened by the dissolve overlap (round(0.4 * 24) = 10 frames)
+    assert "trim=end_frame=106," in graph and "trim=end_frame=453," in graph
+    assert "trim=end_frame=37," in graph and "trim=end_frame=47," not in graph
+    # a single segment has nothing to dissolve: no xfade at all (the caller uses the plain loop)
+    single = service._gesture_filter_graph([("neutral", 10.0)], [240])
+    assert "xfade" not in single and "trim=end_frame=240," in single
 
 
 def _gesture_files(names=("greet", "point", "explain", "question", "closing")):
@@ -1464,8 +1521,8 @@ def _color_clip(ff, path, color, size="360x480", seconds=4):
     return r.returncode == 0
 
 
-def test_gesture_assembly_orders_segments_and_matches_audio_length(service, tmp_path):
-    """Real ffmpeg: differently coloured clips assemble in plan order at 720x960/24fps for exactly the audio length."""
+def test_gesture_assembly_orders_segments_and_matches_audio_length(service, tmp_path, monkeypatch):
+    """Real ffmpeg: greet/neutral/closing assemble at 720x960/24fps for exactly the audio length, joined by 0.4 s xfade."""
     import shutil
     import subprocess
     import wave as wave_mod
@@ -1488,8 +1545,22 @@ def test_gesture_assembly_orders_segments_and_matches_audio_length(service, tmp_
     worker = service.MuseTalkWorker(tmp_path / "jobs", tmp_path / "MuseTalk", Path(ff).parent)
     spec = {"kind": "video", "media": "upload.mp4", "audio": "audio.wav", "fps": 24, "bitrate": "", "batch_size": 8,
             "script": GESTURE_SCRIPT, "gestures": {n: "gesture_%s.mp4" % n for n in ALL_GESTURES}}
+    seen = []
+    real_run = service.run_command
+
+    def spy(cmd, **kw):
+        seen.append([str(c) for c in cmd])
+        return real_run(cmd, **kw)
+
+    monkeypatch.setattr(service, "run_command", spy)
     base = worker._assemble_gesture_base(Path(ff), work, spec, work / "voice.wav", work / "prepare.log")
     assert base == work / "in_gesture.mp4" and base.stat().st_size > 0
+    # the ffmpeg command actually built for the base uses xfade dissolves, never the old hard concat cut
+    ff_cmds = [c for c in seen if "-filter_complex" in c]
+    assert len(ff_cmds) == 1
+    graph = ff_cmds[0][ff_cmds[0].index("-filter_complex") + 1]
+    assert "concat=n=" not in graph and "xfade=transition=fade:duration=0.40:offset=" in graph
+    assert graph.count("xfade=transition=fade:duration=0.40") == 2       # greet->neutral, neutral->closing
     probe = json.loads(subprocess.run(
         ["ffprobe", "-v", "error", "-show_entries", "format=duration",
          "-show_entries", "stream=width,height,r_frame_rate,nb_frames,pix_fmt", "-of", "json", str(base)],
@@ -1498,19 +1569,33 @@ def test_gesture_assembly_orders_segments_and_matches_audio_length(service, tmp_
     assert (stream["width"], stream["height"], stream["pix_fmt"]) == (720, 960, "yuv420p")
     assert stream["r_frame_rate"] == "24/1" and int(stream["nb_frames"]) == 20 * 24
     assert abs(float(probe["format"]["duration"]) - 20.0) < 0.05
-    plan = json.loads((work / "gesture_plan.json").read_text(encoding="utf-8"))["plan"]
-    assert [p["gesture"] for p in plan] == ["greet", "point", "question", "explain", "neutral", "closing"]
-    want_rgb = {"red": (255, 0, 0), "lime": (0, 255, 0), "yellow": (255, 255, 0),
-                "blue": (0, 0, 255), "gray": (128, 128, 128), "magenta": (255, 0, 255)}
+    plan_doc = json.loads((work / "gesture_plan.json").read_text(encoding="utf-8"))
+    assert plan_doc["xfade"] == 0.4 and abs(plan_doc["duration"] - 20.0) < 0.01
+    plan = plan_doc["plan"]
+    assert [p["gesture"] for p in plan] == ["greet", "neutral", "closing"]
+    assert abs(sum(p["seconds"] for p in plan) - 20.0) < 0.01
+    want_rgb = {"red": (255, 0, 0), "gray": (128, 128, 128), "magenta": (255, 0, 255)}
+
+    def pixel_at(t):
+        raw = subprocess.run([ff, "-v", "error", "-ss", "%.3f" % t, "-i", str(base), "-frames:v", "1",
+                              "-vf", "scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                             capture_output=True, timeout=60).stdout
+        return tuple(raw[:3])
+
     at = 0.0
     for seg in plan:
         mid = at + seg["seconds"] / 2
         at += seg["seconds"]
-        raw = subprocess.run([ff, "-v", "error", "-ss", "%.3f" % mid, "-i", str(base), "-frames:v", "1",
-                              "-vf", "scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
-                             capture_output=True, timeout=60).stdout
-        got, want = tuple(raw[:3]), want_rgb[colors[seg["gesture"]]]
+        got, want = pixel_at(mid), want_rgb[colors[seg["gesture"]]]
         assert all(abs(g - w) < 40 for g, w in zip(got, want)), (seg, mid, got, want)
+    # mid-dissolve (0.2 s after each boundary) is a blend of the two neighbours, not a hard jump
+    at = 0.0
+    for a, b in zip(plan, plan[1:]):
+        at += a["seconds"]
+        got = pixel_at(at + 0.2)
+        ca, cb = want_rgb[colors[a["gesture"]]], want_rgb[colors[b["gesture"]]]
+        assert any(abs(g - c) > 25 for g, c in zip(got, ca)), (a, b, got, ca)
+        assert any(abs(g - c) > 25 for g, c in zip(got, cb)), (a, b, got, cb)
     # fallback: no gestures, or a corrupt clip, assembles nothing and the caller keeps the plain loop
     assert worker._assemble_gesture_base(Path(ff), work, dict(spec, gestures={}), work / "voice.wav",
                                          work / "prepare.log") is None
