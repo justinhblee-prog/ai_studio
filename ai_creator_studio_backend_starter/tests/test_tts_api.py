@@ -126,3 +126,51 @@ def test_preset_korean_female_are_distinct_supertonic_voices(env, monkeypatch):
 def test_health_lists_presets(env):
     r = client.get("/v1/tts/health", headers=auth("a"))
     assert {"seoa", "dain", "yujin", "dana"} <= set(r.json()["presets"])
+
+
+def _supertonic_installed(monkeypatch, synth):
+    monkeypatch.setattr(tts, "_supertonic_available", lambda: True)
+    monkeypatch.setattr(tts, "_synthesize_supertonic_sync", synth)
+
+
+def test_supertonic_failure_falls_back_to_plain_edge_voice(env, fresh, monkeypatch):
+    def broken(script, style, rate):
+        raise OSError("model download failed")
+
+    _supertonic_installed(monkeypatch, broken)
+    r = post({"script": "안녕", "preset": "yujin"})
+    assert r.status_code == 200, r.text
+    assert r.headers["x-tts-engine"] == "edge" and r.content == MP3
+    assert fresh == [("안녕", "ko-KR-SunHiNeural", "+18%", "+2Hz")]
+
+
+def test_slow_supertonic_falls_back_to_edge(env, fresh, monkeypatch):
+    import time
+
+    monkeypatch.setattr(tts, "SUPERTONIC_TIMEOUT_SECONDS", 0.05)
+    _supertonic_installed(monkeypatch, lambda *a: time.sleep(0.3) or MP3)
+    r = post({"script": "안녕", "preset": "dana"})
+    assert r.status_code == 200, r.text
+    assert r.headers["x-tts-engine"] == "edge" and len(fresh) == 1
+
+
+@pytest.mark.parametrize("preset", ["dain", "yujin", "dana", "siu", "minjae"])
+def test_edge_voice_is_never_timbre_shifted(env, monkeypatch, preset):
+    def no_ffmpeg(*a, **k):
+        raise AssertionError("edge-tts audio must be returned as spoken")
+
+    monkeypatch.setattr(tts, "_supertonic_available", lambda: False)
+    monkeypatch.setattr(tts.subprocess, "run", no_ffmpeg)
+    r = post({"script": "안녕", "preset": preset})
+    assert r.status_code == 200, r.text
+    assert r.headers["x-tts-engine"] == "edge" and r.content == MP3
+
+
+def test_both_engines_failing_is_a_502(env, monkeypatch):
+    async def down(*a):
+        raise ConnectionError("no network")
+
+    monkeypatch.setattr(tts, "_supertonic_available", lambda: False)
+    monkeypatch.setattr(tts, "_synthesize", down)
+    r = post({"script": "안녕", "preset": "seoa"})
+    assert r.status_code == 502 and r.json()["detail"]["code"] == "TTS_FAILED"

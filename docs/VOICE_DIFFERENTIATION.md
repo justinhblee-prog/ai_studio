@@ -16,15 +16,14 @@ edge-tts가 제공하는 한국어 여성 음성은 `ko-KR-SunHiNeural` 하나�
 | Coqui XTTS v2 클로닝 | 0원 | 좋음 | 확실함 | CPML 비상업, GPU 권장 |
 | ffmpeg 음색 변환만 | 0원 | 원본 유지 | 약함 (같은 사람) | 보조 수단으로만 적합 |
 
-## 채택: Supertonic 3 + 음색 변환 폴백
+## 채택: Supertonic 3 + edge-tts 폴백
 
 - 서아 = **F3** (또렷한 아나운서), 다인 = **F2** (밝고 젊은 호스트),
   유진 = **F4** (선명하고 자신감 있는 빠른 전달), 단아 = **F5** (부드럽고 나지막함)
 - 집 PC 워커(`tools/local_musetalk/musetalk_service.py`)와 엔진 서버(`app/tts.py`) 모두
   프리셋 id를 받아 Supertonic으로 합성한다. 응답 헤더 `X-TTS-Engine`이 실제 경로를 알려준다.
-- supertonic 패키지가 없으면 SunHiNeural에 포먼트(음색) 변환
-  (`rubberband=pitch=…:formant=shifted`, 없으면 `asetrate+atempo`)을 적용해
-  설치 전에도 네 목소리가 서로 다르게 들린다. 한국어 남성 시우·민재도 같은 변환으로 도윤과 구분된다.
+- supertonic 패키지가 없거나 실패·지연(90초)되면 엔진 서버는 변조 없는 edge-tts 음성(rate/pitch만 적용)으로 낸다.
+  포먼트(음색) 변조는 목소리를 왜곡해 사용하지 않는다. 이때 한국어 여성 4종은 같은 SunHiNeural 음색이다.
 - 미리듣기 샘플 4종은 Supertonic 합성본을 `.mp3.b64` 텍스트로 넣어 브라우저에서 디코딩한다
   (루프 영상과 같은 방식). 기존 `.mp3` 샘플 파일은 저장소에 남아 있지만 더 이상 참조하지 않는다.
 

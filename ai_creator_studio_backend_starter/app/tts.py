@@ -8,10 +8,9 @@ used by tools/local_musetalk/musetalk_service.py. The script text is sent to tha
 to be spoken; it is not stored here.
 
 The four Korean female presets (seoa/dain/yujin/dana) are four DIFFERENT Supertonic 3 voices
-(F3/F2/F4/F5; free, offline, CPU) because edge-tts offers only one Korean female voice and rate/pitch
-alone still sounds like the same person. Without the supertonic package they fall back to SunHiNeural
-plus a formant (timbre) shift via ffmpeg, so they still sound different; the X-TTS-Engine header says
-which path made the audio.
+(F3/F2/F4/F5; free, offline, CPU) because edge-tts offers only one Korean female voice. When Supertonic is
+missing, fails or is too slow, they are spoken by plain edge-tts with their rate/pitch only: no formant
+(timbre) shift, which distorted the voice. The X-TTS-Engine header says which path made the audio.
 
 Safety: same bearer token as the other /v1 routes (an open TTS proxy would be abused), a voice
 allowlist (the 15 announcer presets in site/assets/announcers/voices.json), clamped rate/pitch,
@@ -22,10 +21,12 @@ to the browser's built-in voice for listening only.
 from __future__ import annotations
 
 import asyncio
+import logging
 import os
 import shutil
 import subprocess
 import tempfile
+import threading
 import re
 import time
 from collections import defaultdict, deque
@@ -36,10 +37,13 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.assets.routes import current_user
 
 router = APIRouter(prefix="/v1/tts", tags=["tts"])
+logger = logging.getLogger(__name__)
 
 MAX_SCRIPT_CHARS = 2000
 MIN_MP3_BYTES = 512
 TTS_TIMEOUT_SECONDS = 60
+# Past this, a Supertonic request (e.g. a stuck model download) is answered by edge-tts instead.
+SUPERTONIC_TIMEOUT_SECONDS = 90
 # Keep in sync with VOICE_PRESETS in tools/local_musetalk/musetalk_service.py / voices.json.
 VOICE_IDS = {
     "ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural",
@@ -48,29 +52,31 @@ VOICE_IDS = {
     "en-US-AndrewMultilingualNeural", "en-US-BrianMultilingualNeural",
 }
 DEFAULT_VOICE = "ko-KR-SunHiNeural"
-# preset id -> (edge voice, rate, pitch, engine, supertonic style, fallback timbre/formant factor)
+# preset id -> (edge voice, rate, pitch, engine, supertonic style)
 PRESETS = {
-    "seoa": ("ko-KR-SunHiNeural", "+0%", "+0Hz", "supertonic", "F3", 1.0),
-    "dain": ("ko-KR-SunHiNeural", "+8%", "+3Hz", "supertonic", "F2", 1.09),
-    "yujin": ("ko-KR-SunHiNeural", "+18%", "+2Hz", "supertonic", "F4", 1.17),
-    "dana": ("ko-KR-SunHiNeural", "-6%", "-2Hz", "supertonic", "F5", 0.89),
-    "doyun": ("ko-KR-InJoonNeural", "+0%", "+0Hz", "edge", "", 1.0),
-    "siu": ("ko-KR-InJoonNeural", "+14%", "+2Hz", "edge", "", 1.1),
-    "minjae": ("ko-KR-InJoonNeural", "-6%", "-3Hz", "edge", "", 0.9),
-    "hyunsu": ("ko-KR-HyunsuMultilingualNeural", "+0%", "+0Hz", "edge", "", 1.0),
-    "jenny": ("en-US-JennyNeural", "+0%", "+0Hz", "edge", "", 1.0),
-    "aria": ("en-US-AriaNeural", "+0%", "+0Hz", "edge", "", 1.0),
-    "ava": ("en-US-AvaMultilingualNeural", "+0%", "+0Hz", "edge", "", 1.0),
-    "emma": ("en-US-EmmaMultilingualNeural", "+6%", "+0Hz", "edge", "", 1.0),
-    "guy": ("en-US-GuyNeural", "+0%", "+0Hz", "edge", "", 1.0),
-    "andrew": ("en-US-AndrewMultilingualNeural", "+0%", "+0Hz", "edge", "", 1.0),
-    "brian": ("en-US-BrianMultilingualNeural", "+0%", "+0Hz", "edge", "", 1.0),
+    "seoa": ("ko-KR-SunHiNeural", "+0%", "+0Hz", "supertonic", "F3"),
+    "dain": ("ko-KR-SunHiNeural", "+8%", "+3Hz", "supertonic", "F2"),
+    "yujin": ("ko-KR-SunHiNeural", "+18%", "+2Hz", "supertonic", "F4"),
+    "dana": ("ko-KR-SunHiNeural", "-6%", "-2Hz", "supertonic", "F5"),
+    "doyun": ("ko-KR-InJoonNeural", "+0%", "+0Hz", "edge", ""),
+    "siu": ("ko-KR-InJoonNeural", "+14%", "+2Hz", "edge", ""),
+    "minjae": ("ko-KR-InJoonNeural", "-6%", "-3Hz", "edge", ""),
+    "hyunsu": ("ko-KR-HyunsuMultilingualNeural", "+0%", "+0Hz", "edge", ""),
+    "jenny": ("en-US-JennyNeural", "+0%", "+0Hz", "edge", ""),
+    "aria": ("en-US-AriaNeural", "+0%", "+0Hz", "edge", ""),
+    "ava": ("en-US-AvaMultilingualNeural", "+0%", "+0Hz", "edge", ""),
+    "emma": ("en-US-EmmaMultilingualNeural", "+6%", "+0Hz", "edge", ""),
+    "guy": ("en-US-GuyNeural", "+0%", "+0Hz", "edge", ""),
+    "andrew": ("en-US-AndrewMultilingualNeural", "+0%", "+0Hz", "edge", ""),
+    "brian": ("en-US-BrianMultilingualNeural", "+0%", "+0Hz", "edge", ""),
 }
 _RATE = re.compile(r"^([+-]?)(\d{1,3})%$")
 _PITCH = re.compile(r"^([+-]?)(\d{1,3})Hz$", re.I)
 _CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069]")
 
 _recent: dict[str, deque] = defaultdict(deque)
+_supertonic_model = None
+_supertonic_lock = threading.Lock()
 
 
 class TtsRequest(BaseModel):
@@ -127,49 +133,53 @@ def _supertonic_available() -> bool:
     return importlib.util.find_spec("supertonic") is not None
 
 
-def _ffmpeg_mp3(audio: bytes, timbre_factor: float) -> bytes:
-    """Convert audio bytes to MP3, shifting pitch+formants when timbre_factor != 1 (different person)."""
+def _ffmpeg_mp3(audio: bytes) -> bytes:
+    """Convert audio bytes (Supertonic WAV) to MP3 without any pitch or formant change."""
     ff = shutil.which("ffmpeg")
     if not ff:
         raise RuntimeError("ffmpeg is not installed on this server")
-    filters = []
-    if timbre_factor != 1.0:
-        filters = [f"rubberband=pitch={timbre_factor:.4f}:formant=shifted:pitchq=quality",
-                   f"asetrate=48000*{timbre_factor:.4f},aresample=48000,atempo={1.0 / timbre_factor:.4f}"]
-    for attempt in (filters[:1] or [None]) + (filters[1:] if filters else []):
-        cmd = [ff, "-v", "error", "-i", "pipe:0"]
-        if attempt:
-            cmd += ["-af", attempt]
-        cmd += ["-codec:a", "libmp3lame", "-b:a", "64k", "-f", "mp3", "pipe:1"]
-        proc = subprocess.run(cmd, input=audio, capture_output=True, timeout=120)
-        if proc.returncode == 0 and len(proc.stdout) >= MIN_MP3_BYTES:
-            return proc.stdout
-    raise RuntimeError("ffmpeg voice conversion failed")
+    cmd = [ff, "-v", "error", "-i", "pipe:0", "-codec:a", "libmp3lame", "-b:a", "64k", "-f", "mp3", "pipe:1"]
+    proc = subprocess.run(cmd, input=audio, capture_output=True, timeout=120)
+    if proc.returncode != 0 or len(proc.stdout) < MIN_MP3_BYTES:
+        raise RuntimeError("ffmpeg MP3 conversion failed")
+    return proc.stdout
 
 
 def _synthesize_supertonic_sync(script: str, style: str, rate: str) -> bytes:
     """Supertonic 3 Korean synthesis (CPU, offline after the one-time ~400 MB model download) -> MP3."""
+    global _supertonic_model
     from supertonic import TTS
 
     speed = max(0.7, min(1.6, 1.05 * (1.0 + int(rate.rstrip("%")) / 100.0)))
-    tts = TTS(model="supertonic-3", auto_download=True)
-    wav, _dur = tts.synthesize(script, voice_style=tts.get_voice_style(style), lang="ko",
-                               total_steps=8, speed=speed)
-    with tempfile.TemporaryDirectory() as tmp:
-        out = os.path.join(tmp, "voice.wav")
-        tts.save_audio(wav, out)
-        with open(out, "rb") as fh:
-            return _ffmpeg_mp3(fh.read(), 1.0)
+    # One model per process; a request that cannot get it in time gives up and is spoken by edge-tts.
+    if not _supertonic_lock.acquire(timeout=SUPERTONIC_TIMEOUT_SECONDS):
+        raise RuntimeError("supertonic is busy")
+    try:
+        if _supertonic_model is None:
+            _supertonic_model = TTS(model="supertonic-3", auto_download=True)
+        tts = _supertonic_model
+        wav, _dur = tts.synthesize(script, voice_style=tts.get_voice_style(style), lang="ko",
+                                   total_steps=8, speed=speed)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = os.path.join(tmp, "voice.wav")
+            tts.save_audio(wav, out)
+            with open(out, "rb") as fh:
+                return _ffmpeg_mp3(fh.read())
+    finally:
+        _supertonic_lock.release()
 
 
 async def _synthesize_preset(script: str, preset: str) -> tuple[bytes, str]:
-    """Preset synthesis. Returns (mp3, engine) where engine is supertonic / edge-timbre / edge."""
-    voice, rate, pitch, engine, style, timbre = PRESETS[preset]
+    """Preset synthesis. Returns (mp3, engine) where engine is supertonic / edge."""
+    voice, rate, pitch, engine, style = PRESETS[preset]
     if engine == "supertonic" and _supertonic_available():
-        return await asyncio.to_thread(_synthesize_supertonic_sync, script, style, rate), "supertonic"
-    audio = await _synthesize(script, voice, rate, pitch)
-    if timbre != 1.0:
-        return await asyncio.to_thread(_ffmpeg_mp3, audio, timbre), "edge-timbre"
+        try:
+            audio = await asyncio.wait_for(asyncio.to_thread(_synthesize_supertonic_sync, script, style, rate),
+                                           timeout=SUPERTONIC_TIMEOUT_SECONDS)
+            return audio, "supertonic"
+        except Exception:
+            logger.warning("supertonic failed for preset %s; using edge-tts", preset, exc_info=True)
+    audio = await asyncio.wait_for(_synthesize(script, voice, rate, pitch), timeout=TTS_TIMEOUT_SECONDS)
     return audio, "edge"
 
 
@@ -202,9 +212,7 @@ async def create_tts(body: TtsRequest, user_id: str = Depends(current_user)):
     engine = "edge"
     try:
         if preset:
-            # first supertonic run downloads the model; allow far longer than an edge-tts call
-            audio, engine = await asyncio.wait_for(_synthesize_preset(script, preset),
-                                                   timeout=max(TTS_TIMEOUT_SECONDS, 600))
+            audio, engine = await _synthesize_preset(script, preset)  # each engine has its own time limit
         else:
             audio = await asyncio.wait_for(_synthesize(script, body.voice, rate, pitch), timeout=TTS_TIMEOUT_SECONDS)
     except HTTPException:
@@ -212,6 +220,7 @@ async def create_tts(body: TtsRequest, user_id: str = Depends(current_user)):
     except asyncio.TimeoutError:
         raise HTTPException(status_code=502, detail={"code": "TTS_FAILED", "message": "voice synthesis timed out"})
     except Exception:
+        logger.warning("voice synthesis failed", exc_info=True)
         raise HTTPException(status_code=502, detail={"code": "TTS_FAILED",
                                                       "message": "voice synthesis failed (check the server network)"})
     if len(audio) < MIN_MP3_BYTES:
