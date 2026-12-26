@@ -1046,10 +1046,21 @@ def test_announcer_manifest_has_the_presets_and_real_light_assets(service):
                 assert f.stat().st_size < 300_000, (ref, f.stat().st_size)
             if ref.startswith("assets/"):
                 referenced.add(f.name)
-    # the cg cards (incl. frontal variants) reuse the site's existing /_blob images (no duplicate copies)
+    # the cg cards reuse the site's existing /_blob images as their still (no duplicate copies);
+    # the original cards also keep their /_blob thumb, while each frontal card shows its own
+    # frontal thumb (a .webp.b64 frame from its frontal loop), never the original card photo
     cg = [x for x in items if x["id"].startswith("cg")]
     assert len(cg) == 11 and all(x["image"].startswith("/_blob/") and x["model"] == x["id"].removesuffix("_front") for x in cg)
-    assert all(_blob_file(x["image"]) and _blob_file(x["thumb"]) for x in cg)
+    assert all(_blob_file(x["image"]) for x in cg)
+    by_id = {x["id"]: x for x in items}
+    for x in cg:
+        if x["id"].endswith("_front"):
+            assert x["thumb"].startswith("assets/announcers/") and x["thumb"].endswith("_front_thumb.webp.b64"), x["id"]
+            assert x["thumb"] != by_id[x["model"]]["thumb"], x["id"]
+            raw = base64.b64decode((SITE / x["thumb"]).read_text(encoding="ascii"))
+            assert raw[:4] == b"RIFF" and raw[8:12] == b"WEBP", x["id"]   # a real WebP once decoded
+        else:
+            assert _blob_file(x["thumb"]), x["id"]
     # the two separately generated look-alikes (mc_hayeon / mc_dain) were dropped in favour of cg12 / cg17
     files = {p.name for p in (SITE / "assets" / "announcers").iterdir() if p.is_file() and p.suffix != ".json"}
     assert files == referenced, (files, referenced)
@@ -1075,6 +1086,8 @@ def test_pages_wire_announcer_library_tts_and_the_two_ux_fixes(path, lang):
     assert "'루프 영상','Loop video'" in script and "mtl-badge" in script and "mtl-annc" in script
     # a card whose manifest entry has a loop is a loop card: the loop is fetched instead of the still and selected at once
     assert "var useLoop=!!it.loop;" in script and "useLoop?blobOf(it.loop,'video/mp4'):blobOf(it.image,'image/webp')" in script
+    # a .b64 card thumb (frontal cards) is decoded via blobOf; plain thumbs load directly
+    assert "var tp=it.thumb||it.image;" in script and "blobOf(tp,'image/webp')" in script
     assert "if(preset){ $('mtl-rights').checked=true; rightsAuto=true; }" in script          # AI preset auto-satisfies
     assert "if(!lib && rightsAuto){ $('mtl-rights').checked=false; rightsAuto=false; }" in script   # own uploads still need the tick
     assert "if(!$('mtl-rights').checked){ syncNeed(); return mmsg(" in script
