@@ -10,7 +10,8 @@ tools/run_demo.py relays /__musetalk/* on the demo page (4782) to this worker an
 /__engine/musetalk (AIS_ENGINE_SWITCH=1) so the 8 GB card holds only one engine at a time.
 
 API
-  GET  /health                 -> {"ok": true, "engine": "musetalk-1.5", "repo_ready": .., "ffmpeg_ready": .., "tts_ready": .., "busy": ..}
+  GET  /health                 -> {"ok": true, "engine": "musetalk-1.5", "repo_ready": .., "ffmpeg_ready": .., "tts_ready": ..,
+                                   "gesture_ready": .., "busy": ..}
   POST /jobs (multipart/form-data) -> {"id": "<32 hex>", "status": "queued", "kind": "image" | "video"}
        image   a portrait photo (.png .jpg .jpeg .webp .bmp) OR a base loop video (.mp4 .mov .webm .m4v)
                (the field alias `video` is accepted too; either way the part may be a photo or a video)
@@ -18,6 +19,14 @@ API
        fps?   1..60, default 25   - still-image input only; a video keeps its own frame rate
        bitrate? e.g. 4M or 2500k  - optional final H.264 re-encode; without it MuseTalk's own CRF 18 output is kept
        batch_size? 1..16, default 8 - a run that runs out of GPU memory is retried once at 4
+       script?    the spoken script (<= 2000 chars). With gesture clips below (and a loop-video `image`), the base
+                  video is assembled per script sentence instead of looping one clip: first sentence greet, last
+                  closing, numbers / 첫째·둘째 point, questions question, emphasis explain, the rest alternate
+                  neutral (the loop itself) / explain. See plan_gestures().
+       gesture_greet? / gesture_point? / gesture_explain? / gesture_question? / gesture_closing?
+                  silent 4 s gesture clips (.mp4 .mov .webm .m4v, <= 20 MB each, <= 60 MB total) that start and end
+                  in the neutral pose. Without script+gestures (or if assembly fails) the job falls back to the
+                  plain loop behaviour above, unchanged.
   POST /tts (multipart/form-data) -> the spoken script as audio/mpeg (mp3)
        script  the script text, 1..2000 characters
        preset? a voice preset id (seoa/dain/yujin/dana/...). The four Korean female presets are four
@@ -58,6 +67,7 @@ import subprocess
 import sys
 import threading
 import time
+import wave
 from collections import OrderedDict
 from pathlib import Path
 
@@ -76,7 +86,9 @@ CTYPE_AUDIO = {"audio/wav": ".wav", "audio/x-wav": ".wav", "audio/wave": ".wav",
 MAX_IMAGE_BYTES = 20 * 1024 * 1024      # one portrait photo
 MAX_VIDEO_BYTES = 100 * 1024 * 1024     # a 5-10 s loop video
 MAX_AUDIO_BYTES = 40 * 1024 * 1024
-MAX_BODY_BYTES = MAX_VIDEO_BYTES + MAX_AUDIO_BYTES + 4 * 1024 * 1024
+MAX_GESTURE_BYTES = 20 * 1024 * 1024    # one silent 4 s gesture clip (720x960); the shipped clips are well under 1 MB
+MAX_GESTURES_TOTAL_BYTES = 60 * 1024 * 1024
+MAX_BODY_BYTES = MAX_VIDEO_BYTES + MAX_AUDIO_BYTES + MAX_GESTURES_TOTAL_BYTES + 4 * 1024 * 1024
 MAX_TTS_BODY_BYTES = 64 * 1024          # POST /tts: a script of at most 2000 characters + a few short fields
 MIN_MP4_BYTES = 10 * 1024               # below this the output is not a playable clip (a real 8 s clip is ~260 KB+)
 MIN_MP3_BYTES = 512                     # an edge-tts mp3 of a sentence is a few KB+
@@ -283,6 +295,124 @@ def _pitch_field(raw):
     return "%+dHz" % n
 
 
+# ---- script-matched gestures -----------------------------------------------------------------------------------------
+# The frontal announcer cards ship five silent 4 s gesture clips (greet/point/explain/question/closing, 720x960,
+# 24 fps, neutral pose at both ends) next to the 8 s neutral loop. When a job carries the script plus those clips,
+# plan_gestures() cuts the script into sentences, classifies each one and shares the measured audio duration out
+# proportionally to sentence length; _run_muse then assembles a base video of exactly the audio length (each clip
+# trimmed or looped, normalised to 720x960 / 24 fps / yuv420p) and MuseTalk lip-syncs that. "neutral" is the loop
+# clip itself, so it is always available. Any failure falls back to the plain loop.
+GESTURE_NAMES = ("greet", "point", "explain", "question", "closing")
+GESTURE_W, GESTURE_H, GESTURE_FPS = 720, 960, 24
+MIN_SEGMENT_S = 1.0        # shorter sentence shares merge into a neighbour instead of flashing a gesture
+MAX_SEGMENT_S = 8.0        # longer shares alternate gesture / neutral so one 4 s clip never loops visibly for long
+MAX_GESTURE_SEGMENTS = 40  # ffmpeg input cap for very long scripts; the shortest shares merge first
+_SENTENCE = re.compile(r"[^.!?…\n]+(?:[.!?…]+|$)")
+_QUESTION_WORDS = ("까요", "습니까", "인가요", "무엇", "왜 ", "어떻게", "언제", "어디", "누구", "어떤", "얼마")
+_POINT_WORDS = ("첫째", "둘째", "셋째", "넷째", "첫 번째", "두 번째", "세 번째", "네 번째", "첫번째", "두번째", "세번째")
+_EMPHASIS_WORDS = ("중요", "핵심", "주목", "반드시", "특히", "바로 ", "무려", "사상", "최고", "최대", "최소",
+                   "급증", "급등", "폭락", "돌파", "신기록", "기록적", "충격", "긴급", "속보", "단독")
+_GESTURE_FALLBACK = {"greet": ("neutral", "explain"), "closing": ("neutral", "explain"),
+                     "question": ("explain", "neutral"), "point": ("explain", "neutral"),
+                     "explain": ("neutral",), "neutral": ("explain",)}
+
+
+def split_sentences(script):
+    """Script -> sentence strings (terminal punctuation kept, blank lines dropped)."""
+    return [m.group(0).strip() for m in _SENTENCE.finditer(script or "") if m.group(0).strip()]
+
+
+def _classify(sentence, index, count, plain_index):
+    """One sentence -> (wanted gesture, is_plain). plain_index counts only plain sentences (neutral/explain alternate)."""
+    if index == 0:
+        return "greet", False
+    if index == count - 1 and count > 1:
+        return "closing", False
+    if "?" in sentence or any(w in sentence for w in _QUESTION_WORDS):
+        return "question", False
+    if any(ch.isdigit() for ch in sentence) or "%" in sentence or any(w in sentence for w in _POINT_WORDS):
+        return "point", False
+    if "!" in sentence:
+        return "point", False
+    if any(w in sentence for w in _EMPHASIS_WORDS):
+        return "explain", False
+    return ("neutral" if plain_index % 2 == 0 else "explain"), True
+
+
+def plan_gestures(script, duration, available):
+    """Pure planner: (script, audio seconds, available gesture names) -> [(gesture, seconds), ...].
+
+    Durations follow sentence length, sum to `duration`, no two neighbours share a gesture, shares under
+    MIN_SEGMENT_S merge into a neighbour and shares over MAX_SEGMENT_S alternate with neutral. "neutral" (the
+    loop clip) counts as always available; a wanted gesture that is missing falls back (question/point ->
+    explain -> neutral, greet/closing -> neutral). An empty script or duration plans one neutral segment.
+    """
+    duration = float(duration or 0)
+    if duration <= 0:
+        return []
+    sentences = split_sentences(script)
+    if not sentences:
+        return [("neutral", round(duration, 3))]
+    avail = set(available or ()) | {"neutral"}
+
+    def pick(wanted):
+        if wanted in avail:
+            return wanted
+        for alt in _GESTURE_FALLBACK.get(wanted, ("neutral",)):
+            if alt in avail:
+                return alt
+        return "neutral"
+
+    weights, gestures, plain = [], [], 0
+    for i, sentence in enumerate(sentences):
+        wanted, is_plain = _classify(sentence, i, len(sentences), plain)
+        if is_plain:
+            plain += 1
+        gestures.append(pick(wanted))
+        weights.append(max(4, len(re.sub(r"\s+", "", sentence))))
+    total = float(sum(weights))
+    segments = [[g, duration * w / total] for g, w in zip(gestures, weights)]
+    # merge shares that are too short to read as a gesture (and cap the segment count), shortest first
+    while len(segments) > 1 and (min(s[1] for s in segments) < MIN_SEGMENT_S or len(segments) > MAX_GESTURE_SEGMENTS):
+        i = min(range(len(segments)), key=lambda k: segments[k][1])
+        if i == 0:                                      # keep the opening greet: absorb the next share into it
+            segments[0][1] += segments[1][1]
+            del segments[1]
+        elif i == len(segments) - 1 and segments[i][0] == "closing":   # keep the closing gesture, start it earlier
+            segments[i - 1] = ["closing", segments[i - 1][1] + segments[i][1]]
+            del segments[i]
+        else:                                           # merge into the previous neighbour
+            segments[i - 1][1] += segments[i][1]
+            del segments[i]
+    # split over-long shares, alternating with neutral so a 4 s clip does not loop in place
+    split = []
+    for gesture, secs in segments:
+        if secs <= MAX_SEGMENT_S or gesture == "neutral":
+            split.append([gesture, secs])
+            continue
+        pieces = int(-(-secs // MAX_SEGMENT_S))
+        for k in range(pieces):
+            split.append([gesture if k % 2 == 0 else pick("neutral"), secs / pieces])
+    segments = split
+    # no identical neighbours: flip the second to its alternate when that creates no new clash, else coalesce
+    deduped = []
+    for i, (gesture, secs) in enumerate(segments):
+        if deduped and deduped[-1][0] == gesture:
+            alt = pick("explain" if gesture == "neutral" else "neutral")
+            nxt = segments[i + 1][0] if i + 1 < len(segments) else None
+            if alt != gesture and alt != nxt:
+                deduped.append([alt, secs])
+            else:
+                deduped[-1][1] += secs
+        else:
+            deduped.append([gesture, secs])
+    plan = [(g, round(secs, 3)) for g, secs in deduped]
+    drift = round(duration - sum(secs for _, secs in plan), 3)
+    if drift and plan:
+        plan[-1] = (plan[-1][0], round(plan[-1][1] + drift, 3))
+    return plan
+
+
 def run_command(cmd, cwd=None, env=None, log=None, on_progress=None, timeout=None):
     """Run one command, append its combined output to `log` and report the last tqdm 'NN%' seen.
 
@@ -411,6 +541,9 @@ class MuseTalkWorker:
                 "ffmpeg_ready": self._ffmpeg_exe() is not None,
                 "tts_ready": self.tts_runner is not None or edge_tts_available(),
                 "supertonic_ready": supertonic_available(),
+                # script-matched gesture assembly needs only ffmpeg (the clips arrive with the job)
+                "gesture_ready": self._ffmpeg_exe() is not None,
+                "gestures": list(GESTURE_NAMES),
                 "busy": busy, "queued": self.queue.qsize(), "jobs": n}
 
     def _ffmpeg_exe(self):
@@ -447,6 +580,31 @@ class MuseTalkWorker:
         bitrate = (fields.get("bitrate") or "").strip()
         if bitrate and not _BITRATE.match(bitrate):
             raise ApiError(422, "bitrate must look like 4M or 2500k")
+        script = (fields.get("script") or "").strip()
+        if len(script) > MAX_SCRIPT_CHARS:
+            raise ApiError(422, "script is too long (max %d characters)" % MAX_SCRIPT_CHARS)
+        gesture_files = {}
+        gesture_total = 0
+        for field, part in files.items():
+            if not field.startswith("gesture_"):
+                continue
+            name = field[len("gesture_"):]
+            if name not in GESTURE_NAMES:
+                raise ApiError(422, "gesture_%s: unknown gesture (one of %s)" % (name, "/".join(GESTURE_NAMES)))
+            gname, gtype, gdata = part
+            if not gdata:
+                raise ApiError(422, "gesture_%s: empty file" % name)
+            gkind, gext = _media_kind(gname, gtype)
+            if gkind != "video":
+                raise ApiError(422, "gesture_%s: must be a video clip (.mp4 .mov .webm .m4v)" % name)
+            if len(gdata) > MAX_GESTURE_BYTES:
+                raise ApiError(413, "gesture_%s: too large (max %d MB)" % (name, MAX_GESTURE_BYTES // (1024 * 1024)))
+            gesture_total += len(gdata)
+            gesture_files[name] = ("gesture_%s%s" % (name, gext), gdata)
+        if gesture_total > MAX_GESTURES_TOTAL_BYTES:
+            raise ApiError(413, "gestures: too large in total (max %d MB)" % (MAX_GESTURES_TOTAL_BYTES // (1024 * 1024)))
+        if not script or kind != "video":
+            gesture_files = {}      # nothing to plan against / no loop to replace: plain loop (or photo) behaviour
 
         job_id = secrets.token_hex(16)
         work = self.jobs_dir / job_id
@@ -454,7 +612,10 @@ class MuseTalkWorker:
         media_file, audio_file = "upload" + mext, "audio" + aext
         (work / media_file).write_bytes(mdata)
         (work / audio_file).write_bytes(adata)
-        spec = {"kind": kind, "media": media_file, "audio": audio_file, "fps": fps, "bitrate": bitrate, "batch_size": batch}
+        for filename, gdata in gesture_files.values():
+            (work / filename).write_bytes(gdata)
+        spec = {"kind": kind, "media": media_file, "audio": audio_file, "fps": fps, "bitrate": bitrate, "batch_size": batch,
+                "script": script, "gestures": {name: filename for name, (filename, _d) in gesture_files.items()}}
         with self.lock:
             self.jobs[job_id] = {"status": "queued", "stage": "queued", "progress": 0, "kind": kind, "error": None,
                                  "created": time.time(), "started": None, "finished": None, "output": None, "bytes": 0}
@@ -465,7 +626,7 @@ class MuseTalkWorker:
                 self.jobs.pop(job_id, None)
             shutil.rmtree(work, ignore_errors=True)
             raise ApiError(429, "busy, try again later")
-        return {"id": job_id, "status": "queued", "kind": kind}
+        return {"id": job_id, "status": "queued", "kind": kind, "gestures": sorted(gesture_files)}
 
     # ---- script to voice (Supertonic Korean female voices / edge-tts) ------------------------------------------------
     def tts(self, script, voice, rate=None, pitch=None, preset=None):
@@ -587,6 +748,62 @@ class MuseTalkWorker:
         for jid in drop:
             shutil.rmtree(self.jobs_dir / jid, ignore_errors=True)
 
+
+    def _assemble_gesture_base(self, ff, work, spec, voice, log):
+        """Assemble the script-matched base video (720x960, 24 fps, exactly the audio length) or return None.
+
+        Each planned segment loops/trims its clip (neutral = the uploaded loop) and is normalised before the
+        concat filter joins them, so cuts land on the neutral pose every clip starts and ends in. Any failure
+        returns None and the caller keeps the plain loop source.
+        """
+        gestures = spec.get("gestures") or {}
+        if not gestures or not (spec.get("script") or "").strip():
+            return None
+        try:
+            with wave.open(str(voice), "rb") as wav:
+                duration = wav.getnframes() / float(wav.getframerate())
+        except Exception:
+            return None
+        if duration <= 0:
+            return None
+        plan = plan_gestures(spec["script"], duration, gestures.keys())
+        if len(plan) < 2 or all(g == "neutral" for g, _ in plan):
+            return None
+        total_frames = max(1, int(round(duration * GESTURE_FPS)))
+        frames, used = [], 0
+        for i, (_g, secs) in enumerate(plan):
+            n = total_frames - used if i == len(plan) - 1 else max(1, int(round(secs * GESTURE_FPS)))
+            frames.append(n)
+            used += n
+        cmd = [ff, "-y", "-v", "error"]
+        for gesture, _secs in plan:
+            src = work / (spec["media"] if gesture == "neutral" else gestures[gesture])
+            cmd += ["-stream_loop", "-1", "-i", src]
+        chains = []
+        for i, n in enumerate(frames):
+            chains.append("[%d:v]scale=%d:%d:force_original_aspect_ratio=increase,crop=%d:%d,fps=%d,"
+                          "trim=end_frame=%d,setpts=PTS-STARTPTS,format=yuv420p[v%d]"
+                          % (i, GESTURE_W, GESTURE_H, GESTURE_W, GESTURE_H, GESTURE_FPS, n, i))
+        chains.append("%sconcat=n=%d:v=1:a=0[v]" % ("".join("[v%d]" % i for i in range(len(plan))), len(plan)))
+        base = work / "in_gesture.mp4"
+        cmd += ["-filter_complex", ";".join(chains), "-map", "[v]", "-an", "-c:v", "libx264", "-preset", "veryfast",
+                "-crf", "18", "-pix_fmt", "yuv420p", "-r", str(GESTURE_FPS), "-frames:v", str(total_frames),
+                "-movflags", "+faststart", base]
+        try:
+            code = run_command(cmd, log=log, timeout=600)
+        except Exception:
+            return None
+        if code != 0 or not base.is_file() or base.stat().st_size == 0:
+            return None
+        try:
+            (work / "gesture_plan.json").write_text(
+                json.dumps({"duration": round(duration, 3),
+                            "plan": [{"gesture": g, "seconds": secs} for g, secs in plan]},
+                           ensure_ascii=False, indent=1), encoding="utf-8")
+        except OSError:
+            pass
+        return base
+
     def _run_muse(self, job_id, work, spec, progress):
         """The real runner: ffmpeg prepares ASCII-only inputs, MuseTalk 1.5 re-draws the mouth, the MP4 is finished."""
         ff = self._ffmpeg_exe()
@@ -617,6 +834,12 @@ class MuseTalkWorker:
         run_command([ff, "-y", "-v", "error", "-i", audio, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", voice], log=prep_log, timeout=300)
         if not voice.is_file() or voice.stat().st_size == 0:
             raise RuntimeError("audio conversion failed")
+        if spec["kind"] == "video":
+            # script-matched gestures: replace the looping source with the assembled base when possible;
+            # on any failure _assemble_gesture_base returns None and the plain loop above is used unchanged
+            assembled = self._assemble_gesture_base(ff, work, spec, voice, prep_log)
+            if assembled is not None:
+                source = assembled
 
         # 2) MuseTalk 1.5 inference (same command as the verified one-click pack; video input keeps its own fps)
         cfg = work / "inference.yaml"

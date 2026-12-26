@@ -183,7 +183,8 @@ def test_image_job_runs_and_output_is_served(service, tmp_path):
     assert 'filename="musetalk_%s.mp4"' % ans["id"][:8] in headers.get("Content-Disposition", "")
     assert data == FAKE_MP4
     spec = calls[0]["spec"]
-    assert spec == {"kind": "image", "media": "upload.webp", "audio": "audio.wav", "fps": 25, "bitrate": "", "batch_size": 8}
+    assert spec == {"kind": "image", "media": "upload.webp", "audio": "audio.wav", "fps": 25, "bitrate": "", "batch_size": 8,
+                    "script": "", "gestures": {}}
     # the uploads are stored under ASCII-only names inside the job folder (OpenCV on Windows cannot read Korean paths)
     assert {"upload.webp", "audio.wav"} <= set(calls[0]["files"])
 
@@ -1062,8 +1063,14 @@ def test_announcer_manifest_has_the_presets_and_real_light_assets(service):
         else:
             assert _blob_file(x["thumb"]), x["id"]
     # the two separately generated look-alikes (mc_hayeon / mc_dain) were dropped in favour of cg12 / cg17
+    # gesture clips are referenced in the manifest ahead of the asset files landing (separate production step):
+    # the file set must match image/thumb/loop references plus whichever gesture files are present, and the
+    # gesture set must be either fully absent or fully present - a partial set is a broken integration
+    gesture_refs = {Path(ref).name for x in items for ref in (x.get("gestures") or {}).values()}
     files = {p.name for p in (SITE / "assets" / "announcers").iterdir() if p.is_file() and p.suffix != ".json"}
-    assert files == referenced, (files, referenced)
+    present_gestures = files & gesture_refs
+    assert present_gestures in (set(), gesture_refs), ("partial gesture asset set", sorted(gesture_refs - files))
+    assert files == referenced | present_gestures, (files, referenced, present_gestures)
     assert "hayeon_studio_closed_16x9.webp" not in files and "dain_studio_closed_16x9.webp" not in files
 
 
@@ -1332,3 +1339,265 @@ def test_tts_preset_without_supertonic_falls_back_to_timbre_shift(service, tmp_p
         assert _post_tts(srv.base, {"script": "안녕", "preset": "nobody"})[0] == 422
     assert shifts == [0.89, 1.17]
     assert [c["voice"] for c in calls] == ["ko-KR-SunHiNeural", "ko-KR-SunHiNeural"]
+
+
+# --- script-matched gestures (plan_gestures + gesture_* job parts + assembled base video) --------------------------------
+# The five frontal cards carry greet/point/explain/question/closing clips in announcers.json ("gestures"); the page
+# sends the script plus those clips with the job and the worker assembles a base video per sentence instead of
+# looping. The asset files land in a separate step, so the manifest tests validate the references now and the
+# files themselves only once present (all-or-none, never partial).
+
+GESTURE_SCRIPT = ("안녕하세요, 오늘의 소식입니다. 첫째, 수출이 12% 늘었습니다. 왜 이런 일이 생겼을까요? "
+                  "전문가들은 반도체 수요를 핵심 원인으로 꼽습니다. 시장은 조용히 반응했습니다. 감사합니다.")
+ALL_GESTURES = {"greet", "point", "explain", "question", "closing"}
+
+
+def test_plan_gestures_classifies_each_sentence(service):
+    plan = service.plan_gestures(GESTURE_SCRIPT, 24.0, ALL_GESTURES)
+    assert [g for g, _ in plan] == ["greet", "point", "question", "explain", "neutral", "closing"]
+    assert abs(sum(secs for _, secs in plan) - 24.0) < 0.001
+    # plain sentences alternate neutral / explain; emphasis and exclamation are not plain
+    plan = service.plan_gestures(
+        "안녕하세요. 시장은 조용했습니다. 거래량은 평범했습니다. 이것은 정말 중요한 소식입니다! "
+        "다음 소식입니다. 또 다른 소식입니다. 감사합니다.", 35.0, ALL_GESTURES)
+    assert [g for g, _ in plan] == ["greet", "neutral", "explain", "point", "neutral", "explain", "closing"]
+    # English scripts classify the same way (first/last, digit, question mark)
+    plan = service.plan_gestures(
+        "Hello everyone. Sales rose 12 percent today. Why did that happen? Experts point to demand. "
+        "Thank you for watching.", 20.0, ALL_GESTURES)
+    assert [g for g, _ in plan] == ["greet", "point", "question", "neutral", "closing"]
+
+
+def test_plan_gestures_merges_splits_and_falls_back(service):
+    # no script / no duration: one neutral segment (the plain loop), or nothing
+    assert service.plan_gestures("", 10.0, ALL_GESTURES) == [("neutral", 10.0)]
+    assert service.plan_gestures(GESTURE_SCRIPT, 0, ALL_GESTURES) == []
+    # missing clips fall back (question/point -> explain -> neutral, greet/closing -> neutral)
+    plan = service.plan_gestures(GESTURE_SCRIPT, 30.0, {"explain"})
+    assert {g for g, _ in plan} <= {"neutral", "explain"}
+    assert service.plan_gestures(GESTURE_SCRIPT, 30.0, set()) == [("neutral", 30.0)]
+    # very short shares merge instead of flashing a gesture; the total still matches the audio
+    plan = service.plan_gestures("가나다라마바사. 아자차카타파하. 거너더러머버서. 어저처커터퍼허. "
+                                 "고노도로모보소. 오조초코토포호.", 3.0, ALL_GESTURES)
+    assert abs(sum(secs for _, secs in plan) - 3.0) < 0.001 and len(plan) <= 3
+    assert all(secs >= service.MIN_SEGMENT_S or len(plan) == 1 for _, secs in plan)
+    # an over-long gesture share alternates with neutral instead of looping one 4 s clip in place
+    plan = service.plan_gestures("안녕하세요. 핵심은 바로 이것입니다. 감사합니다.", 30.0, ALL_GESTURES)
+    assert [g for g, _ in plan] == ["greet", "explain", "neutral", "closing"]
+    # neighbours never repeat a gesture, whatever the script
+    for script, dur in [(GESTURE_SCRIPT, 12.0), ("안녕하세요. " + "시장은 조용했습니다. " * 8 + "감사합니다.", 40.0)]:
+        plan = service.plan_gestures(script, dur, ALL_GESTURES)
+        assert all(a != b for (a, _), (b, _) in zip(plan, plan[1:])), plan
+        assert abs(sum(secs for _, secs in plan) - dur) < 0.001
+
+
+def _gesture_files(names=("greet", "point", "explain", "question", "closing")):
+    return [("gesture_" + n, n + ".mp4", "video/mp4", FAKE_MP4) for n in names]
+
+
+def test_submit_keeps_script_and_gestures_for_loop_jobs(service, tmp_path):
+    calls = []
+    worker = _worker(service, tmp_path, runner=_fake_runner(calls))
+    with _Server(service, worker) as srv:
+        status, job = _post_job(srv.base,
+                                [("image", "loop.mp4", "video/mp4", FAKE_MP4),
+                                 ("audio", "voice.wav", "audio/wav", b"voice")] + _gesture_files(),
+                                fields={"script": GESTURE_SCRIPT})
+        assert status == 200 and job["kind"] == "video"
+        assert job["gestures"] == ["closing", "explain", "greet", "point", "question"]
+        assert _wait(srv.base, job["id"])["status"] == "succeeded"
+        # without a script, or with a still photo, the gesture parts are dropped and the job is the plain one
+        status, job2 = _post_job(srv.base,
+                                 [("image", "loop.mp4", "video/mp4", FAKE_MP4),
+                                  ("audio", "voice.wav", "audio/wav", b"voice")] + _gesture_files())
+        assert status == 200 and job2["gestures"] == []
+        assert _wait(srv.base, job2["id"])["status"] == "succeeded"
+        status, job3 = _post_job(srv.base,
+                                 [("image", "photo.png", "image/png", _image()),
+                                  ("audio", "voice.wav", "audio/wav", b"voice")] + _gesture_files(),
+                                 fields={"script": GESTURE_SCRIPT})
+        assert status == 200 and job3["gestures"] == []
+        assert _wait(srv.base, job3["id"])["status"] == "succeeded"
+    spec = calls[0]["spec"]
+    assert spec["script"] == GESTURE_SCRIPT
+    assert spec["gestures"] == {n: "gesture_%s.mp4" % n for n in ALL_GESTURES}
+    assert {"gesture_%s.mp4" % n for n in ALL_GESTURES} <= set(calls[0]["files"])
+    assert calls[1]["spec"]["gestures"] == {} and calls[2]["spec"]["gestures"] == {}
+
+
+def test_submit_validates_gesture_parts_and_script(service, tmp_path, monkeypatch):
+    worker = _worker(service, tmp_path, runner=_fake_runner([]))
+    base_files = [("image", "loop.mp4", "video/mp4", FAKE_MP4), ("audio", "voice.wav", "audio/wav", b"voice")]
+    with _Server(service, worker) as srv:
+        # unknown gesture name / a photo instead of a clip / an over-long script are 422
+        status, err = _post_job(srv.base, base_files + [("gesture_wave", "w.mp4", "video/mp4", FAKE_MP4)],
+                                fields={"script": GESTURE_SCRIPT})
+        assert status == 422 and "unknown gesture" in err["detail"]
+        status, err = _post_job(srv.base, base_files + [("gesture_greet", "g.png", "image/png", _image())],
+                                fields={"script": GESTURE_SCRIPT})
+        assert status == 422 and "must be a video" in err["detail"]
+        status, err = _post_job(srv.base, base_files + _gesture_files(), fields={"script": "가" * 2001})
+        assert status == 422 and "script is too long" in err["detail"]
+        # per-clip and total size caps are 413 (shrunk here so the test stays light)
+        monkeypatch.setattr(service, "MAX_GESTURE_BYTES", 1024)
+        status, err = _post_job(srv.base, base_files + _gesture_files(("greet",)), fields={"script": GESTURE_SCRIPT})
+        assert status == 413 and "gesture_greet: too large" in err["detail"]
+        monkeypatch.setattr(service, "MAX_GESTURE_BYTES", 20 * 1024 * 1024)
+        monkeypatch.setattr(service, "MAX_GESTURES_TOTAL_BYTES", 1024)
+        status, err = _post_job(srv.base, base_files + _gesture_files(), fields={"script": GESTURE_SCRIPT})
+        assert status == 413 and "too large in total" in err["detail"]
+
+
+def test_health_reports_gesture_readiness(service, tmp_path):
+    worker = _worker(service, tmp_path, runner=_fake_runner([]))
+    with _Server(service, worker) as srv:
+        status, health = _json_request(srv.base + "/health")
+    assert status == 200 and health["gestures"] == ["greet", "point", "explain", "question", "closing"]
+    assert health["gesture_ready"] is health["ffmpeg_ready"]
+
+
+def _color_clip(ff, path, color, size="360x480", seconds=4):
+    import subprocess
+    r = subprocess.run([ff, "-y", "-v", "error", "-f", "lavfi",
+                        "-i", "color=c=%s:size=%s:rate=24:duration=%d" % (color, size, seconds),
+                        "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)], capture_output=True, timeout=60)
+    return r.returncode == 0
+
+
+def test_gesture_assembly_orders_segments_and_matches_audio_length(service, tmp_path):
+    """Real ffmpeg: differently coloured clips assemble in plan order at 720x960/24fps for exactly the audio length."""
+    import shutil
+    import subprocess
+    import wave as wave_mod
+    ff = shutil.which("ffmpeg")
+    if ff is None or shutil.which("ffprobe") is None:
+        pytest.skip("ffmpeg/ffprobe is not installed on this machine")
+    work = tmp_path / "job"
+    work.mkdir()
+    colors = {"neutral": "gray", "greet": "red", "point": "lime", "explain": "blue",
+              "question": "yellow", "closing": "magenta"}
+    for name, color in colors.items():
+        fn = "upload.mp4" if name == "neutral" else "gesture_%s.mp4" % name
+        if not _color_clip(ff, work / fn, color):
+            pytest.skip("this ffmpeg build cannot make the test clips")
+    with wave_mod.open(str(work / "voice.wav"), "wb") as wav:      # 20 s of silence, 16 kHz mono like the worker makes
+        wav.setnchannels(1)
+        wav.setsampwidth(2)
+        wav.setframerate(16000)
+        wav.writeframes(b"\x00\x00" * 16000 * 20)
+    worker = service.MuseTalkWorker(tmp_path / "jobs", tmp_path / "MuseTalk", Path(ff).parent)
+    spec = {"kind": "video", "media": "upload.mp4", "audio": "audio.wav", "fps": 24, "bitrate": "", "batch_size": 8,
+            "script": GESTURE_SCRIPT, "gestures": {n: "gesture_%s.mp4" % n for n in ALL_GESTURES}}
+    base = worker._assemble_gesture_base(Path(ff), work, spec, work / "voice.wav", work / "prepare.log")
+    assert base == work / "in_gesture.mp4" and base.stat().st_size > 0
+    probe = json.loads(subprocess.run(
+        ["ffprobe", "-v", "error", "-show_entries", "format=duration",
+         "-show_entries", "stream=width,height,r_frame_rate,nb_frames,pix_fmt", "-of", "json", str(base)],
+        capture_output=True, text=True, timeout=60).stdout)
+    stream = probe["streams"][0]
+    assert (stream["width"], stream["height"], stream["pix_fmt"]) == (720, 960, "yuv420p")
+    assert stream["r_frame_rate"] == "24/1" and int(stream["nb_frames"]) == 20 * 24
+    assert abs(float(probe["format"]["duration"]) - 20.0) < 0.05
+    plan = json.loads((work / "gesture_plan.json").read_text(encoding="utf-8"))["plan"]
+    assert [p["gesture"] for p in plan] == ["greet", "point", "question", "explain", "neutral", "closing"]
+    want_rgb = {"red": (255, 0, 0), "lime": (0, 255, 0), "yellow": (255, 255, 0),
+                "blue": (0, 0, 255), "gray": (128, 128, 128), "magenta": (255, 0, 255)}
+    at = 0.0
+    for seg in plan:
+        mid = at + seg["seconds"] / 2
+        at += seg["seconds"]
+        raw = subprocess.run([ff, "-v", "error", "-ss", "%.3f" % mid, "-i", str(base), "-frames:v", "1",
+                              "-vf", "scale=1:1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"],
+                             capture_output=True, timeout=60).stdout
+        got, want = tuple(raw[:3]), want_rgb[colors[seg["gesture"]]]
+        assert all(abs(g - w) < 40 for g, w in zip(got, want)), (seg, mid, got, want)
+    # fallback: no gestures, or a corrupt clip, assembles nothing and the caller keeps the plain loop
+    assert worker._assemble_gesture_base(Path(ff), work, dict(spec, gestures={}), work / "voice.wav",
+                                         work / "prepare.log") is None
+    (work / "gesture_greet.mp4").write_bytes(b"not a video")
+    assert worker._assemble_gesture_base(Path(ff), work, spec, work / "voice.wav", work / "prepare.log") is None
+
+
+def test_run_muse_uses_assembled_gesture_base(service, tmp_path, monkeypatch):
+    """End to end prepare step: a gesture job hands MuseTalk in_gesture.mp4; inference itself is unchanged."""
+    import shutil
+    import subprocess
+    ff = shutil.which("ffmpeg")
+    if ff is None:
+        pytest.skip("ffmpeg is not installed on this machine")
+    work = tmp_path / "jobs" / ("9" * 32)
+    work.mkdir(parents=True)
+    if not _color_clip(ff, work / "upload.mp4", "gray", seconds=8):
+        pytest.skip("this ffmpeg build cannot make the test clips")
+    for name in ALL_GESTURES:
+        assert _color_clip(ff, work / ("gesture_%s.mp4" % name), "red")
+    subprocess.run([ff, "-y", "-v", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=12",
+                    str(work / "audio.wav")], check=True, capture_output=True, timeout=60)
+    real_run = service.run_command
+
+    def fake_run(cmd, cwd=None, env=None, log=None, on_progress=None, timeout=None):
+        cmd = [str(c) for c in cmd]
+        if "-m" in cmd and "scripts.inference" in cmd:
+            out_dir = Path(cmd[cmd.index("--result_dir") + 1]) / "v15"
+            out_dir.mkdir(parents=True, exist_ok=True)
+            name = re.search(r'result_name:\s*"([^"]+)"',
+                             Path(cmd[cmd.index("--inference_config") + 1]).read_text(encoding="utf-8")).group(1)
+            (out_dir / name).write_bytes(FAKE_MP4)
+            return 0
+        return real_run(cmd, cwd=cwd, env=env, log=log, on_progress=on_progress, timeout=timeout)
+
+    monkeypatch.setattr(service, "run_command", fake_run)
+    worker = service.MuseTalkWorker(tmp_path / "jobs", tmp_path / "MuseTalk", Path(ff).parent)
+    spec = {"kind": "video", "media": "upload.mp4", "audio": "audio.wav", "fps": 24, "bitrate": "", "batch_size": 8,
+            "script": GESTURE_SCRIPT, "gestures": {n: "gesture_%s.mp4" % n for n in ALL_GESTURES}}
+    out = worker._run_muse("9" * 32, work, spec, lambda stage, pct: None)
+    assert out == work / "out.mp4"
+    cfg = (work / "inference.yaml").read_text(encoding="utf-8")
+    assert 'video_path: "%s"' % (work / "in_gesture.mp4").as_posix() in cfg
+    assert (work / "gesture_plan.json").is_file()
+
+
+def test_announcer_manifest_gesture_maps(service):
+    items = _manifest()
+    by_id = {x["id"]: x for x in items}
+    prefixes = {"cg17_front": "cg17_dain", "cg10_front": "cg10_yujin", "cg12_front": "cg12_hayeon",
+                "cg13_front": "cg13_dana", "cg14_front": "cg14_yurim"}
+    for card, prefix in prefixes.items():
+        assert by_id[card]["gestures"] == {
+            g: "assets/announcers/%s_%s_4s.mp4.b64" % (prefix, g)
+            for g in ("greet", "point", "explain", "question", "closing")}, card
+        assert by_id[card]["loop"].endswith("_front_loop_8s.mp4.b64")   # the loop stays as the neutral fallback
+    for x in items:
+        if x["id"] not in prefixes:
+            assert "gestures" not in x, x["id"]      # only the five frontal cards carry gesture clips
+    # the asset files land in a separate step: absent is fine, partial is not, present files must be real MP4s
+    refs = [ref for x in items for ref in (x.get("gestures") or {}).values()]
+    assert len(refs) == 25
+    present = [ref for ref in refs if (SITE / ref).is_file()]
+    assert present in ([], refs), ("partial gesture asset set", sorted(set(refs) - set(present)))
+    for ref in present:
+        raw = base64.b64decode((SITE / ref).read_text(encoding="ascii"))
+        assert 10_000 < len(raw) < 2_000_000 and raw[4:8] == b"ftyp", ref
+
+
+@pytest.mark.parametrize("path", [KO, EN], ids=["ko", "en"])
+def test_pages_wire_script_gestures_with_loop_fallback(path):
+    s = path.read_text(encoding="utf-8")
+    script = s[s.index('<script id="mtl-js">'):s.index("</script>", s.index('<script id="mtl-js">'))]
+    # setSel keeps the preset's gesture map, but only while the loop video (not the still fallback) is selected
+    assert "gestures:(preset&&kind==='video'&&preset.gestures)?preset.gestures:null" in script
+    # gestures ride along only when the voice came from this script; uploaded audio keeps the plain loop job
+    assert "function gestureParts(){" in script
+    assert "if(!script||audioFrom!=='tts'||!sel||sel.kind!=='video'||!sel.gestures) return Promise.resolve(null);" in script
+    assert "var names=['greet','point','explain','question','closing']" in script
+    assert "blobOf(sel.gestures[n],'video/mp4')" in script
+    assert ".catch(function(){return null});" in script          # gesture fetch failure -> loop-only fallback
+    assert "fd.append('script',g.script);" in script
+    assert "fd.append('gesture_'+part[0],part[1],sel.presetId+'_'+part[0]+'.mp4')" in script
+
+
+def test_mtl_script_is_identical_in_both_languages():
+    def mtl(path):
+        s = path.read_text(encoding="utf-8")
+        return s[s.index('<script id="mtl-js">'):s.index("</script>", s.index('<script id="mtl-js">'))]
+    assert mtl(KO) == mtl(EN)

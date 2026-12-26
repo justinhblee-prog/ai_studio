@@ -1,7 +1,7 @@
 {
   "version": 1,
   "updated": "2026-12-26",
-  "note": "Video Studio AI announcer library (site/ko|en/studio-video.html, section #lipsync). Paths start with '/' at the site root, otherwise they are relative to site/. One click on a card selects the item and auto-satisfies the rights checkbox (every item is in-house AI-generated). To turn a card into a loop-video card, set \"loop\" to an .mp4/.webm/.mov path: the card then shows the Loop video badge and the loop is used instead of the still image (the still stays as its poster). Items without \"loop\" are still photos. \"thumb\" is optional (falls back to \"image\"). \"voice\" is a preset id from voices.json suggested for that announcer. Loop files ending in .mp4.b64 are base64 text copies of the MP4 (decoded in the browser by blobOf); replacing one with a plain .mp4 and updating \"loop\" also works. Frontal-card thumbs ending in .webp.b64 are base64 text copies of a WebP frame taken from that card's frontal loop (decoded by blobOf in annPane), so the frontal cards show a frontal photo instead of the original card photo.",
+  "note": "Video Studio AI announcer library (site/ko|en/studio-video.html, section #lipsync). Paths start with '/' at the site root, otherwise they are relative to site/. One click on a card selects the item and auto-satisfies the rights checkbox (every item is in-house AI-generated). To turn a card into a loop-video card, set \"loop\" to an .mp4/.webm/.mov path: the card then shows the Loop video badge and the loop is used instead of the still image (the still stays as its poster). Items without \"loop\" are still photos. \"thumb\" is optional (falls back to \"image\"). \"voice\" is a preset id from voices.json suggested for that announcer. Loop files ending in .mp4.b64 are base64 text copies of the MP4 (decoded in the browser by blobOf); replacing one with a plain .mp4 and updating \"loop\" also works. Frontal-card thumbs ending in .webp.b64 are base64 text copies of a WebP frame taken from that card's frontal loop (decoded by blobOf in annPane), so the frontal cards show a frontal photo instead of the original card photo. Frontal cards may carry a \"gestures\" map (greet/point/explain/question/closing -> silent 4 s 720x960 24 fps clips, neutral pose at both ends, .mp4.b64 like the loops): with a script the worker assembles the base video per sentence from those clips and the loop (\"loop\" stays the neutral fallback). Older pages ignore \"gestures\" and keep using the loop alone.",
   "items": [
     {
       "id": "seoa_3d",
@@ -66,6 +66,13 @@
       "image": "/_blob/225274afa34a28e141ba716402396655",
       "thumb": "assets/announcers/cg17_dain_front_thumb.webp.b64",
       "loop": "assets/announcers/cg17_dain_front_loop_8s.mp4.b64",
+      "gestures": {
+        "greet": "assets/announcers/cg17_dain_greet_4s.mp4.b64",
+        "point": "assets/announcers/cg17_dain_point_4s.mp4.b64",
+        "explain": "assets/announcers/cg17_dain_explain_4s.mp4.b64",
+        "question": "assets/announcers/cg17_dain_question_4s.mp4.b64",
+        "closing": "assets/announcers/cg17_dain_closing_4s.mp4.b64"
+      },
       "fps": 24,
       "voice": "dain",
       "origin": "ai-generated",
@@ -102,6 +109,13 @@
       "image": "/_blob/7d1fccdb67671c54811acd032b11f493",
       "thumb": "assets/announcers/cg10_yujin_front_thumb.webp.b64",
       "loop": "assets/announcers/cg10_yujin_front_loop_8s.mp4.b64",
+      "gestures": {
+        "greet": "assets/announcers/cg10_yujin_greet_4s.mp4.b64",
+        "point": "assets/announcers/cg10_yujin_point_4s.mp4.b64",
+        "explain": "assets/announcers/cg10_yujin_explain_4s.mp4.b64",
+        "question": "assets/announcers/cg10_yujin_question_4s.mp4.b64",
+        "closing": "assets/announcers/cg10_yujin_closing_4s.mp4.b64"
+      },
       "fps": 24,
       "voice": "yujin",
       "origin": "ai-generated",
@@ -138,6 +152,13 @@
       "image": "/_blob/65c37eeded423cb9a43274266e296bd7",
       "thumb": "assets/announcers/cg12_hayeon_front_thumb.webp.b64",
       "loop": "assets/announcers/cg12_hayeon_front_loop_8s.mp4.b64",
+      "gestures": {
+        "greet": "assets/announcers/cg12_hayeon_greet_4s.mp4.b64",
+        "point": "assets/announcers/cg12_hayeon_point_4s.mp4.b64",
+        "explain": "assets/announcers/cg12_hayeon_explain_4s.mp4.b64",
+        "question": "assets/announcers/cg12_hayeon_question_4s.mp4.b64",
+        "closing": "assets/announcers/cg12_hayeon_closing_4s.mp4.b64"
+      },
       "fps": 24,
       "voice": "seoa",
       "origin": "ai-generated",
@@ -174,6 +195,13 @@
       "image": "/_blob/a7ed01cc342ff4fa744cddf1e1e9439e",
       "thumb": "assets/announcers/cg13_dana_front_thumb.webp.b64",
       "loop": "assets/announcers/cg13_dana_front_loop_8s.mp4.b64",
+      "gestures": {
+        "greet": "assets/announcers/cg13_dana_greet_4s.mp4.b64",
+        "point": "assets/announcers/cg13_dana_point_4s.mp4.b64",
+        "explain": "assets/announcers/cg13_dana_explain_4s.mp4.b64",
+        "question": "assets/announcers/cg13_dana_question_4s.mp4.b64",
+        "closing": "assets/announcers/cg13_dana_closing_4s.mp4.b64"
+      },
       "fps": 24,
       "voice": "dana",
       "origin": "ai-generated",
@@ -210,6 +238,13 @@
       "image": "/_blob/ff81082d86ada500d9f95459b45d843c",
       "thumb": "assets/announcers/cg14_yurim_front_thumb.webp.b64",
       "loop": "assets/announcers/cg14_yurim_front_loop_8s.mp4.b64",
+      "gestures": {
+        "greet": "assets/announcers/cg14_yurim_greet_4s.mp4.b64",
+        "point": "assets/announcers/cg14_yurim_point_4s.mp4.b64",
+        "explain": "assets/announcers/cg14_yurim_explain_4s.mp4.b64",
+        "question": "assets/announcers/cg14_yurim_question_4s.mp4.b64",
+        "closing": "assets/announcers/cg14_yurim_closing_4s.mp4.b64"
+      },
       "fps": 24,
       "voice": "dana",
       "origin": "ai-generated",

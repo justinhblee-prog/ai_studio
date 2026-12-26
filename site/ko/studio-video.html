@@ -388,7 +388,7 @@ function pickLib(x){
   }).catch(function(){ mmsg(T('라이브러리 사진을 불러오지 못했습니다. 다른 사진을 골라 주세요.','Could not load that library photo. Try another one.')); });
 }
 function setSel(blob,name,kind,label,libId,preset){
-  sel={blob:blob,name:name,kind:kind,label:label||name,libId:libId||'',presetId:preset?preset.id:'',generated:!!(preset&&preset.origin==='ai-generated')};
+  sel={blob:blob,name:name,kind:kind,label:label||name,libId:libId||'',presetId:preset?preset.id:'',generated:!!(preset&&preset.origin==='ai-generated'),gestures:(preset&&kind==='video'&&preset.gestures)?preset.gestures:null};
   var pv=$('mtl-pv'); pv.innerHTML=''; var u=URL.createObjectURL(blob);
   var med;
   if(kind==='video'){ med=document.createElement('video'); med.muted=true; med.loop=true; med.autoplay=true; med.playsInline=true; med.controls=true; }
@@ -580,17 +580,31 @@ $('mtl-audio').onchange=function(){
 
 /* ---- 3 · run the job ---- */
 function ensureEngine(){ return fetch('/__engine/musetalk',{headers:{'X-Ais-Demo':'1'}}).then(function(r){return r.json()}).catch(function(){return {ok:false}}); }
+function gestureParts(){
+  /* script-matched gestures: only for a frontal card (preset.gestures) whose voice came from this script;
+     an uploaded audio file keeps the plain loop job, and any gesture fetch failure falls back to it too */
+  var script=($('mtl-script').value||'').trim();
+  if(!script||audioFrom!=='tts'||!sel||sel.kind!=='video'||!sel.gestures) return Promise.resolve(null);
+  var names=['greet','point','explain','question','closing'].filter(function(n){return sel.gestures[n]});
+  if(!names.length) return Promise.resolve(null);
+  return Promise.all(names.map(function(n){return blobOf(sel.gestures[n],'video/mp4').then(function(bl){return [n,bl]})}))
+    .then(function(parts){return {script:script,parts:parts}})
+    .catch(function(){return null});
+}
 function postJob(){
+  return gestureParts().then(function(g){
   var fd=new FormData();
   fd.append('image',sel.blob,sel.name);
   fd.append('audio',audio,audio.name);
   if(sel.kind==='image') fd.append('fps',$('mtl-fps').value);
   if($('mtl-bitrate').value) fd.append('bitrate',$('mtl-bitrate').value);
+  if(g){ fd.append('script',g.script); g.parts.forEach(function(part){ fd.append('gesture_'+part[0],part[1],sel.presetId+'_'+part[0]+'.mp4'); }); }
   return fetch('/__musetalk/jobs',{method:'POST',headers:{'X-Ais-Demo':'1'},body:fd}).then(function(r){
     return r.json().catch(function(){return {}}).then(function(j){
       if(!r.ok){ var e=new Error((j&&(j.detail||j.error))||('HTTP '+r.status)); e.status=r.status; throw e; }
       return j;
     });
+  });
   });
 }
 function startPoll(j){
