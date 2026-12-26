@@ -56,6 +56,7 @@ def test_token_is_required(env):
     {"script": "안녕", "rate": "fast"},
     {"script": "안녕", "pitch": "high"},
     {"script": "안녕", "extra": 1},
+    {"script": "a\u0000b\u202e\x07"},
 ])
 def test_invalid_input_is_refused(env, body):
     assert post(body).status_code == 422

@@ -254,6 +254,10 @@
 | `TRYON_INPUT_KIND` | tryon | error | 모델·의류 자리에 맞지 않는 항목입니다. | That item does not fit the model / garment slot. |
 | `TRYON_INPUT_NOT_FOUND` | tryon | error | 선택한 항목을 찾을 수 없습니다. | The selected item was not found. |
 | `TRYON_PUBLIC_URL_MISSING` | tryon | error | 외부 AI 서비스를 쓰기 위한 설정이 아직 없습니다. 지원팀에 문의해 주세요. | The setup for the external AI service is missing. Please contact support. |
+| `TTS_FAILED` | general | error | 음성을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요. | The voice could not be made. Please try again shortly. |
+| `TTS_INVALID` | general | error | 대본이나 목소리 입력이 올바르지 않습니다. | The script or voice input is not valid. |
+| `TTS_RATE_LIMITED` | general | limit | 음성 요청이 너무 잦습니다. 잠시 뒤 다시 시도해 주세요. | Too many voice requests. Please try again shortly. |
+| `TTS_UNAVAILABLE` | general | error | 이 서버에서는 음성 합성을 쓸 수 없습니다. | Voice synthesis is not available on this server. |
 | `UNKNOWN_PROVIDER` | provider | error | 알 수 없는 AI 서비스입니다. | Unknown AI service. |
 | `UNKNOWN_REQUEST` | general | error | 해당 요청을 찾을 수 없습니다. | That request was not found. |
 | `UNSUPPORTED_CAPABILITY` | provider | error | 이 AI 서비스가 지원하지 않는 기능입니다. | This AI service does not support that. |

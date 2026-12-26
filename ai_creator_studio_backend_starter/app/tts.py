@@ -41,6 +41,7 @@ VOICE_IDS = {
 DEFAULT_VOICE = "ko-KR-SunHiNeural"
 _RATE = re.compile(r"^([+-]?)(\d{1,3})%$")
 _PITCH = re.compile(r"^([+-]?)(\d{1,3})Hz$", re.I)
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u202a-\u202e\u2066-\u2069]")
 
 _recent: dict[str, deque] = defaultdict(deque)
 
@@ -103,6 +104,8 @@ def tts_health(user_id: str = Depends(current_user)):
 @router.post("")
 async def create_tts(body: TtsRequest, user_id: str = Depends(current_user)):
     script = body.script.strip()
+    if _CONTROL.search(script):
+        raise HTTPException(status_code=422, detail={"code": "TTS_INVALID", "message": "script contains control characters"})
     if not script:
         raise HTTPException(status_code=422, detail={"code": "TTS_INVALID", "message": "script is empty"})
     if body.voice not in VOICE_IDS:

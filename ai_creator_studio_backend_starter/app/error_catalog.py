@@ -17,6 +17,10 @@ CODES: dict[str, tuple[str, str]] = {
     # --- limits and rates
     "RATE_LIMITED": ("요청이 너무 잦습니다. 잠시 뒤 다시 시도해 주세요.", "Too many requests. Please try again shortly."),
     "ASSIST_RATE_LIMITED": ("도움말 요청이 너무 잦습니다. 잠시 뒤 다시 시도해 주세요.", "Too many assistant requests. Please try again shortly."),
+    "TTS_INVALID": ("대본이나 목소리 입력이 올바르지 않습니다.", "The script or voice input is not valid."),
+    "TTS_RATE_LIMITED": ("음성 요청이 너무 잦습니다. 잠시 뒤 다시 시도해 주세요.", "Too many voice requests. Please try again shortly."),
+    "TTS_UNAVAILABLE": ("이 서버에서는 음성 합성을 쓸 수 없습니다.", "Voice synthesis is not available on this server."),
+    "TTS_FAILED": ("음성을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.", "The voice could not be made. Please try again shortly."),
     "ASSIST_LIMIT": ("오늘 쓸 수 있는 AI 해석 횟수를 모두 썼습니다.", "Today's AI interpretation limit has been used up."),
     "DAILY_JOB_LIMIT_EXCEEDED": ("오늘 만들 수 있는 작업 수를 모두 썼습니다.", "Today's job limit for this workspace has been used up."),
     "WORKSPACE_MONTHLY_LIMIT": ("이번 달 작업공간의 작업 한도를 모두 썼습니다.", "This workspace has used its job limit for the month."),
