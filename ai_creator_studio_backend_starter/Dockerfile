@@ -1,7 +1,7 @@
 # Engine server for this PC (E-0b): API + Python 3.11 + Blender (bpy) + MakeHuman CC0 data. See docs/BLENDER_RENDER.md.
 # For a host without a GPU or Blender (Render / Railway / Fly.io) use Dockerfile.api instead: same app, no bpy (docs/EXTERNAL_DEPLOYMENT_GUIDE.md).
 FROM python:3.11-slim-bookworm
-RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends git libxi6 libxxf86vm1 libxfixes3 libxkbcommon0 libsm6 libgl1 libgomp1 libxrender1 \
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends ffmpeg git libxi6 libxxf86vm1 libxfixes3 libxkbcommon0 libsm6 libgl1 libgomp1 libxrender1 \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements.txt .

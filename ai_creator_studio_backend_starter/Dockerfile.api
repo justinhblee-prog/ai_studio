@@ -8,7 +8,7 @@
 # library and market routes work. Needed files and data live in folders (ASSET_STORAGE_DIR, ASSET_DATABASE_PATH, OUTPUT_DIR, LIBRARY_STORAGE_DIR),
 # so the host needs a disk that survives a restart (a Render disk, a Railway volume) or the data is gone on the next deploy.
 FROM python:3.12-slim-bookworm
-RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends libgomp1 \
+RUN apt-get update -qq && apt-get install -y -qq --no-install-recommends libgomp1 ffmpeg \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY requirements.txt .

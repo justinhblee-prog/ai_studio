@@ -51,4 +51,5 @@
 | `UPSCALE_EVAL.md` | 업스케일 (E-09d · 레인 3) | `app/upscale.py` — 사진 단계(`photo-steps`)의 새 연산 `upscale`(`factor_pct` 100~400, 기본 200 = 가로세로 2배 / `sharpen_pct`… |
 | `VERSIONING.md` | 버전 및 문서 관리 규칙 | / 식별자 / 형식 / 목적 / 증가 기준 / |
 | `VIDEO_MP4.md` | 실제 MP4 출력 (레인 4 · E-08a) | `ai_creator_studio_backend_starter/app/video_mp4.py` — 정지 그림 1~8장을 카메라 움직임이 있는 **실제 MP4**로 만든다. AI·외부 공급자·네트워크… |
+| `VOICE_DIFFERENTIATION.md` | 한국어 여성 목소리 차별화 (서아·다인·유진·단아) | edge-tts가 제공하는 한국어 여성 음성은 `ko-KR-SunHiNeural` 하나뿐이라, 서아·다인·유진·단아가 |
 | `WORK_ITEMS_CONTRACT.md` | 작업 항목(내 작업) 연결 계약표 — `AIS_API.work.*` ↔ 서버 `work-items` (R-069) | 서버: `/v1/workspaces/{작업공간 ID}/work-items`. 홈페이지의 `company` = 작업공간 ID. 권한은 라이브러리와 같음(읽기: 보기 이상, 쓰기: 편집자 이상, 관리자… |
