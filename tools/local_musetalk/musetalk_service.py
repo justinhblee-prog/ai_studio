@@ -20,6 +20,12 @@ API
        batch_size? 1..16, default 8 - a run that runs out of GPU memory is retried once at 4
   POST /tts (multipart/form-data) -> the spoken script as audio/mpeg (mp3)
        script  the script text, 1..2000 characters
+       preset? a voice preset id (seoa/dain/yujin/dana/...). The four Korean female presets are four
+               DIFFERENT Supertonic 3 voices (F3/F2/F4/F5, free, offline, CPU) because edge-tts offers only
+               one Korean female voice (SunHiNeural) and rate/pitch alone still sounds like the same person.
+               Without the supertonic package they fall back to SunHiNeural + a formant (timbre) shift, so
+               they still sound different. Install for the real distinct voices:
+               <venv python> -m pip install supertonic   (first run downloads the ~400 MB model)
        voice   a real edge-tts ShortName (see VOICE_PRESETS / site/assets/announcers/voices.json)
        rate?   '+0%' .. signed percent, -50%..+100% (default +0%)
        pitch?  '+0Hz' .. signed Hz, -50Hz..+50Hz (default +0Hz)
@@ -82,30 +88,44 @@ JOB_TIMEOUT = float(os.environ.get("MUSETALK_TIMEOUT", "1800"))
 TTS_TIMEOUT = float(os.environ.get("MUSETALK_TTS_TIMEOUT", "90"))
 KEEP_JOBS = 20
 
-# Script-to-voice presets (edge-tts). Every `voice` below is a real ShortName from edge_tts.list_voices() (2026-12-26):
-# ko-KR only offers SunHiNeural (f), InJoonNeural (m) and HyunsuMultilingualNeural (m), so the other Korean presets shape
-# those voices with rate/pitch. Keep in sync with site/assets/announcers/voices.json (covered by a test).
+# Script-to-voice presets. Every `voice` below is a real ShortName from edge_tts.list_voices() (2026-12-26):
+# ko-KR only offers SunHiNeural (f), InJoonNeural (m) and HyunsuMultilingualNeural (m). Shaping SunHiNeural with
+# rate/pitch alone still sounds like the same person (user complaint 2026-12-26), so the four Korean female
+# presets use four different Supertonic 3 female styles (engine="supertonic", style F3/F2/F4/F5; free, offline,
+# CPU, Korean is a primary language). `voice`/`rate`/`pitch` stay as the edge-tts fallback, and `timbre` is the
+# formant-shift factor applied to that fallback (and to the Korean male edge presets) so voices differ audibly
+# even before `pip install supertonic`. Keep in sync with site/assets/announcers/voices.json (covered by a test).
 VOICE_PRESETS = [
-    {"id": "seoa", "voice": "ko-KR-SunHiNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "f", "lang": "ko"},
-    {"id": "dain", "voice": "ko-KR-SunHiNeural", "rate": "+8%", "pitch": "+3Hz", "gender": "f", "lang": "ko"},
-    {"id": "yujin", "voice": "ko-KR-SunHiNeural", "rate": "+18%", "pitch": "+2Hz", "gender": "f", "lang": "ko"},
-    {"id": "dana", "voice": "ko-KR-SunHiNeural", "rate": "-6%", "pitch": "-2Hz", "gender": "f", "lang": "ko"},
-    {"id": "doyun", "voice": "ko-KR-InJoonNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "ko"},
-    {"id": "siu", "voice": "ko-KR-InJoonNeural", "rate": "+14%", "pitch": "+2Hz", "gender": "m", "lang": "ko"},
-    {"id": "minjae", "voice": "ko-KR-InJoonNeural", "rate": "-6%", "pitch": "-3Hz", "gender": "m", "lang": "ko"},
-    {"id": "hyunsu", "voice": "ko-KR-HyunsuMultilingualNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "ko"},
-    {"id": "jenny", "voice": "en-US-JennyNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "f", "lang": "en"},
-    {"id": "aria", "voice": "en-US-AriaNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "f", "lang": "en"},
-    {"id": "ava", "voice": "en-US-AvaMultilingualNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "f", "lang": "en"},
-    {"id": "emma", "voice": "en-US-EmmaMultilingualNeural", "rate": "+6%", "pitch": "+0Hz", "gender": "f", "lang": "en"},
-    {"id": "guy", "voice": "en-US-GuyNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "en"},
-    {"id": "andrew", "voice": "en-US-AndrewMultilingualNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "en"},
-    {"id": "brian", "voice": "en-US-BrianMultilingualNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "en"},
+    {"id": "seoa", "voice": "ko-KR-SunHiNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F3", "timbre": 1.0},
+    {"id": "dain", "voice": "ko-KR-SunHiNeural", "rate": "+8%", "pitch": "+3Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F2", "timbre": 1.09},
+    {"id": "yujin", "voice": "ko-KR-SunHiNeural", "rate": "+18%", "pitch": "+2Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F4", "timbre": 1.17},
+    {"id": "dana", "voice": "ko-KR-SunHiNeural", "rate": "-6%", "pitch": "-2Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F5", "timbre": 0.89},
+    {"id": "doyun", "voice": "ko-KR-InJoonNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "ko", "engine": "edge", "style": "", "timbre": 1.0},
+    {"id": "siu", "voice": "ko-KR-InJoonNeural", "rate": "+14%", "pitch": "+2Hz", "gender": "m", "lang": "ko", "engine": "edge", "style": "", "timbre": 1.1},
+    {"id": "minjae", "voice": "ko-KR-InJoonNeural", "rate": "-6%", "pitch": "-3Hz", "gender": "m", "lang": "ko", "engine": "edge", "style": "", "timbre": 0.9},
+    {"id": "hyunsu", "voice": "ko-KR-HyunsuMultilingualNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "ko", "engine": "edge", "style": "", "timbre": 1.0},
+    {"id": "jenny", "voice": "en-US-JennyNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "f", "lang": "en", "engine": "edge", "style": "", "timbre": 1.0},
+    {"id": "aria", "voice": "en-US-AriaNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "f", "lang": "en", "engine": "edge", "style": "", "timbre": 1.0},
+    {"id": "ava", "voice": "en-US-AvaMultilingualNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "f", "lang": "en", "engine": "edge", "style": "", "timbre": 1.0},
+    {"id": "emma", "voice": "en-US-EmmaMultilingualNeural", "rate": "+6%", "pitch": "+0Hz", "gender": "f", "lang": "en", "engine": "edge", "style": "", "timbre": 1.0},
+    {"id": "guy", "voice": "en-US-GuyNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "en", "engine": "edge", "style": "", "timbre": 1.0},
+    {"id": "andrew", "voice": "en-US-AndrewMultilingualNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "en", "engine": "edge", "style": "", "timbre": 1.0},
+    {"id": "brian", "voice": "en-US-BrianMultilingualNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "en", "engine": "edge", "style": "", "timbre": 1.0},
 ]
+PRESET_BY_ID = {p["id"]: p for p in VOICE_PRESETS}
 VOICE_IDS = {p["voice"] for p in VOICE_PRESETS}
 DEFAULT_VOICE = "ko-KR-SunHiNeural"
 MAX_SCRIPT_CHARS = 2000
 EDGE_TTS_HINT = "pip install edge-tts"
+SUPERTONIC_HINT = "pip install supertonic"
+# Supertonic 3 in this interpreter; argv = style, speed, out_wav, text. First run downloads the ~400 MB model.
+_SUPERTONIC_CODE = ("import sys\n"
+                    "from supertonic import TTS\n"
+                    "style, speed, out, text = sys.argv[1:5]\n"
+                    "tts = TTS(model='supertonic-3', auto_download=True)\n"
+                    "wav, _dur = tts.synthesize(text, voice_style=tts.get_voice_style(style), lang='ko', "
+                    "total_steps=8, speed=float(speed))\n"
+                    "tts.save_audio(wav, out)\n")
 # Runs edge_tts.Communicate(text, voice, rate=rate, pitch=pitch) in this interpreter; argv = voice, rate, pitch, out, text
 _EDGE_TTS_CODE = ("import asyncio, sys, edge_tts\n"
                   "voice, rate, pitch, out, text = sys.argv[1:6]\n"
@@ -117,6 +137,24 @@ _PCT = re.compile(rb"(\d{1,3})%")
 _RATE = re.compile(r"^([+-]?)(\d{1,3})%$")
 _PITCH = re.compile(r"^([+-]?)(\d{1,3})Hz$", re.I)
 _OUTPUT_FILTER = "scale='min(%d,iw)':'min(%d,ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2"
+
+
+def supertonic_available():
+    """True when the supertonic package is importable by this interpreter. Never raises."""
+    try:
+        return importlib.util.find_spec("supertonic") is not None
+    except Exception:
+        return False
+
+
+def timbre_filter(factor):
+    """ffmpeg filter that shifts pitch AND formants (vocal-tract size), so the same base voice sounds like a
+    different person. rubberband when the build has it; the asetrate chain is the always-available fallback."""
+    return "rubberband=pitch=%.4f:formant=shifted:pitchq=quality" % factor
+
+
+def timbre_filter_fallback(factor):
+    return "asetrate=48000*%.4f,aresample=48000,atempo=%.4f" % (factor, 1.0 / factor)
 
 
 def edge_tts_available():
@@ -372,6 +410,7 @@ class MuseTalkWorker:
                 "repo_ready": (self.repo_dir / "scripts" / "inference.py").is_file(),
                 "ffmpeg_ready": self._ffmpeg_exe() is not None,
                 "tts_ready": self.tts_runner is not None or edge_tts_available(),
+                "supertonic_ready": supertonic_available(),
                 "busy": busy, "queued": self.queue.qsize(), "jobs": n}
 
     def _ffmpeg_exe(self):
@@ -428,31 +467,52 @@ class MuseTalkWorker:
             raise ApiError(429, "busy, try again later")
         return {"id": job_id, "status": "queued", "kind": kind}
 
-    # ---- script to voice (edge-tts) -----------------------------------------------------------------------------------
-    def tts(self, script, voice, rate=None, pitch=None):
-        """Speak `script` with an edge-tts voice (rate/pitch as edge-tts takes them) and return the MP3 bytes.
+    # ---- script to voice (Supertonic Korean female voices / edge-tts) ------------------------------------------------
+    def tts(self, script, voice, rate=None, pitch=None, preset=None):
+        """Speak `script` and return the MP3 bytes.
 
-        edge-tts is optional. When it is missing the call raises ApiError(503) with the one-line install hint so the
-        worker (and the page) stays alive instead of crashing.
+        With a preset id the preset is authoritative: the four Korean female presets are four different
+        Supertonic 3 voices (F3/F2/F4/F5) when the supertonic package is installed, and fall back to
+        SunHiNeural + a formant (timbre) shift when it is not, so they never collapse back to one voice.
+        Without a preset this is the plain edge-tts call it always was.
         """
         script = (script or "").strip()
         if not script:
             raise ApiError(422, "script is required")
         if len(script) > MAX_SCRIPT_CHARS:
             raise ApiError(422, "script is too long (max %d characters)" % MAX_SCRIPT_CHARS)
+        preset = (preset or "").strip()
+        spec = None
+        if preset:
+            spec = PRESET_BY_ID.get(preset)
+            if spec is None:
+                raise ApiError(422, "preset must be one of: %s" % ", ".join(sorted(PRESET_BY_ID)))
+            voice, rate, pitch = spec["voice"], spec["rate"], spec["pitch"]
         voice = (voice or "").strip() or DEFAULT_VOICE
         if voice not in VOICE_IDS:
             raise ApiError(422, "voice must be a real edge-tts voice: %s" % ", ".join(sorted(VOICE_IDS)))
         rate, pitch = _rate_field(rate), _pitch_field(pitch)
-        if self.tts_runner is None and not edge_tts_available():
+        use_supertonic = bool(spec and spec["engine"] == "supertonic" and self.tts_runner is None
+                              and supertonic_available())
+        if not use_supertonic and self.tts_runner is None and not edge_tts_available():
             raise ApiError(503, "edge-tts is not installed on this PC. Run: %s" % EDGE_TTS_HINT)
         work = self.jobs_dir / "tts" / secrets.token_hex(8)
         work.mkdir(parents=True, exist_ok=True)
         out = work / "voice.mp3"
         try:
-            runner = self.tts_runner or self._run_edge_tts
             try:
-                runner(script, voice, rate, pitch, out)
+                if use_supertonic:
+                    wav = work / "voice.wav"
+                    self._run_supertonic(script, spec, rate, wav)
+                    self._ffmpeg_convert(wav, out, None)
+                else:
+                    runner = self.tts_runner or self._run_edge_tts
+                    runner(script, voice, rate, pitch, out)
+                    factor = float(spec["timbre"]) if spec else 1.0
+                    if factor != 1.0:
+                        shifted = work / "voice-shifted.mp3"
+                        self._ffmpeg_convert(out, shifted, factor)
+                        shifted.replace(out)
             except ApiError:
                 raise
             except Exception:
@@ -462,6 +522,32 @@ class MuseTalkWorker:
             return out.read_bytes()
         finally:
             shutil.rmtree(work, ignore_errors=True)
+
+    def _run_supertonic(self, script, spec, rate, out_wav):
+        """Supertonic 3 (style F2..F5) in this interpreter; speed follows the preset rate."""
+        speed = max(0.7, min(1.6, 1.05 * (1.0 + int(rate.rstrip("%")) / 100.0)))
+        cmd = [sys.executable, "-c", _SUPERTONIC_CODE, spec["style"], "%.3f" % speed, str(out_wav), script]
+        # first run downloads the ~400 MB model, so allow far longer than an edge-tts call
+        code = run_command(cmd, log=Path(out_wav).parent / "supertonic.log",
+                           timeout=max(self.tts_timeout, 600.0))
+        if code != 0:
+            raise RuntimeError("supertonic exited %s" % code)
+
+    def _ffmpeg_convert(self, src, dst, timbre_factor):
+        """Convert src to an MP3 at dst, applying the formant (timbre) shift when a factor is given."""
+        ff = self._ffmpeg_exe()
+        if ff is None:
+            raise RuntimeError("ffmpeg not found in %s" % self.ffmpeg_bin)
+        filters = [timbre_filter(timbre_factor)] if timbre_factor else []
+        for attempt in (filters, [timbre_filter_fallback(timbre_factor)] if timbre_factor else []):
+            cmd = [str(ff), "-y", "-v", "error", "-i", str(src)]
+            if attempt:
+                cmd += ["-af", attempt[0]]
+            cmd += ["-codec:a", "libmp3lame", "-b:a", "64k", str(dst)]
+            if run_command(cmd, log=Path(dst).parent / "ffmpeg-tts.log", timeout=120) == 0 \
+                    and Path(dst).is_file() and Path(dst).stat().st_size >= MIN_MP3_BYTES:
+                return
+        raise RuntimeError("ffmpeg voice conversion failed")
 
     def _run_edge_tts(self, script, voice, rate, pitch, out_path):
         """edge_tts.Communicate(text, voice, rate=rate, pitch=pitch).save(out) in this interpreter (stdlib worker)."""
@@ -680,7 +766,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             read_body = True
             fields, files = parse_multipart(body, ctype)
             if path == "/tts":
-                audio = self.worker.tts(fields.get("script"), fields.get("voice"), fields.get("rate"), fields.get("pitch"))
+                audio = self.worker.tts(fields.get("script"), fields.get("voice"), fields.get("rate"), fields.get("pitch"), fields.get("preset"))
                 return self._send(200, audio, "audio/mpeg", {"Content-Disposition": 'inline; filename="tts.mp3"'})
             return self._json(200, self.worker.submit(fields, files))
         except ApiError as exc:

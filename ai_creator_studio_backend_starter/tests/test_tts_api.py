@@ -103,3 +103,26 @@ def test_public_page_uses_server_tts_then_browser_voice():
         assert "'/__musetalk/tts'" in page
         assert "speechSynthesis" in page
         assert "makeTTS(true)" in page
+        assert "preset:v.id" in page and "fd.append('preset',v.id)" in page
+
+
+def test_preset_korean_female_are_distinct_supertonic_voices(env, monkeypatch):
+    """seoa/dain/yujin/dana map to four different Supertonic styles, never one shared voice."""
+    assert [tts.PRESETS[i][4] for i in ("seoa", "dain", "yujin", "dana")] == ["F3", "F2", "F4", "F5"]
+    seen = []
+
+    async def fake_preset(script, preset):
+        seen.append((script, preset))
+        return MP3, "supertonic"
+
+    monkeypatch.setattr(tts, "_synthesize_preset", fake_preset)
+    r = post({"script": "안녕하세요", "preset": "yujin"})
+    assert r.status_code == 200, r.text
+    assert r.headers["x-tts-engine"] == "supertonic" and r.headers["x-tts-preset"] == "yujin"
+    assert seen == [("안녕하세요", "yujin")]
+    assert post({"script": "안녕", "preset": "nobody"}).status_code == 422
+
+
+def test_health_lists_presets(env):
+    r = client.get("/v1/tts/health", headers=auth("a"))
+    assert {"seoa", "dain", "yujin", "dana"} <= set(r.json()["presets"])

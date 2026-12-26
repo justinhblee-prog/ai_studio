@@ -142,7 +142,7 @@
  <div class="mtl-notes">
   <div data-ais-engine-conn></div>
   <p class="fine"><b>Good to know —</b> With a still photo alone only the mouth moves: head, blink and hands stay frozen. To look alive, use a <b>5–10 s loop video with natural eye, head and hand motion</b>: that motion stays and only the mouth is re-drawn to the voice (loop video recommended · the <b>Seoa 3D</b> card in the library is a loop video).</p>
-  <p class="fine"><b>Voice —</b> Script to voice uses Microsoft Edge neural voices (edge-tts). Connect the engine server (Render) and the server makes the voice file, so listening works with the home PC off. The 15 voice presets are all real edge-tts voice IDs, shaped with rate/pitch. For the home-PC worker, install one line: <span class="mtl-code">C:\dev\seoa_musetalk\venv\Scripts\python.exe -m pip install edge-tts</span></p>
+  <p class="fine"><b>Voice —</b> Script to voice uses Microsoft Edge neural voices (edge-tts). Connect the engine server (Render) and the server makes the voice file, so listening works with the home PC off. The four Korean female presets (Seoa/Dain/Yujin/Dana) are four different Supertonic 3 voices (F3/F2/F4/F5). For the home-PC worker, install one line: <span class="mtl-code">C:\dev\seoa_musetalk\venv\Scripts\python.exe -m pip install supertonic edge-tts</span> (first run downloads the ~400 MB model; before that a timbre shift keeps them distinct.)</p>
   <p class="fine"><b>License —</b> MuseTalk 1.5: code MIT · its model weights were trained on HDTF + a private dataset, so confirm the licence before commercial use (NOTICE 2 · TMElyralab/MuseTalk #431 · the face-parsing weights were trained on CelebAMask-HQ, non-commercial research only).</p>
   <p class="fine" id="mtl-off" hidden>Creating the lip-sync video works when the home PC runs the local demo server (<code>run_demo.py</code>) and the MuseTalk worker (port 8902). Listening to the voice first works without the PC once the engine server is connected; without a connection your browser voice reads the script (not saved as a file). One line: <span class="mtl-code">C:\dev\seoa_musetalk\venv\Scripts\python.exe tools\local_musetalk\musetalk_service.py</span></p>
  </div>
@@ -415,7 +415,7 @@ function voicePane(){
     var b=document.createElement('div'); b.className='mtl-vc'; b.setAttribute('role','radio'); b.setAttribute('tabindex','0'); b.setAttribute('data-vid',v.id); b.setAttribute('aria-checked',v.id===voiceId?'true':'false');
     var nm=document.createElement('b'); nm.appendChild(document.createTextNode(L(v.name)+' — '+L(v.tone))); var tag=document.createElement('i'); tag.className='mtl-vtag'; tag.textContent=vTag(v); nm.appendChild(tag); b.appendChild(nm);
     var d=document.createElement('span'); d.className='mtl-vdesc'; d.textContent=L(v.desc); b.appendChild(d);
-    var sm=document.createElement('small'); sm.textContent=v.voice+' · '+v.rate+' · '+v.pitch; b.appendChild(sm);
+    var sm=document.createElement('small'); sm.textContent=(v.engine==='supertonic'?('Supertonic '+v.style):v.voice)+' · '+v.rate+' · '+v.pitch; b.appendChild(sm);
     var pb=document.createElement('button'); pb.type='button'; pb.className='mtl-vplay'; pb.setAttribute('data-pvid',v.id); pb.setAttribute('aria-pressed','false'); pb.textContent=pvText(false); pb.title=T('이 목소리로 3~4초 샘플을 들어 봅니다','Play a 3–4 second sample of this voice');
     pb.onclick=function(ev){ ev.stopPropagation(); ev.preventDefault(); togglePreview(v); };
     b.appendChild(pb);
@@ -425,7 +425,7 @@ function voicePane(){
   });
   syncPreview();
   var cur=curVoice();
-  $('mtl-vcur').textContent = cur ? (T('선택한 목소리: ','Selected voice: ')+L(cur.name)+' — '+L(cur.tone)+' · '+cur.voice+' · '+cur.rate+' · '+cur.pitch) : (VOICES.length?'':T('목소리를 불러오는 중…','Loading voices…'));
+  $('mtl-vcur').textContent = cur ? (T('선택한 목소리: ','Selected voice: ')+L(cur.name)+' — '+L(cur.tone)+' · '+(cur.engine==='supertonic'?('Supertonic '+cur.style):cur.voice)+' · '+cur.rate+' · '+cur.pitch) : (VOICES.length?'':T('목소리를 불러오는 중…','Loading voices…'));
 }
 /* voice sample preview: static /assets/announcers/samples/<id>.mp3 from voices.json "sample" (no PC worker, no edge-tts) */
 var pvId=null;
@@ -450,6 +450,12 @@ function togglePreview(v){
   var src=v.sample?assetUrl(v.sample):('/assets/announcers/samples/'+v.id+'.mp3');
   pvId=v.id; syncPreview(); mmsg('');
   try{ a.pause(); }catch(e){}
+  if(/\.b64$/.test(src)){ /* Supertonic Korean female samples ship as .mp3.b64 text, like the loop videos */
+    blobOf(v.sample,'audio/mpeg').then(function(bl){ if(pvId!==v.id) return; a.src=URL.createObjectURL(bl);
+      var pr2=null; try{ pr2=a.play(); }catch(e){} if(pr2&&pr2.catch) pr2.catch(function(err){ if(pvId===v.id&&(!err||err.name!=='AbortError')) previewFail(); }); })
+      .catch(function(){ if(pvId===v.id) previewFail(); });
+    return;
+  }
   a.src=src;
   var pr=null; try{ pr=a.play(); }catch(e){}
   if(pr && pr.catch) pr.catch(function(err){ if(pvId===v.id && (!err || err.name!=='AbortError')) previewFail(); });
@@ -457,7 +463,7 @@ function togglePreview(v){
 $('mtl-pv-audio').onended=function(){ if(pvId!==null){ pvId=null; syncPreview(); } };
 $('mtl-pv-audio').onerror=function(){ if(pvId!==null) previewFail(); };
 $('mtl-tts-audio').addEventListener('play', function(){ if(pvId!==null) stopPreview(); });
-function ttsKey(){ var v=curVoice(); return (($('mtl-script').value||'').trim())+'|'+(v?(v.voice+v.rate+v.pitch):''); }
+function ttsKey(){ var v=curVoice(); return (($('mtl-script').value||'').trim())+'|'+(v?(v.id+v.voice+v.rate+v.pitch):''); }
 function ttsFail(err){
   $('mtl-tts-state').textContent=T('실패','Failed');
   var d=(err&&(err.detail||err.message))||'';
@@ -498,10 +504,10 @@ function makeTTS(forPreview){
   var srv=ttsServer(), tries=[];
   if(srv){ /* engine server (Render): works on the public page with the home PC off */
     var h={'Content-Type':'application/json'}; if(srv.token) h['Authorization']='Bearer '+srv.token;
-    tries.push(function(){ return ttsFetchBlob(srv.base+'/v1/tts',{method:'POST',headers:h,body:JSON.stringify({script:script,voice:v.voice,rate:v.rate,pitch:v.pitch})}); });
+    tries.push(function(){ return ttsFetchBlob(srv.base+'/v1/tts',{method:'POST',headers:h,body:JSON.stringify({script:script,voice:v.voice,rate:v.rate,pitch:v.pitch,preset:v.id})}); });
   }
   if(LIVE){ /* local run_demo.py relay to the MuseTalk worker */
-    tries.push(function(){ var fd=new FormData(); fd.append('script',script); fd.append('voice',v.voice); fd.append('rate',v.rate); fd.append('pitch',v.pitch);
+    tries.push(function(){ var fd=new FormData(); fd.append('script',script); fd.append('voice',v.voice); fd.append('rate',v.rate); fd.append('pitch',v.pitch); fd.append('preset',v.id);
       return ttsFetchBlob('/__musetalk/tts',{method:'POST',headers:{'X-Ais-Demo':'1'},body:fd}); });
   }
   var chain=Promise.reject({status:0,detail:'no tts server'});

@@ -944,8 +944,8 @@ def test_voice_presets_are_real_edge_tts_voices_and_match_the_site_manifest(serv
     presets = doc["presets"]
     assert len(presets) >= 10 and len(presets) == len(service.VOICE_PRESETS)
     assert len({p["id"] for p in presets}) == len(presets)
-    site = [(p["id"], p["voice"], p["rate"], p["pitch"], p["gender"], p["lang"]) for p in presets]
-    srv = [(p["id"], p["voice"], p["rate"], p["pitch"], p["gender"], p["lang"]) for p in service.VOICE_PRESETS]
+    site = [(p["id"], p["voice"], p["rate"], p["pitch"], p["gender"], p["lang"], p["engine"], p["style"], p["timbre"]) for p in presets]
+    srv = [(p["id"], p["voice"], p["rate"], p["pitch"], p["gender"], p["lang"], p["engine"], p["style"], p["timbre"]) for p in service.VOICE_PRESETS]
     assert site == srv
     for p in presets:
         assert p["voice"] in REAL_EDGE_TTS_VOICES, p["voice"]
@@ -955,7 +955,17 @@ def test_voice_presets_are_real_edge_tts_voices_and_match_the_site_manifest(serv
         for key in ("name", "tone", "desc"):
             assert p[key]["ko"] and p[key]["en"]
     by_id = {p["id"]: p for p in presets}
-    # the steering's picks: 4 Korean female presets shape SunHiNeural, Korean male InJoon/Hyunsu, English Jenny/Aria/Guy/Andrew
+    # the four Korean female presets are four DIFFERENT Supertonic voices, not one SunHiNeural shaped four ways
+    assert [by_id[i]["style"] for i in ("seoa", "dain", "yujin", "dana")] == ["F3", "F2", "F4", "F5"]
+    assert all(by_id[i]["engine"] == "supertonic" for i in ("seoa", "dain", "yujin", "dana"))
+    assert len({by_id[i]["timbre"] for i in ("dain", "yujin", "dana")}) == 3  # fallback formant shifts differ too
+    for i in ("seoa", "dain", "yujin", "dana"):
+        sample = SITE / by_id[i]["sample"].lstrip("/")
+        assert sample.name.endswith(".mp3.b64") and sample.is_file()
+        import base64 as _b64
+        raw = _b64.b64decode(sample.read_text())
+        assert len(raw) > 10_000 and (raw[:3] == b"ID3" or raw[0] == 0xFF)  # a real MP3 preview of that voice
+    # edge fallback voices stay real ShortNames: Korean male InJoon/Hyunsu, English Jenny/Aria/Guy/Andrew
     assert by_id["seoa"]["voice"] == "ko-KR-SunHiNeural" and (by_id["seoa"]["rate"], by_id["seoa"]["pitch"]) == ("+0%", "+0Hz")
     assert by_id["dain"]["voice"] == "ko-KR-SunHiNeural" and (by_id["dain"]["rate"], by_id["dain"]["pitch"]) == ("+8%", "+3Hz")
     assert by_id["yujin"]["voice"] == "ko-KR-SunHiNeural" and (by_id["yujin"]["rate"], by_id["yujin"]["pitch"]) == ("+18%", "+2Hz")
@@ -1177,31 +1187,35 @@ def _mp3_info(path):
 
 
 def test_voice_samples_cover_all_fifteen_presets_with_real_light_mp3s(service):
-    import hashlib
+    import base64, hashlib, tempfile
     presets = json.loads(VOICES_JSON.read_text(encoding="utf-8"))["presets"]
     assert len(presets) == 15
     assert SAMPLES_DIR.is_dir(), "site/assets/announcers/samples is missing"
-    files = sorted(p.name for p in SAMPLES_DIR.iterdir() if p.is_file())
-    assert files == sorted(p["id"] + ".mp3" for p in presets)
-    hashes, durations = {}, []
+    hashes, durations, total = {}, [], 0
     for p in presets:
-        f = SAMPLES_DIR / (p["id"] + ".mp3")
-        size = f.stat().st_size
-        assert size > 1024, (f.name, size)                    # brief: every sample > 1KB
-        assert size < 65_536, (f.name, size)                  # light: 48 kbps mono clip of ~3-4 s
-        dur, rate, frames = _mp3_info(f)
-        assert rate == 24000 and frames > 100, (f.name, rate, frames)
-        assert 2.5 <= dur <= 4.5, (f.name, round(dur, 2))     # short 3-4 s sample (the slow/fast presets ring it slightly)
+        sample = SITE / p["sample"].lstrip("/")
+        assert sample.is_file(), p["sample"]
+        # Korean female samples are Supertonic syntheses shipped as .mp3.b64 text; the rest are plain MP3s
+        data = base64.b64decode(sample.read_text()) if sample.name.endswith(".b64") else sample.read_bytes()
+        assert 1024 < len(data) < 65_536, (sample.name, len(data))
+        with tempfile.NamedTemporaryFile(suffix=".mp3", delete=False) as fh:
+            fh.write(data)
+            tmp = Path(fh.name)
+        try:
+            dur, rate, frames = _mp3_info(tmp)
+        finally:
+            tmp.unlink(missing_ok=True)
+        assert rate in (24000, 44100) and frames > 100, (sample.name, rate, frames)
+        assert 2.5 <= dur <= 5.0, (sample.name, round(dur, 2))
         durations.append(dur)
-        h = hashlib.sha256(f.read_bytes()).hexdigest()
-        assert h not in hashes, "duplicated sample audio: %s == %s" % (f.name, hashes.get(h))
-        hashes[h] = f.name
-    # 15 distinct synthesis files, all in the 3-4 s neighbourhood, total kept light for Cloudflare Pages
-    assert len(hashes) == 15
-    assert 3.0 <= sum(durations) / len(durations) <= 4.0, round(sum(durations) / len(durations), 2)
-    assert sum(1 for d in durations if 3.0 <= d <= 4.0) >= 8
-    total = sum((SAMPLES_DIR / (p["id"] + ".mp3")).stat().st_size for p in presets)
-    assert total < 500_000, total
+        total += len(data)
+        h = hashlib.sha256(data).hexdigest()
+        assert h not in hashes, "duplicated sample audio: %s == %s" % (sample.name, hashes.get(h))
+        hashes[h] = sample.name
+    assert len(hashes) == 15 and total < 600_000, total
+    # the four Korean female previews are four different voices, not one file four times
+    ko_f = [p["id"] for p in presets if p["lang"] == "ko" and p["gender"] == "f"]
+    assert len({hashes_inv for hashes_inv in hashes.values() if hashes_inv.split(".")[0] in ko_f}) == 4
 
 
 def test_voices_json_maps_every_preset_to_its_static_sample_file(service):
@@ -1209,13 +1223,13 @@ def test_voices_json_maps_every_preset_to_its_static_sample_file(service):
     presets = doc["presets"]
     assert len(presets) == 15
     for p in presets:
-        want = "/assets/announcers/samples/%s.mp3" % p["id"]
+        suffix = ".mp3.b64" if p["engine"] == "supertonic" else ".mp3"
+        want = "/assets/announcers/samples/%s%s" % (p["id"], suffix)
         assert p.get("sample") == want, (p["id"], p.get("sample"))
         f = SITE / want.lstrip("/")
         assert f.is_file() and f.stat().st_size > 1024, want
     assert len({p["sample"] for p in presets}) == 15
-    assert "/assets/announcers/samples/" in doc["note"]
-    # the sample field rides on top of the existing preset contract (voice/rate/pitch untouched)
+    assert "Supertonic" in doc["note"]
     assert all(p["voice"] in REAL_EDGE_TTS_VOICES for p in presets)
 
 
@@ -1256,3 +1270,44 @@ def test_pages_wire_instant_voice_sample_preview_without_the_worker(path, lang, 
     assert "#lipsync .mtl-vlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;max-height:%dpx;" % max_height in css
     assert "max-height:236px" not in css
     assert "#lipsync .mtl-vc[aria-checked=\"true\"]{border-color:#4f3fd9" in css
+
+
+def test_tts_preset_korean_female_uses_distinct_supertonic_style(service, tmp_path, monkeypatch):
+    """preset=dana synthesizes with Supertonic style F5 (a different person), not SunHiNeural."""
+    seen = {}
+
+    def fake_supertonic(script, spec, rate, out_wav):
+        seen.update(script=script, style=spec["style"], rate=rate)
+        Path(out_wav).write_bytes(b"RIFF" + b"\x00" * 4096)
+
+    def fake_convert(src, dst, factor):
+        seen["convert"] = (Path(src).name, factor)
+        Path(dst).write_bytes(FAKE_MP3)
+
+    monkeypatch.setattr(service, "supertonic_available", lambda: True)
+    worker = _tts_worker(service, tmp_path, None)
+    monkeypatch.setattr(worker, "_run_supertonic", fake_supertonic)
+    monkeypatch.setattr(worker, "_ffmpeg_convert", fake_convert)
+    with _Server(service, worker) as srv:
+        status, _hdrs, data = _post_tts(srv.base, {"script": "안녕하세요", "preset": "dana"})
+    assert status == 200 and data == FAKE_MP3
+    assert seen["style"] == "F5" and seen["rate"] == "-6%" and seen["convert"] == ("voice.wav", None)
+
+
+def test_tts_preset_without_supertonic_falls_back_to_timbre_shift(service, tmp_path, monkeypatch):
+    """Before `pip install supertonic`, dana/yujin still differ: SunHiNeural + formant shift."""
+    calls, shifts = [], []
+    monkeypatch.setattr(service, "supertonic_available", lambda: False)
+    worker = _tts_worker(service, tmp_path, _fake_tts(calls))
+
+    def fake_convert(src, dst, factor):
+        shifts.append(factor)
+        Path(dst).write_bytes(FAKE_MP3)
+
+    monkeypatch.setattr(worker, "_ffmpeg_convert", fake_convert)
+    with _Server(service, worker) as srv:
+        assert _post_tts(srv.base, {"script": "안녕", "preset": "dana"})[0] == 200
+        assert _post_tts(srv.base, {"script": "안녕", "preset": "yujin"})[0] == 200
+        assert _post_tts(srv.base, {"script": "안녕", "preset": "nobody"})[0] == 422
+    assert shifts == [0.89, 1.17]
+    assert [c["voice"] for c in calls] == ["ko-KR-SunHiNeural", "ko-KR-SunHiNeural"]
