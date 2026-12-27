@@ -72,6 +72,8 @@
 #lipsync .mtl-grid>.mtl-card:nth-child(2){display:flex;flex-direction:column}
 #lipsync .mtl-grid>.mtl-card:nth-child(2)>#mtl-ttspane{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
 #lipsync #mtl-ttspane[hidden]{display:none}
+#lipsync #mtl-atab-tts,#lipsync #mtl-atab-file{display:flex;flex-direction:column;align-items:center;justify-content:center;align-self:stretch;text-align:center;line-height:1.25;padding-block:7px}
+#lipsync #mtl-atab-tts .at-s,#lipsync #mtl-atab-file .at-s{display:block;white-space:nowrap}
 #lipsync #mtl-script{flex:1 1 auto;min-height:150px}
 #lipsync #mtl-out{display:block;width:100%;max-height:70vh}
 #lipsync #mtl-out[hidden]{display:none}
@@ -164,8 +166,8 @@
   <div class="mtl-card">
    <h3>2 · 음성 · 설정</h3>
    <div class="mtl-tabs" role="tablist" aria-label="음성 입력 방법">
-    <button type="button" id="mtl-atab-tts" class="chip" aria-pressed="true">대본으로 음성 만들기 (TTS)</button>
-    <button type="button" id="mtl-atab-file" class="chip" aria-pressed="false">음성 파일 올리기 (.wav / .mp3)</button>
+    <button type="button" id="mtl-atab-tts" class="chip" aria-pressed="true"><span class="at-m">대본으로 음성 만들기</span><span class="at-s">(TTS)</span></button>
+    <button type="button" id="mtl-atab-file" class="chip" aria-pressed="false"><span class="at-m">음성 파일 올리기</span><span class="at-s">(.wav / .mp3)</span></button>
    </div>
    <div id="mtl-ttspane">
     <div class="mtl-vfilt" id="mtl-vfilt" role="group" aria-label="목소리 분류"></div>
