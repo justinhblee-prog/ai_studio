@@ -1830,3 +1830,55 @@ def test_front_loops_pingpong_the_calm_frames_without_blending():
             assert mad(frames[i % 48], frames[48 - (i % 48)]) < 1.5, (card["id"], "mirror", i)   # frame p == frame 48-p: forward, straight back
         assert mad(frames[0], frames[24]) > 0.3, card["id"]                               # still moves (breath / blink / head), not a frozen frame
         assert max(mad(frames[i], frames[(i + 1) % 48]) for i in range(48)) < 4.0, card["id"]   # small steps only, no jump cut
+
+
+# --- video studio cleanup (2026-12-27): the legacy full-body try-on picker folded under the announcer cards ----------------------
+
+FOLD_OPEN = '<details class="mtl-lib-fold">'
+
+
+@pytest.mark.parametrize("path,lang", [(KO, "ko"), (EN, "en")], ids=["ko", "en"])
+def test_pages_fold_the_legacy_library_picker_closed_under_the_announcer_cards(path, lang):
+    s = path.read_text(encoding="utf-8")
+    section = s[s.index('<section id="lipsync"'):s.index("</section>", s.index('<section id="lipsync"'))]
+    css = s[s.index('<style id="mtl-css">'):s.index("</style>", s.index('<style id="mtl-css">'))]
+    # the announcer preset cards stay up top; the legacy "pick from my library" catalog sits below them in one <details>
+    assert section.count('id="mtl-ann"') == 1 and section.count(FOLD_OPEN) == 1
+    assert section.index('id="mtl-ann"') < section.index('id="mtl-annnote"') < section.index(FOLD_OPEN)
+    fold = section[section.index(FOLD_OPEN):section.index("</details>", section.index(FOLD_OPEN))]
+    # closed by default: the opening tag carries no `open` attribute
+    assert not re.search(r"<details[^>]*\bopen\b", fold)
+    # subtle summary label
+    summary = re.search(r"<summary>([^<]+)</summary>", fold).group(1)
+    assert summary == ("다른 모델·작업 결과에서 고르기" if lang == "ko" else "Pick from other models & results")
+    # the legacy heading, filter chips, grid and empty note are all inside the fold, in that order
+    for marker in ('<h4 class="mtl-subh">', 'id="mtl-chips"', 'id="mtl-lib"', 'id="mtl-libempty"'):
+        assert marker in fold, marker
+    assert fold.index('class="mtl-subh"') < fold.index('id="mtl-chips"') < fold.index('id="mtl-lib"') < fold.index('id="mtl-libempty"')
+    # nothing from the upload tab or the picked panel was swept into the fold
+    assert 'id="mtl-uppane"' not in fold and 'id="mtl-picked"' not in fold
+    # tiles crop from the top so portrait / full-body photos keep their heads when the fold is opened
+    assert "#lipsync .mtl-tile img{width:100%;aspect-ratio:1/1;object-fit:cover;object-position:center top;" in css
+    # minimal styling matching Studio tokens: tame the site-wide <details>/<summary> box inside the lip-sync card, rotate chevron on open
+    assert "#lipsync .mtl-lib-fold{margin:12px 0 0;padding:0 12px;border-radius:12px}" in css
+    assert "#lipsync .mtl-lib-fold>summary{" in css and "#lipsync .mtl-lib-fold[open]>summary::after{" in css
+
+
+def test_library_fold_markup_and_css_match_in_both_languages():
+    def fold(path):
+        s = path.read_text(encoding="utf-8")
+        i = s.index(FOLD_OPEN)
+        return s[i:s.index("</details>", i)]
+
+    a, b = fold(KO), fold(EN)
+    tags = lambda t: re.findall(r"</?[a-z0-9]+", t)
+    assert tags(a) == tags(b)                             # same element skeleton in both languages
+    ids = lambda t: re.findall(r'\sid="([^"]+)"', t)
+    assert ids(a) == ids(b) == ["mtl-chips", "mtl-lib", "mtl-libempty"]
+    assert a.count("<summary>") == b.count("<summary>") == 1
+    assert not re.search(r"<details[^>]*\bopen\b", a) and not re.search(r"<details[^>]*\bopen\b", b)   # closed by default
+
+    def css(path):
+        s = path.read_text(encoding="utf-8")
+        return s[s.index('<style id="mtl-css">'):s.index("</style>", s.index('<style id="mtl-css">'))]
+    assert css(KO) == css(EN)
