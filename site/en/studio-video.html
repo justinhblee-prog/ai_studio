@@ -59,10 +59,6 @@
 #vtabs .vtab:hover{border-color:var(--line);background:var(--chip)}
 #vtabs .vtab[aria-selected="true"]{background:var(--violet);border-color:var(--violet);color:var(--violet-ink);box-shadow:0 6px 16px color-mix(in srgb,var(--violet) 28%,transparent)}
 #vtabs .vtab:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
-.fox-toggle{grid-column:3;justify-self:end;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--muted);font:700 12.5px/1 var(--f-body);cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,border-color .15s}
-.fox-toggle:hover{border-color:var(--violet);color:var(--violet)}
-.fox-toggle[aria-pressed="true"]{background:var(--violet);border-color:var(--violet);color:var(--violet-ink)}
-.fox-toggle:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
 #vslide[hidden]{display:none!important}
 @media(max-width:760px){.vtabs-wrap{grid-template-columns:minmax(0,1fr);padding:0 8px;gap:8px}.fox-toggle{grid-column:1;justify-self:center}#vtabs{grid-column:1;justify-self:stretch;display:flex;gap:4px;padding:4px}#vtabs .vtab{flex:1 1 0;min-width:0;padding:0 8px;font-size:13px;line-height:1.2;white-space:normal;text-align:center;min-height:40px}}
 </style></head>
@@ -103,8 +99,7 @@
   <button type="button" class="vtab" id="vt-lip" role="tab" aria-selected="true" aria-controls="lipsync" data-pane="lipsync">AI Announcer Lip-sync</button>
   <button type="button" class="vtab" id="vt-slide" role="tab" aria-selected="false" aria-controls="vslide" data-pane="slideshow" tabindex="-1">Slideshow</button>
  </div>
- <button type="button" id="foxToggle" class="fox-toggle" aria-pressed="false" title="Show the desert fox guide">🦊 Desert fox guide</button>
-</div></section>
+ </div></section>
 <section id="vslide" role="tabpanel" aria-labelledby="vt-slide" hidden style="padding-block:20px 56px"><div class="wrap" style="max-width:1480px">
 <div class="mb vd">
  <div class="mb-l">
@@ -351,34 +346,8 @@ AISLIB.picker(st,{lp:h._lp||lp,style:true,regionEl:document.getElementById('cv')
   window.addEventListener('hashchange',fromHash);
   fromHash();
 
-  var fb=document.getElementById('foxToggle');
-  var TT={show:'Show the desert fox guide',hide:'Hide the desert fox guide'};
-  function foxOn(){ return !!(document.getElementById('fox')||document.getElementById('foxBack')||document.getElementById('foxPan')); }
-  function foxBtn(){ if(!fb) return; var on=foxOn(); fb.setAttribute('aria-pressed',on?'true':'false'); fb.title=on?TT.hide:TT.show; }
-  function foxStop(){
-    var prev=null,had=false;
-    try{ had=sessionStorage.getItem('ais_fox_off')!==null; prev=sessionStorage.getItem('ais_fox_off'); }catch(e){}
-    var off=document.querySelector('#foxPan .fp-off'); if(off) off.click();   /* fox.js's own cleanup clears its timers and nodes */
-    ['fox','foxBub','foxPan','foxBack'].forEach(function(id){ var n=document.getElementById(id); if(n) n.remove(); });
-    try{ if(had) sessionStorage.setItem('ais_fox_off',prev); else sessionStorage.removeItem('ais_fox_off'); }catch(e){}   /* hiding here does not switch the fox off on the other pages */
-    foxBtn();
-  }
-  function foxStart(){
-    try{ sessionStorage.removeItem('ais_fox_off'); }catch(e){}
-    function loadFox(){
-      if(window.AIS_FOX_DATA){ var f=document.createElement('script'); f.id='fox-on'; f.src='../assets/fox.js'; document.body.appendChild(f); setTimeout(foxBtn,400); return; }
-      var d=document.createElement('script'); d.id='fox-data'; d.src='../assets/fox-data.js'; d.onload=loadFox; document.body.appendChild(d);
-    }
-    var old=document.getElementById('fox-on'); if(old) old.remove();   /* a fresh script element boots the fox again */
-    loadFox();
-  }
-  if(fb){
-    fb.addEventListener('click',function(){ if(foxOn()) foxStop(); else foxStart(); });
-    document.addEventListener('click',function(e){ if(e.target&&e.target.closest&&e.target.closest('.fp-off,#foxBack')) setTimeout(foxBtn,0); },true);
-    foxBtn();
-  }
-})();
-</script><script id="vd-head">(function(){var T={ko:"미리보기",en:"Preview"};function go(n){var mc=document.querySelector(".mb.vd>.mb-c"),st=document.getElementById("vstage");if(!mc||!st){if(n<60)setTimeout(function(){go(n+1)},250);return}var h=document.getElementById("vdh");if(!h){h=document.createElement("div");h.id="vdh";h.className="dst-h";h.innerHTML="<b>"+(T[document.documentElement.lang]||T.ko)+"</b><span class=\"vdh-s\">Join photos into a short video · pick sources → set motion & length → Create</span>";mc.insertBefore(h,st)}(function mv(k){["fs-tb","wsf-btn"].forEach(function(c){var e=st.querySelector("."+c);if(e&&e.parentNode!==h)h.appendChild(e)});if(k<40)setTimeout(function(){mv(k+1)},250)})(0)}go(0)})();</script><style id="vback-css">#vbackbtn{position:absolute;left:50%;transform:translateX(-50%);top:52px;z-index:70;padding:8px 14px;border-radius:999px;border:1px solid var(--line,#d8d4ee);background:var(--chip,#fff);color:var(--ink,#222);font:600 13px/1 inherit;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.12)}#vbackbtn[hidden]{display:none}#vbackbtn:hover{background:#4f3fd9;color:#fff}</style><script id="vback">(function(){var T={"b": "\u2190 Back to editing", "v": "\u25b6 View result video"};function go(){var o=document.getElementById('out'),st=document.getElementById('vstage');if(!o||!st||document.getElementById('vbackbtn'))return;var b=document.createElement('button');b.id='vbackbtn';b.type='button';b.hidden=true;st.appendChild(b);function sync(){if(!o.hidden){b.textContent=T.b;b.hidden=false}else if(o.getAttribute('src')){b.textContent=T.v;b.hidden=false}else b.hidden=true}new MutationObserver(sync).observe(o,{attributes:true,attributeFilter:['hidden','src']});b.onclick=function(){if(o.hidden){o.hidden=false;try{o.currentTime=0;o.play()}catch(e){}}else{try{o.pause()}catch(e){}o.hidden=true}sync()};document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!o.hidden&&!document.fullscreenElement)b.onclick()});var mk=document.getElementById('mk');if(mk)mk.addEventListener('click',function(){try{o.pause()}catch(e){}o.hidden=true;o.removeAttribute('src');sync()},true);sync()}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(go,0)});else setTimeout(go,0);window.addEventListener('load',function(){setTimeout(go,200)})})();</script>
+  })();
+</script><script src="../assets/fox-data.js" defer></script><script src="../assets/fox.js" defer></script><script id="vd-head">(function(){var T={ko:"미리보기",en:"Preview"};function go(n){var mc=document.querySelector(".mb.vd>.mb-c"),st=document.getElementById("vstage");if(!mc||!st){if(n<60)setTimeout(function(){go(n+1)},250);return}var h=document.getElementById("vdh");if(!h){h=document.createElement("div");h.id="vdh";h.className="dst-h";h.innerHTML="<b>"+(T[document.documentElement.lang]||T.ko)+"</b><span class=\"vdh-s\">Join photos into a short video · pick sources → set motion & length → Create</span>";mc.insertBefore(h,st)}(function mv(k){["fs-tb","wsf-btn"].forEach(function(c){var e=st.querySelector("."+c);if(e&&e.parentNode!==h)h.appendChild(e)});if(k<40)setTimeout(function(){mv(k+1)},250)})(0)}go(0)})();</script><style id="vback-css">#vbackbtn{position:absolute;left:50%;transform:translateX(-50%);top:52px;z-index:70;padding:8px 14px;border-radius:999px;border:1px solid var(--line,#d8d4ee);background:var(--chip,#fff);color:var(--ink,#222);font:600 13px/1 inherit;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.12)}#vbackbtn[hidden]{display:none}#vbackbtn:hover{background:#4f3fd9;color:#fff}</style><script id="vback">(function(){var T={"b": "\u2190 Back to editing", "v": "\u25b6 View result video"};function go(){var o=document.getElementById('out'),st=document.getElementById('vstage');if(!o||!st||document.getElementById('vbackbtn'))return;var b=document.createElement('button');b.id='vbackbtn';b.type='button';b.hidden=true;st.appendChild(b);function sync(){if(!o.hidden){b.textContent=T.b;b.hidden=false}else if(o.getAttribute('src')){b.textContent=T.v;b.hidden=false}else b.hidden=true}new MutationObserver(sync).observe(o,{attributes:true,attributeFilter:['hidden','src']});b.onclick=function(){if(o.hidden){o.hidden=false;try{o.currentTime=0;o.play()}catch(e){}}else{try{o.pause()}catch(e){}o.hidden=true}sync()};document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!o.hidden&&!document.fullscreenElement)b.onclick()});var mk=document.getElementById('mk');if(mk)mk.addEventListener('click',function(){try{o.pause()}catch(e){}o.hidden=true;o.removeAttribute('src');sync()},true);sync()}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(go,0)});else setTimeout(go,0);window.addEventListener('load',function(){setTimeout(go,200)})})();</script>
 <style id="vdh-css">#vdh .vdh-s{margin-left:12px;font-size:12px;font-weight:500;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto}@media(max-width:900px){#vdh .vdh-s{display:none}}</style><script id="mtl-js">
 (function(){
 var $=function(i){return document.getElementById(i)};
