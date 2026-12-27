@@ -393,8 +393,11 @@ function extOf(name,type){var m=/\.([a-z0-9]+)$/i.exec(name||''); if(m) return '
 function kindOf(name,type){var e=extOf(name,type); if(/^\.(png|jpe?g|webp|bmp)$/.test(e)) return 'image'; if(/^\.(mp4|mov|webm|m4v)$/.test(e)) return 'video'; return ''}
 function mmsg(s){$('mtl-msg').textContent=s||''}
 var VJK='ais_vid_job_v1',VSK='ais_vid_script_v1';
-function vjSave(id,t){try{localStorage.setItem(VJK,JSON.stringify({id:id,t:t}))}catch(_e){}}
-function vjClr(){try{localStorage.removeItem(VJK)}catch(_e){}}
+var RUNK='ais_vid_run_v1',_unl=false;window.addEventListener('pagehide',function(){_unl=true});
+function runSave(){try{localStorage.setItem(RUNK,JSON.stringify({t:Date.now()}))}catch(_e){}}
+function runClr(){try{localStorage.removeItem(RUNK)}catch(_e){}}
+function vjSave(id,t){runClr();try{localStorage.setItem(VJK,JSON.stringify({id:id,t:t}))}catch(_e){}}
+function vjClr(){runClr();try{localStorage.removeItem(VJK)}catch(_e){}}
 function vjGet(){try{var j=JSON.parse(localStorage.getItem(VJK)||'null');return j&&j.id&&Date.now()-j.t<60*60*1000?j:null}catch(_e){return null}}
 function setState(s){$('mtl-state').textContent=s||''}
 function fmtSize(n){return n>1048576?(n/1048576).toFixed(1)+'MB':Math.max(1,Math.round(n/1024))+'KB'}
@@ -769,7 +772,8 @@ $('mtl-go').onclick=function(){
   if(needTTS){
     busy=true; mmsg(''); $('mtl-go').disabled=true; $('mtl-out').hidden=true; $('mtl-actions').hidden=true;
     setState(T('음성 만드는 중…','Making voice…')); prog('queued',1,0);
-    makeTTS().then(function(){ busy=false; $('mtl-go').disabled=false; startJob(); }).catch(function(err){ busy=false; $('mtl-go').disabled=false; if(!(err&&err.handled)) ttsFail(err); });
+    runSave();
+    makeTTS().then(function(){ busy=false; $('mtl-go').disabled=false; startJob(); }).catch(function(err){ if(_unl) return; runClr(); busy=false; $('mtl-go').disabled=false; if(!(err&&err.handled)) ttsFail(err); });
     return;
   }
   if(!audio) return mmsg(fileTab?T('음성 파일(.wav·.mp3)을 먼저 골라 주세요.','Pick an audio file (.wav or .mp3) first.'):T('대본을 입력하거나 음성 파일을 골라 주세요.','Type a script or pick an audio file first.'));
@@ -803,6 +807,7 @@ window.addEventListener('ais-lib-changed',function(){ if(!busy) libPane(); });
 /* a lip-sync that is being made keeps running on the PC when you open another menu: pick it up again, and keep the script that was typed */
 try{var _sc=$('mtl-script'),_sv=sessionStorage.getItem(VSK);if(_sc&&_sv&&!_sc.value)_sc.value=_sv;if(_sc)_sc.addEventListener('input',function(){try{sessionStorage.setItem(VSK,_sc.value)}catch(_e){}})}catch(_e){}
 if(LIVE){var _vj=vjGet();if(_vj){$('mtl-out').hidden=true;$('mtl-actions').hidden=true;mmsg(T('만드던 영상을 이어서 기다리고 있어요. 끝나면 여기에 나타납니다.','Still waiting for the video you started. It will appear here when it is done.'));startPoll(_vj)}}
+try{if(LIVE&&!vjGet()){var _rr=JSON.parse(localStorage.getItem(RUNK)||'null');if(_rr&&Date.now()-_rr.t<10*60*1000){var _n=0,_iv=setInterval(function(){_n++;if(sel&&curVoice()&&!busy&&($('mtl-script').value||'').trim()){clearInterval(_iv);runClr();mmsg(T('음성을 만들던 중 페이지를 벗어나 처음부터 이어서 진행합니다.','You left while the voice was being made. Resuming from the start.'));$('mtl-go').onclick()}else if(_n>40){clearInterval(_iv);runClr();mmsg(T('음성을 만들던 중 페이지를 벗어나 중단됐어요. 아나운서를 고르고 다시 눌러 주세요.','Making the voice was interrupted when you left. Pick an announcer and press Create again.'))}},250)}else if(_rr){runClr()}}}catch(_e){}
 })();
 </script></body>
 </html>
