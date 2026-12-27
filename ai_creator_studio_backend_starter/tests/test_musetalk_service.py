@@ -1763,20 +1763,14 @@ def test_pages_open_on_the_lipsync_tab_with_the_slideshow_on_the_second_tab(path
 
 
 @pytest.mark.parametrize("path,lang", [(KO, "ko"), (EN, "en")], ids=["ko", "en"])
-def test_pages_hide_the_desert_fox_guide_by_default_behind_a_small_toggle(path, lang):
+def test_pages_use_the_shared_desert_fox_guide_like_other_pages(path, lang):
     s = path.read_text(encoding="utf-8")
-    # the shared fox scripts are no longer loaded on page load (other pages still use site/assets/fox.js untouched)
-    assert '<script src="../assets/fox-data.js"' not in s and '<script src="../assets/fox.js"' not in s
-    btn = re.search(r'<button[^>]*id="foxToggle"[^>]*>[^<]*</button>', s).group(0)
-    assert 'aria-pressed="false"' in btn and 'fox-toggle' in btn
-    assert ("사막여우 안내원" in btn) if lang == "ko" else ("Desert fox guide" in btn)
-    script = s[s.index('<script id="vtabs-fox-js">'):s.index("</script>", s.index('<script id="vtabs-fox-js">'))]
-    # the toggle loads the shared fox scripts on demand (data first, then fox.js) and removes the fox again on a second press
-    assert "if(foxOn()) foxStop(); else foxStart();" in script
-    assert "d.src='../assets/fox-data.js'" in script and "f.src='../assets/fox.js'" in script
-    assert "d.onload=loadFox" in script                                   # data must exist before fox.js runs
-    assert "document.querySelector('#foxPan .fp-off')" in script and "['fox','foxBub','foxPan','foxBack']" in script
-    assert 'href="../assets/fox.css"' not in s
+    # the video studio loads the same shared fox scripts as the other pages (data first, then fox.js)
+    assert '<script src="../assets/fox-data.js" defer></script>' in s
+    assert '<script src="../assets/fox.js" defer></script>' in s
+    assert s.index("fox-data.js") < s.index("../assets/fox.js")
+    # the page-specific toggle button and its on-demand loader are gone
+    assert 'id="foxToggle"' not in s and "d.src='../assets/fox-data.js'" not in s
     # fox.js and fox.css themselves are shared site assets and stay as they are
     assert (SITE / "assets" / "fox.js").is_file() and (SITE / "assets" / "fox.css").is_file()
 
@@ -1788,11 +1782,10 @@ def test_vtabs_script_is_identical_in_both_languages():
     a, b = block(KO), block(EN)
     norm = lambda t: re.sub(r"var TT=\{[^}]*\};", "var TT={};", t)
     assert norm(a) == norm(b)
-    assert "사막여우 안내원 보기" in a and "Show the desert fox guide" in b
     for p in (KO, EN):
         s = p.read_text(encoding="utf-8")
-        assert [i for i in _ids(s) if i in ("vtop", "vtabs", "vt-lip", "vt-slide", "foxToggle", "vslide", "lipsync")] == [
-            "vtop", "vtabs", "vt-lip", "vt-slide", "foxToggle", "vslide", "lipsync"]
+        assert [i for i in _ids(s) if i in ("vtop", "vtabs", "vt-lip", "vt-slide", "vslide", "lipsync")] == [
+            "vtop", "vtabs", "vt-lip", "vt-slide", "vslide", "lipsync"]
 
 
 def test_front_loops_pingpong_the_calm_frames_without_blending():
