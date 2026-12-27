@@ -392,10 +392,14 @@ var EXT={'image/png':'.png','image/jpeg':'.jpg','image/webp':'.webp','image/bmp'
 function extOf(name,type){var m=/\.([a-z0-9]+)$/i.exec(name||''); if(m) return '.'+m[1].toLowerCase(); return EXT[(type||'').toLowerCase()]||''}
 function kindOf(name,type){var e=extOf(name,type); if(/^\.(png|jpe?g|webp|bmp)$/.test(e)) return 'image'; if(/^\.(mp4|mov|webm|m4v)$/.test(e)) return 'video'; return ''}
 function mmsg(s){$('mtl-msg').textContent=s||''}
+var VJK='ais_vid_job_v1',VSK='ais_vid_script_v1';
+function vjSave(id,t){try{localStorage.setItem(VJK,JSON.stringify({id:id,t:t}))}catch(_e){}}
+function vjClr(){try{localStorage.removeItem(VJK)}catch(_e){}}
+function vjGet(){try{var j=JSON.parse(localStorage.getItem(VJK)||'null');return j&&j.id&&Date.now()-j.t<60*60*1000?j:null}catch(_e){return null}}
 function setState(s){$('mtl-state').textContent=s||''}
 function fmtSize(n){return n>1048576?(n/1048576).toFixed(1)+'MB':Math.max(1,Math.round(n/1024))+'KB'}
 function stopPoll(){if(poll){clearTimeout(poll); poll=null}}
-function fail(m){stopPoll(); busy=false; $('mtl-go').disabled=false; setState(T('실패','Failed')); mmsg(m)}
+function fail(m){vjClr(); stopPoll(); busy=false; $('mtl-go').disabled=false; setState(T('실패','Failed')); mmsg(m)}
 function stageLabel(st){return ({queued:T('대기열','Queued'),prepare:T('입력 준비','Preparing input'),inference:T('립싱크 추론','Lip-sync inference'),encode:T('MP4 마무리','Finishing MP4'),done:T('완료','Done'),failed:T('실패','Failed')})[st]||st||''}
 function prog(stage,pct,secs){$('mtl-progwrap').hidden=false; pct=Math.max(0,Math.min(100,pct|0)); $('mtl-bar').style.width=pct+'%'; $('mtl-progtxt').textContent=pct+'% · '+stageLabel(stage)+(secs!=null?(' · '+secs+'s'):'')}
 
@@ -715,7 +719,7 @@ function postJob(){
   });
 }
 function startPoll(j){
-  jobId=j.id; jobT0=Date.now(); setState(T('만드는 중…','Creating…')); poll=1;
+  jobId=j.id; jobT0=j.t||Date.now(); vjSave(jobId,jobT0); busy=true; $('mtl-go').disabled=true; setState(T('만드는 중…','Creating…')); poll=1;
   (function check(){
     fetch('/__musetalk/jobs/'+jobId).then(function(r){ return r.json().then(function(s){ return {ok:r.ok,code:r.status,s:s}; }); }).then(function(o){
       if(!poll) return;
@@ -729,6 +733,7 @@ function startPoll(j){
   })();
 }
 function finish(id,secs){
+  vjClr();
   setState(T('결과 받는 중…','Fetching result…'));
   fetch('/__musetalk/jobs/'+id+'/output').then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.blob(); }).then(function(bl){
     if(outUrl){ try{URL.revokeObjectURL(outUrl)}catch(_e){} }
@@ -795,6 +800,9 @@ tab('lib'); aTab('tts'); syncNeed();
 loadLib(); voicePane();
 if(window.AISLIB&&AISLIB.all) libPane(); else $('mtl-libempty').hidden=false;
 window.addEventListener('ais-lib-changed',function(){ if(!busy) libPane(); });
+/* a lip-sync that is being made keeps running on the PC when you open another menu: pick it up again, and keep the script that was typed */
+try{var _sc=$('mtl-script'),_sv=sessionStorage.getItem(VSK);if(_sc&&_sv&&!_sc.value)_sc.value=_sv;if(_sc)_sc.addEventListener('input',function(){try{sessionStorage.setItem(VSK,_sc.value)}catch(_e){}})}catch(_e){}
+if(LIVE){var _vj=vjGet();if(_vj){$('mtl-out').hidden=true;$('mtl-actions').hidden=true;mmsg(T('만드던 영상을 이어서 기다리고 있어요. 끝나면 여기에 나타납니다.','Still waiting for the video you started. It will appear here when it is done.'));startPoll(_vj)}}
 })();
 </script></body>
 </html>
