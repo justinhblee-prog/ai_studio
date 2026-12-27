@@ -1,0 +1,808 @@
+<!doctype html>
+<html lang="en" data-lang="en">
+<head><script>window.AISROOT=(function(){var p=location.pathname,m=p.match(/^(.*\/)(?:ko|en)\/[^\/]*$/);return m?m[1]:p.replace(/[^\/]*$/,'')})();</script><script src="../assets/blobmap.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Video Studio — AI CREATOR STUDIO</title>
+<meta name="description" content="Join images into a short video file.">
+<meta property="og:title" content="Video Studio — AI CREATOR STUDIO"><meta property="og:description" content="Join images into a short video file."><meta property="og:type" content="website">
+<meta property="og:image" content="../img/og.jpg"><meta property="og:locale" content="ko_KR"><meta name="twitter:card" content="summary_large_image">
+
+<script src="../assets/ais_engine_conn.js"></script>
+<link rel="icon" type="image/png" href="../assets/logo-96.png">
+<link rel="stylesheet" href="../assets/fonts.css">
+<link rel="stylesheet" href="../assets/style.css">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "AI CREATOR STUDIO", "inLanguage": "en"}</script>
+<script>(function(){var R=document.documentElement,t=null;function g(){var v=null;try{v=localStorage.getItem("theme")}catch(e){}if(v!=="dark"&&v!=="light"){var m=/(?:^|;)aisTheme=(dark|light)/.exec(window.name||"");v=m?m[1]:null}return v}function w(v){try{localStorage.setItem("theme",v)}catch(e){}window.name=(window.name||"").replace(/(?:^|;)aisTheme=(dark|light)/,"")+";aisTheme="+v}var q=/[?&]th=(dark|light)/.exec(location.search);t=q?q[1]:g();if(q)w(t);if(t===null){t="light";w(t)}window.__aisTheme=t;R.setAttribute("data-theme",t);try{new MutationObserver(function(){var v=window.__aisTheme;if(v&&R.getAttribute("data-theme")!==v)R.setAttribute("data-theme",v)}).observe(R,{attributes:true,attributeFilter:["data-theme"]})}catch(e){}window.addEventListener("pageshow",function(){var v=g();if(v){window.__aisTheme=v;R.setAttribute("data-theme",v)}});window.addEventListener("storage",function(e){if(e.key==="theme"&&(e.newValue==="dark"||e.newValue==="light")){window.__aisTheme=e.newValue;R.setAttribute("data-theme",e.newValue)}})})()</script>
+<script src="../assets/ais.js"></script>
+<script src="../assets/lib.js"></script>
+<script src="../assets/catalog.js"></script>
+<style id="vd-light">.mb.vd.fs-root,.fs .mb.vd{background:var(--chip)!important;border-color:var(--line)!important}.vd .vstage,.fs .vd .vstage{background:linear-gradient(180deg,var(--chip),color-mix(in srgb,var(--chip) 70%,var(--lilac)))!important;border-color:var(--line)!important}.vd .vstage canvas,.fs .vd .vstage canvas{background:transparent!important;box-shadow:0 10px 30px rgba(40,30,90,.12)}.fs .vd .vtl.fs-strip{background:var(--paper)!important;border-color:var(--line)!important}</style><style id="vd-size">body.ws-full .vd .fs-tb{margin-right:64px!important;transform:translateX(-76px)}.fs .mb.vd.fs-root{height:max(560px,min(86vh,1000px))!important}.fs .vd .vstage{padding:16px 16px 84px!important}.mb.vd>.mb-c>.pk-sel,.mb-c>.pk-sel,#vstage.pk-stage>.pk-sel,.fs-root #vstage>.pk-sel{left:auto!important;right:14px!important;top:72px!important}#vstage.pk-stage .pk-rail.pk-fan{right:96px!important}</style><style id="vd-head-css">#vdh{display:flex;align-items:center;gap:10px;flex:none;margin:0 0 8px;padding:0 4px 0 100px;position:relative;z-index:40}#vdh>b{font-size:20px;margin-right:auto}#vdh .fs-tb{position:static!important;margin:0!important;transform:none!important;display:inline-flex;gap:8px}#vdh .wsf-btn{position:static!important;margin:0!important;flex:none;white-space:nowrap}body.ws-full #vdh .wsf-btn{position:fixed!important;top:12px!important;right:16px!important;z-index:2147482000!important}body.ws-full #vdh{padding-right:150px}body.ws-full #vdh>b{display:none}</style><style id="mtl-css">#lipsync .mtl{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:18px}#lipsync .mtl-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 14px;margin-bottom:4px}#lipsync .mtl-head h2{margin:0;font-size:22px}#lipsync .mtl-tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;background:var(--chip);color:var(--ink);border:1px solid var(--line);vertical-align:middle}#lipsync .mtl-head p{margin:0;flex:1 1 320px;color:var(--muted);font-size:14px}#lipsync .mtl-grid{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);gap:16px;margin-top:12px}#lipsync .mtl-card{background:var(--chip);border:1px solid var(--line);border-radius:16px;padding:14px;min-width:0}#lipsync .mtl-card h3{margin:0 0 8px;font-size:15px}#lipsync .mtl-card p.fine+h3,#lipsync .mtl-card .row+h3{margin-top:14px}#lipsync .mtl-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;padding:4px;border:1px solid var(--line);border-radius:999px;background:var(--paper);width:fit-content;max-width:100%}#lipsync .mtl-tabs .chip{margin:0;min-height:34px;padding:0 14px;font-size:13px;font-weight:700;border-color:transparent;background:transparent;transition:background .15s,color .15s,border-color .15s;white-space:normal;text-align:center}#lipsync .mtl-tabs .chip:hover{border-color:var(--line);background:var(--chip)}#lipsync .chip[aria-pressed="true"]{background:var(--violet);border-color:var(--violet);color:var(--violet-ink)}#lipsync .mtl-tabs .chip[aria-pressed="true"]:hover{background:var(--violet);border-color:var(--violet)}#lipsync .chip:focus-visible{outline:2px solid var(--violet);outline-offset:2px}#lipsync .mtl-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:4px}#lipsync #mtl-lib{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;max-height:300px;overflow:auto;padding:2px}#lipsync .mtl-tile{border:2px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);cursor:pointer;padding:4px;display:flex;flex-direction:column;align-items:center;gap:4px;font:inherit;min-width:0}#lipsync .mtl-tile[aria-pressed="true"]{border-color:#4f3fd9;box-shadow:0 0 0 2px color-mix(in srgb,#4f3fd9,transparent 70%)}#lipsync .mtl-tile img{width:100%;aspect-ratio:1/1;object-fit:cover;object-position:center top;border-radius:8px;display:block}#lipsync .mtl-tile small{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#lipsync .mtl-picked{margin-top:10px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}#lipsync .mtl-pvmedia{width:148px;height:148px;object-fit:cover;border-radius:12px;border:1px solid var(--line);background:#000;display:block}#lipsync .mtl-picked-meta{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1 1 150px}#lipsync .mtl-picked-meta b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#lipsync .mtl-opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}#lipsync .mtl-opts .fld{margin:0}#lipsync .mtl-prog{display:flex;align-items:center;gap:10px;margin:8px 0}#lipsync .mtl-bar{flex:1;height:10px;border-radius:999px;background:var(--line);overflow:hidden}#lipsync .mtl-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4f3fd9,#8f7bff);transition:width .4s}#lipsync .mtl-prog .fine{margin:0;white-space:nowrap}#lipsync .mtl-notes{margin-top:12px;display:grid;gap:2px}#lipsync .mtl-notes .fine{margin:4px 0 0}#lipsync .mtl-code{display:inline-block;font-size:12px;background:var(--chip);border:1px solid var(--line);border-radius:8px;padding:2px 6px;word-break:break-all}#lipsync .mtl-jump{white-space:nowrap;font-weight:700;margin-left:6px}
+/* announcer library cards */
+#lipsync .mtl-ann{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin:2px 0 4px}#lipsync .mtl-annc{border:2px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);cursor:pointer;padding:0;overflow:hidden;text-align:left;font:inherit;display:flex;flex-direction:column;min-width:0}#lipsync .mtl-annc[aria-pressed="true"]{border-color:#4f3fd9;box-shadow:0 0 0 2px color-mix(in srgb,#4f3fd9,transparent 70%)}#lipsync .mtl-annimg{position:relative;display:block;aspect-ratio:4/3;background:var(--chip);overflow:hidden}#lipsync .mtl-annimg img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block}#lipsync .mtl-badge{position:absolute;left:6px;top:6px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;background:#1f1b3a;color:#fff;line-height:1.5}#lipsync .mtl-badge.loop{background:#0f7a5a}#lipsync .mtl-badge+.mtl-badge{top:30px}#lipsync .mtl-annmeta{display:flex;flex-direction:column;gap:1px;padding:6px 8px 8px;min-width:0}#lipsync .mtl-annmeta b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#lipsync .mtl-annmeta small{font-size:11px;color:var(--muted);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#lipsync .mtl-subh{margin:12px 0 6px;font-size:13px;color:var(--muted)}#lipsync .mtl-lib-fold{margin:12px 0 0;padding:0 12px;border-radius:12px}#lipsync .mtl-lib-fold>summary{min-height:40px;padding:10px 0;font-size:13px;font-weight:700;color:var(--muted)}#lipsync .mtl-lib-fold>summary:hover{color:var(--ink)}#lipsync .mtl-lib-fold>summary:focus-visible{outline:2px solid var(--violet);outline-offset:2px;border-radius:8px}#lipsync .mtl-lib-fold>summary::after{content:'\25BE';font-size:11px;color:currentColor;transition:transform .15s}#lipsync .mtl-lib-fold[open]>summary::after{content:'\25BE';transform:rotate(180deg)}#lipsync .mtl-lib-fold[open]{padding-bottom:12px}#lipsync .mtl-lib-fold .mtl-subh{margin:0 0 6px}#lipsync .mtl-lib-fold>p.fine{margin-bottom:4px}
+/* rights checkbox: reuse the site's existing rt-need shake + rtGlow pulse (assets/style.css), warning colour while unchecked */
+#lipsync label.mtl-rt{border-radius:10px;padding:6px 8px;margin:4px 0 8px;transition:background .15s,color .15s}#lipsync label.mtl-rt.mtl-need{outline:2px solid #c2410c;outline-offset:3px;background:var(--warn-bg);color:var(--warn);font-weight:700;animation:rtShake .5s ease 2,rtGlow 1.6s ease infinite}#lipsync label.mtl-rt.mtl-need input{accent-color:#c2410c;width:18px;height:18px}#lipsync label.mtl-rt.mtl-need::after{content:attr(data-need);margin-left:4px;font-weight:800;color:#c2410c;white-space:nowrap}
+/* voice presets (script to voice) */
+#lipsync .mtl-vfilt{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+#lipsync .mtl-vfilt .chip{margin:0;min-height:30px;padding:0 12px;font-size:12.5px;font-weight:700;transition:background .15s,color .15s,border-color .15s}
+#lipsync .mtl-vfilt .chip:hover{border-color:var(--violet)}
+#lipsync .mtl-vlist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:332px;overflow:auto;padding:4px;margin:0 -4px 8px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#lipsync .mtl-vc{position:relative;display:grid;grid-template-columns:18px minmax(0,1fr) auto;grid-template-areas:"check name play" "check desc play" ". meta meta";align-items:center;column-gap:8px;row-gap:1px;text-align:left;border:1.5px solid var(--line);border-radius:14px;background:var(--paper);color:var(--ink);padding:9px 11px;cursor:pointer;font:inherit;min-width:0;transition:border-color .15s,background .15s,box-shadow .15s,transform .15s}
+#lipsync .mtl-vc::before{content:"";grid-area:check;align-self:start;margin-top:2px;width:16px;height:16px;border:1.5px solid var(--line);border-radius:50%;background:var(--paper);display:grid;place-items:center;font-size:10px;font-weight:800;line-height:1;color:#fff;box-sizing:border-box}
+@media(hover:hover){#lipsync .mtl-vc:hover{border-color:color-mix(in srgb,var(--violet) 45%,var(--line));box-shadow:0 4px 14px rgba(79,63,217,.10);transform:translateY(-1px)}}
+#lipsync .mtl-vc:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+#lipsync .mtl-vc[aria-checked="true"]{border-color:var(--violet);background:linear-gradient(180deg,color-mix(in srgb,var(--violet) 8%,var(--paper)),color-mix(in srgb,var(--violet) 4%,var(--paper)));box-shadow:0 0 0 2px color-mix(in srgb,var(--violet) 22%,transparent),0 6px 16px rgba(79,63,217,.12)}
+#lipsync .mtl-vc[aria-checked="true"]::before{content:"\2713";background:var(--violet);border-color:var(--violet)}
+#lipsync .mtl-vc b{grid-area:name;display:flex;align-items:center;gap:6px;min-width:0;font-size:14px;line-height:1.35}
+#lipsync .mtl-vname{flex:none;font-weight:800}
+#lipsync .mtl-vc[aria-checked="true"] .mtl-vname{color:var(--violet)}
+#lipsync .mtl-vtone{min-width:0;font-size:12px;font-weight:600;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lipsync .mtl-vtag{font-style:normal;font-size:10px;font-weight:700;line-height:1.5;padding:0 6px;border-radius:999px;background:var(--chip);color:var(--muted);flex:none;white-space:nowrap}
+#lipsync .mtl-vc[aria-checked="true"] .mtl-vtag{background:color-mix(in srgb,var(--violet) 14%,var(--paper));color:var(--violet)}
+#lipsync .mtl-vdesc{grid-area:desc;min-width:0;font-size:11.5px;line-height:1.4;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lipsync .mtl-vc small{grid-area:meta;min-width:0;font-family:var(--f-mono);font-size:10px;line-height:1.4;color:var(--muted);opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#lipsync .mtl-vplay{grid-area:play;align-self:center;margin:0;border:1px solid var(--line);border-radius:999px;background:var(--chip);color:var(--ink);font:inherit;font-size:11px;font-weight:700;line-height:1;min-height:30px;padding:0 10px;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,border-color .15s}
+#lipsync .mtl-vplay:hover{border-color:var(--violet);color:var(--violet);background:var(--paper)}
+#lipsync .mtl-vplay:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+#lipsync .mtl-vplay[aria-pressed="true"]{background:var(--violet);border-color:var(--violet);color:var(--violet-ink)}
+#lipsync #mtl-script{width:100%;margin:2px 0 6px}
+#lipsync #mtl-tts-audio{display:block;width:100%;margin:6px 0}
+#lipsync #mtl-vcur{margin:0 0 8px;padding:7px 11px;border:1px solid color-mix(in srgb,var(--violet) 25%,var(--line));border-radius:10px;background:color-mix(in srgb,var(--violet) 6%,var(--paper));color:var(--ink);font-size:12.5px;line-height:1.5;overflow-wrap:anywhere}
+/* room below the notes for the fixed bottom widgets: 100% + fit zoom bar (bottom 140px, left), fox mascot + bubble (bottom right) and the command bar */
+/* !important beats the app shell's .appmain section{padding-bottom:12px!important} so the room below the notes really exists */#lipsync{padding-bottom:180px!important;scroll-margin-bottom:240px}#lipsync .mtl-notes{scroll-margin-bottom:240px}
+@media(max-width:900px){#lipsync .mtl-grid{grid-template-columns:1fr}#lipsync .mtl-opts{grid-template-columns:1fr}}@media(max-width:620px){#lipsync .mtl-vlist{grid-template-columns:1fr;max-height:308px}#lipsync .mtl-tabs{width:auto;border-radius:16px}#lipsync .mtl-tabs .chip{flex:1 1 0}}</style>
+<style id="vtabs-css">
+#vtop{padding:12px 0 2px!important;scroll-margin-top:80px}
+.vtabs-wrap{max-width:1480px;margin:0 auto;padding:0 max(20px,env(safe-area-inset-left,0px));display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px}
+#vtabs{grid-column:2;justify-self:center;display:inline-flex;gap:6px;padding:5px;border:1px solid var(--line);border-radius:999px;background:var(--paper);box-shadow:0 8px 24px rgba(20,18,40,.08);max-width:100%}
+#vtabs .vtab{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 24px;border-radius:999px;border:1px solid transparent;background:transparent;color:var(--ink);font:700 15px/1.2 var(--f-body);cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,border-color .15s,box-shadow .15s}
+#vtabs .vtab:hover{border-color:var(--line);background:var(--chip)}
+#vtabs .vtab[aria-selected="true"]{background:var(--violet);border-color:var(--violet);color:var(--violet-ink);box-shadow:0 6px 16px color-mix(in srgb,var(--violet) 28%,transparent)}
+#vtabs .vtab:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+.fox-toggle{grid-column:3;justify-self:end;display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--muted);font:700 12.5px/1 var(--f-body);cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,border-color .15s}
+.fox-toggle:hover{border-color:var(--violet);color:var(--violet)}
+.fox-toggle[aria-pressed="true"]{background:var(--violet);border-color:var(--violet);color:var(--violet-ink)}
+.fox-toggle:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+#vslide[hidden]{display:none!important}
+@media(max-width:760px){.vtabs-wrap{grid-template-columns:minmax(0,1fr);padding:0 8px;gap:8px}.fox-toggle{grid-column:1;justify-self:center}#vtabs{grid-column:1;justify-self:stretch;display:flex;gap:4px;padding:4px}#vtabs .vtab{flex:1 1 0;min-width:0;padding:0 8px;font-size:13px;line-height:1.2;white-space:normal;text-align:center;min-height:40px}}
+</style></head>
+<style id="mtl-3col">/* model | voice + settings + make | result */
+#lipsync .mtl-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1.2fr);align-items:start}
+#lipsync #mtl-c1 .mtl-picked{margin:0 0 10px}
+#lipsync #mtl-c1 #mtl-pv{flex:1 1 100%}
+#lipsync #mtl-c1 #mtl-pv>*{display:block;width:100%;height:auto;max-width:100%;max-height:420px;object-fit:contain;border-radius:12px;margin:0 auto}
+#lipsync #mtl-c1.folded>.mtl-tabs,#lipsync #mtl-c1.folded>#mtl-libpane,#lipsync #mtl-c1.folded>#mtl-uppane,#lipsync #mtl-c1:not(.folded) #mtl-change{display:none}
+#lipsync #mtl-ttspane:not(.vopen)>#mtl-vfilt,#lipsync #mtl-ttspane:not(.vopen)>#mtl-vlist{display:none}
+#lipsync #mtl-script{min-height:150px}
+#lipsync #mtl-out{display:block;width:100%;max-height:70vh}
+#lipsync #mtl-out[hidden]{display:none}
+#lipsync .mtl-empty{display:grid;place-items:center;min-height:320px;border:1.5px dashed var(--line);border-radius:14px;color:var(--muted);text-align:center;padding:12px}
+#lipsync #mtl-out:not([hidden])~.mtl-empty{display:none}
+@media(min-width:1200px){#lipsync #mtl-c3{position:sticky;top:76px}}
+@media(max-width:1199px){#lipsync .mtl-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.6fr)}#lipsync #mtl-c3{grid-column:1/-1}}
+@media(max-width:900px){#lipsync .mtl-grid{grid-template-columns:minmax(0,1fr)}}</style>
+<body data-app="1"><script>/*v149 깜빡임 방지*/try{if(localStorage.getItem('ais_session'))document.body.classList.add('wide','fs','fs-pending')}catch(e){}setTimeout(function(){document.body.classList.remove('fs-pending')},2500);</script>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav"><div class="wrap nav-in">
+  <a class="brand" href="index.html"><img class="blogo" src="../assets/logo-96.png" srcset="../assets/logo-96.png 1x,../assets/logo-192.png 2x" width="32" height="32" alt="">AI CREATOR STUDIO</a>
+  <ul><li><a href="about.html">About</a></li><li><a href="services.html"><svg class="ni" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>Features</a></li><li class="dd"><details><summary><svg class="ni" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7.5 12 4l8 3.5v9L12 20l-8-3.5z"/><path d="M4 7.5 12 11l8-3.5M12 11v9"/></svg>Studios</summary><div class="ddp"><a href="studio.html"><b>Photo Studio</b><span>Product photo retouching, review, lookbook</span></a><a href="tryon-studio.html"><b>Virtual Try-on</b><span>Put garments on a model</span></a><a href="character-studio.html"><b>Character Studio</b><span>Brand models and characters</span></a><a href="studio-3d.html"><b>3D Studio</b><span>3D — view and place in a scene</span></a><a href="studio-video.html"><b>Video Studio</b><span>Short video content</span></a><a href="market.html"><b>Marketplace</b><span>Share and trade templates and presets</span></a><a class="ddall" href="workspace.html">Studio home →</a></div></details></li><li><a href="pilot.html"><svg class="ni" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.4 6.8 19.2l1-5.9L3.5 9.2l5.9-.8z"/></svg>Pricing and launch info</a></li><li><a href="faq.html"><svg class="ni" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.6a2.5 2.5 0 1 1 3.6 2.2c-.8.4-1.2 1-1.2 1.8M12 16.8v.1"/></svg>FAQ</a></li><li><a href="contact.html"><svg class="ni" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="m4 7.5 8 6 8-6"/></svg>Contact</a></li>
+    <li class="keep wsq"><a href="workspace.html">Workspace</a></li><li class="keep" id="acct"><a href="login.html">Log in</a> <a class="btn btn-primary" href="signup.html" style="color:var(--violet-ink);min-height:44px;padding:8px 20px">Sign up</a></li>
+    <li class="keep"><nav class="lang" aria-label="Language"><a href="../ko/studio-video.html" lang="ko" hreflang="ko" data-set-lang="ko">KO</a><a href="../en/studio-video.html" lang="en" hreflang="en" data-set-lang="en" aria-current="true">EN</a></nav></li>
+    <li class="keep"><button class="theme" id="theme" aria-label="Change screen brightness" title="Change screen brightness"><svg class="ti" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ti-moon"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></g><g class="ti-sun"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></g></svg></button></li>
+    <li class="keep" id="opsbtn"><a class="btn btn-ghost opsb" href="ops-login.html">Operator login</a></li>
+  </ul>
+  <details class="mnav"><summary aria-label="Menu">☰</summary><div class="mpanel"><a href="about.html"><b>About</b></a><a href="services.html"><b>Features</b></a><a href="workspace.html"><b>Studios</b></a><a href="studio.html">· Photo Studio</a><a href="tryon-studio.html">· Virtual Try-on</a><a href="character-studio.html">· Character Studio</a><a href="studio-3d.html">· 3D Studio</a><a href="studio-video.html">· Video Studio</a><a href="market.html">· Marketplace</a><a href="pilot.html">Pricing and launch info</a><a href="faq.html">FAQ</a><a href="contact.html">Contact</a><a href="ops-login.html">Operator login</a></div></details>
+</div></header>
+<div class="pvband">People images on this site are AI-generated. <a href="ai-disclosure.html">Details</a></div>
+<main id="main"><div class="page-head"><div class="wrap"><div class="eyebrow">Studios</div><h1>Video Studio</h1><p>Make a short video with AI announcer lip-sync (MuseTalk 1.5) or an image slideshow.</p></div></div>
+<section id="vtop" aria-label="How to make the video"><div class="vtabs-wrap">
+ <div id="vtabs" role="tablist" aria-label="How to make the video">
+  <button type="button" class="vtab" id="vt-lip" role="tab" aria-selected="true" aria-controls="lipsync" data-pane="lipsync">AI Announcer Lip-sync</button>
+  <button type="button" class="vtab" id="vt-slide" role="tab" aria-selected="false" aria-controls="vslide" data-pane="slideshow" tabindex="-1">Slideshow</button>
+ </div>
+ <button type="button" id="foxToggle" class="fox-toggle" aria-pressed="false" title="Show the desert fox guide">🦊 Desert fox guide</button>
+</div></section>
+<section id="vslide" role="tabpanel" aria-labelledby="vt-slide" hidden style="padding-block:20px 56px"><div class="wrap" style="max-width:1480px">
+<div class="mb vd">
+ <div class="mb-l">
+  <nav class="mb-rail" id="rail" role="tablist" aria-label="Category"></nav>
+  <div class="mb-pan" id="pans"></div>
+ </div>
+ <div class="mb-c">
+  <div class="vstage" id="vstage"><canvas id="cv"></canvas><span class="ai-badge">AI Include generated images</span></div>
+  <div class="vtl" id="clips" aria-label="Timeline"></div>
+  <div class="row"><button class="btn btn-primary" id="mk" type="button" style="color:var(--violet-ink)">Create video</button><button class="btn btn-ghost" id="pv" type="button">Preview</button><span class="pill" id="vst"></span></div>
+  <p class="msg" id="msg" role="status"></p>
+  <video id="out" controls hidden style="max-width:100%;border-radius:14px"></video>
+  <div class="row"><button class="btn btn-ghost sm" id="dl" type="button" hidden>Download video</button></div>
+ </div>
+ <aside class="mb-r">
+  <div class="mb-sh"><h3>Selections</h3><span class="fine" id="tot"></span></div>
+  <div id="sheet" class="mb-sheet"></div>
+  <p class="fine">Export is a WebM file. You may need to convert it to MP4 to upload to Instagram Reels, Shorts, and similar.</p>
+  <h3 class="dh">AI — create motion</h3>
+  <label class="fld">AI Model <select id="engine"><option value="openai">ChatGPT (OpenAI)</option><option value="gemini">Gemini (Google)</option><option value="extra1">Add another provider</option></select></label>
+  <input id="mprompt" class="wide" maxlength="200" placeholder="Describe the motion (e.g. slowly turns around and smiles)">
+  <div class="row"><button class="btn btn-ghost sm" id="aigen" type="button">Short video from the first image (AI)</button></div>
+  <p class="fine">AI sends the first image to an external AI service. Wearing photos give better results than flat-lay photos.</p>
+  <div hidden><select id="asp"><option value="9x16">9:16</option><option value="4x5">4:5</option><option value="1x1">1:1</option><option value="16x9">16:9</option></select><select id="tr"><option value="fade">fade</option><option value="slide">slide</option><option value="cut">cut</option></select><select id="zoom"><option value="in">in</option><option value="out">out</option><option value="left">left</option><option value="right">right</option><option value="up">up</option><option value="none">none</option></select></div>
+ </aside>
+</div></div></section>
+<section id="lipsync" role="tabpanel" aria-labelledby="vt-lip" style="padding-block:8px 180px"><div class="wrap" style="max-width:1480px">
+<div class="mtl" id="mtlroot">
+ <div class="mtl-head">
+  <h2>AI announcer lip-sync <span class="mtl-tag">MuseTalk 1.5</span></h2>
+  <p>Put an announcer (photo or loop video) and a voice together and the mouth is re-drawn to the voice as an MP4. Pick an announcer from the library in one click, type a script and choose a voice to make the audio as well. It runs on the home PC's GPU.</p>
+ </div>
+ <div class="mtl-grid">
+  <div class="mtl-card" id="mtl-c1">
+   <h3>1 · Announcer</h3>
+    <div class="mtl-picked" id="mtl-picked" hidden>
+    <div id="mtl-pv"></div>
+    <div class="mtl-picked-meta"><b id="mtl-name">—</b><span class="pill" id="mtl-kind"></span><span><button class="btn btn-ghost sm" id="mtl-change" type="button">Change model</button> <button class="btn btn-ghost sm" id="mtl-clear" type="button">Clear selection</button></span></div>
+   </div>
+   <div class="mtl-tabs" role="tablist" aria-label="Announcer source">
+    <button type="button" id="mtl-tab-lib" class="chip" aria-pressed="true">Announcer library</button>
+    <button type="button" id="mtl-tab-up" class="chip" aria-pressed="false">Upload a file</button>
+   </div>
+   <div id="mtl-libpane">
+    <div id="mtl-ann" class="mtl-ann" aria-label="Announcer presets"></div>
+    <p class="fine" id="mtl-annnote">Loading announcers…</p>
+    <details class="mtl-lib-fold">
+     <summary>Pick from other models & results</summary>
+     <h4 class="mtl-subh">Pick from my library</h4>
+     <div class="mtl-chips" id="mtl-chips"></div>
+     <div id="mtl-lib"></div>
+     <p class="fine" id="mtl-libempty" hidden>No photos in the library yet. Use 'Upload a file' to add one.</p>
+    </details>
+   </div>
+   <div id="mtl-uppane" hidden>
+    <label class="chk mtl-rt" data-need="Tick this box"><input type="checkbox" id="mtl-rights"> <span>I made this photo/video myself or have permission to use it</span></label>
+    <input type="file" id="mtl-file" accept="image/png,image/jpeg,image/webp,image/*,video/mp4,video/quicktime,video/webm,.mp4,.mov,.webm" hidden>
+    <button class="btn btn-ghost sm" id="mtl-pick" type="button">Upload a photo or loop video</button>
+    <p class="fine">Photo: .png · .jpg · .webp (up to 20MB) / Loop video: .mp4 · .mov · .webm (up to 100MB). Library presets are in-house AI assets and are ticked automatically; your own uploads still need this check.</p>
+   </div>
+  </div>
+  <div class="mtl-card">
+   <h3>2 · Voice and settings</h3>
+   <div class="mtl-tabs" role="tablist" aria-label="Voice input">
+    <button type="button" id="mtl-atab-tts" class="chip" aria-pressed="true">Script to voice (TTS)</button>
+    <button type="button" id="mtl-atab-file" class="chip" aria-pressed="false">Upload an audio file (.wav / .mp3)</button>
+   </div>
+   <div id="mtl-ttspane">
+    <div class="mtl-vfilt" id="mtl-vfilt" role="group" aria-label="Voice categories"></div>
+    <div id="mtl-vlist" class="mtl-vlist" role="radiogroup" aria-label="Voice presets"></div>
+    <audio id="mtl-pv-audio" preload="none" hidden></audio>
+    <p class="fine" id="mtl-vcur" role="status">Loading voices…</p>
+     <div class="row"><button class="btn btn-ghost sm" id="mtl-vchange" type="button" aria-expanded="false" aria-controls="mtl-vlist">Change voice</button></div>
+    <textarea id="mtl-script" class="wide" rows="4" maxlength="2000" placeholder="Type your script. e.g. Hello, and welcome to today's news. Here is our first story…"></textarea>
+    <div class="row">
+     <button class="btn btn-ghost sm" id="mtl-tts-mk" type="button">Listen first (TTS)</button>
+     <span class="pill" id="mtl-tts-state">Idle</span>
+    </div>
+    <audio id="mtl-tts-audio" controls hidden></audio>
+    <p class="fine" id="mtl-tts-info">Listen first, or press <b>Create lip-sync video</b> below and the script is turned into a voice and continued straight into lip-sync. 10–30 s of speech (about 150–400 characters) is recommended.</p>
+   </div>
+   <div id="mtl-filepane" hidden>
+    <div class="row">
+     <button class="btn btn-ghost sm" id="mtl-apick" type="button">Choose audio file</button>
+     <input type="file" id="mtl-audio" accept=".wav,.mp3,audio/wav,audio/mpeg" hidden>
+     <span class="pill" id="mtl-aname">Nothing chosen</span>
+    </div>
+    <p class="fine">The mouth follows the speech length. <b>.wav</b> or <b>.mp3</b> · 10–30 s recommended · up to 40MB</p>
+   </div>
+   <h3>3 · Settings</h3>
+   <div class="mtl-opts">
+    <label class="fld">Still-photo FPS <select id="mtl-fps"><option value="25" selected>25 (recommended)</option><option value="30">30</option><option value="24">24</option></select></label>
+    <label class="fld">Video quality <select id="mtl-bitrate"><option value="" selected>Auto (source quality)</option><option value="6M">High · 6 Mbps</option><option value="4M">Standard · 4 Mbps</option><option value="2M">Light · 2 Mbps</option></select></label>
+   </div>
+   <p class="fine">A loop video keeps its own frame rate.</p>
+   <div class="row"><button class="btn btn-primary" id="mtl-go" type="button" style="color:var(--violet-ink)">Create lip-sync video</button><span class="pill" id="mtl-state">Idle</span></div>
+   <div class="mtl-prog" id="mtl-progwrap" hidden><div class="mtl-bar"><i id="mtl-bar"></i></div><span class="fine" id="mtl-progtxt">0%</span></div>
+   <p class="msg" id="mtl-msg" role="status"></p>
+  </div>
+   <div class="mtl-card" id="mtl-c3">
+    <h3>Result</h3>
+    <video id="mtl-out" controls playsinline hidden style="max-width:100%;border-radius:14px;background:#000"></video>
+    <div class="mtl-empty">Your video will appear here</div>
+   <div class="row" id="mtl-actions" hidden><button class="btn btn-primary sm" id="mtl-dl" type="button" style="color:var(--violet-ink)">Download MP4</button><button class="btn btn-ghost sm" id="mtl-save" type="button">Save poster to library</button></div>
+  </div>
+ </div>
+ <div class="mtl-notes">
+  <div data-ais-engine-conn></div>
+  <p class="fine"><b>Good to know —</b> With a still photo alone only the mouth moves: head, blink and hands stay frozen. To look alive, use a <b>5–10 s loop video with natural eye, head and hand motion</b>: that motion stays and only the mouth is re-drawn to the voice (loop video recommended · the <b>Seoa 3D</b> card in the library is a loop video).</p>
+  <p class="fine"><b>Voice —</b> Script to voice uses Microsoft Edge neural voices (edge-tts). Connect the engine server (Render) and the server makes the voice file, so listening works with the home PC off. The four Korean female presets (Seoa/Dain/Yujin/Dana) are four different Supertonic 3 voices (F3/F2/F4/F5). For the home-PC worker, install one line: <span class="mtl-code">C:\dev\seoa_musetalk\venv\Scripts\python.exe -m pip install supertonic edge-tts</span> (first run downloads the ~400 MB model; before that a timbre shift keeps them distinct.)</p>
+  <p class="fine"><b>License —</b> MuseTalk 1.5: code MIT · its model weights were trained on HDTF + a private dataset, so confirm the licence before commercial use (NOTICE 2 · TMElyralab/MuseTalk #431 · the face-parsing weights were trained on CelebAMask-HQ, non-commercial research only).</p>
+  <p class="fine" id="mtl-off" hidden>Creating the lip-sync video works when the home PC runs the local demo server (<code>run_demo.py</code>) and the MuseTalk worker (port 8902). Listening to the voice first works without the PC once the engine server is connected; without a connection your browser voice reads the script (not saved as a file). One line: <span class="mtl-code">C:\dev\seoa_musetalk\venv\Scripts\python.exe tools\local_musetalk\musetalk_service.py</span></p>
+ </div>
+</div>
+</div></section>
+<script>
+(function(){
+
+var $=function(i){return document.getElementById(i)};
+if(!AIS.gate())return;
+function msg(s){$('msg').textContent=s||''}
+function noapi(){msg('This action works once the server (AI model and account) is connected. For now, the screens and input checks work.')}
+function engOK(id){return AIS.connected(id)}
+
+var imgs=[],srcs=[],cv=$('cv'),ctx=cv.getContext('2d'),blob=null,cur='src',pvT=null;
+var LIB=[['model-02','Seoyun · wearing cut'],['model-01','Doyun · wearing cut'],['card-tryon','Outfit cut'],['card-product','Product cut'],['mk-model','Model cut 2'],['model-03','Hana · wearing cut']];
+var ASP=[['9x16','Reels / Shorts 9:16'],['4x5','Feed 4:5'],['1x1','Square 1:1'],['16x9','Product page 16:9']];
+var MOT=[['in','Slow zoom in'],['out','Slow zoom out'],['left','Pan left'],['right','Pan right'],['up','Tilt up'],['none','No motion']];
+var TRN=[['fade','Smooth'],['slide','Push'],['cut','Cut']];
+var PANS=[['src','Source'],['asp','Aspect ratio'],['mot','Motion'],['trn','Transition and length'],['cap','Caption'],['story','Story']];
+var st={asp:'9x16',mot:'in',trn:'fade'};
+function sel(id,v){var e=$(id);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}
+function dims(){var a=$('asp').value.split('x');var w=+a[0],h=+a[1];var base=720;if(w>=h){return[base*(w/h)|0,base]}return[base,Math.round(base*h/w)]}
+function setSize(){var d=dims();cv.width=d[0];cv.height=d[1];cv.style.aspectRatio=d[0]+'/'+d[1];ctx.fillStyle='#111';ctx.fillRect(0,0,cv.width,cv.height);if(imgs[0])frame((function(){var i=srcs.indexOf(window.__vfocId);return i>=0?i:Math.max(0,imgs.length-1)})(),.4)}
+function cover(im,alpha,dx,k,dy){var w=cv.width,h=cv.height,s=Math.max(w/im.width,h/im.height)*k;ctx.globalAlpha=alpha;ctx.drawImage(im,(w-im.width*s)/2+dx,(h-im.height*s)/2+(dy||0),im.width*s,im.height*s);ctx.globalAlpha=1}
+function mo(u){var m=$('zoom').value,w=cv.width,h=cv.height;if(m==='in')return[1+.12*u,0,0];if(m==='out')return[1.12-.12*u,0,0];if(m==='left')return[1.12,-w*.05*u,0];if(m==='right')return[1.12,w*.05*u,0];if(m==='up')return[1.12,0,h*.05*(1-2*u)];return[1,0,0]}
+function frame(i,t){var per=+$('dur').value,u=Math.min(1,t/per),tr=$('tr').value,T=.35;var k=mo(u);ctx.fillStyle='#111';ctx.fillRect(0,0,cv.width,cv.height);
+ if(i>0&&t<T&&tr!=='cut'){var p=t/T,e=mo(1);if(tr==='fade'){cover(imgs[i-1],1,e[1],e[0],e[2]);cover(imgs[i],p,k[1],k[0],k[2])}else{cover(imgs[i-1],1,-cv.width*p,e[0],e[2]);cover(imgs[i],1,cv.width*(1-p),k[0],k[2])}}else cover(imgs[i],1,k[1],k[0],k[2]);
+ var c=(window.__caps&&window.__caps.length?window.__caps[Math.min(i,window.__caps.length-1)]:'')||$('cap').value;if(c){ctx.font='700 '+Math.round(cv.height*.045)+'px sans-serif';ctx.textAlign='center';ctx.fillStyle='rgba(0,0,0,.45)';var tw=ctx.measureText(c).width+40;ctx.fillRect((cv.width-tw)/2,cv.height*.86-cv.height*.05,tw,cv.height*.07);ctx.fillStyle='#fff';ctx.fillText(c,cv.width/2,cv.height*.86)}}
+function rail(){var r=$('rail');r.innerHTML='';PANS.forEach(function(p){var b=document.createElement('button');b.type='button';b.id='tab-'+p[0];b.setAttribute('role','tab');b.setAttribute('aria-selected',cur===p[0]);b.className='mb-tab'+(cur===p[0]?' on':'');b.innerHTML='<span>'+p[1]+'</span>'+(p[0]==='src'&&srcs.length?'<em>'+srcs.length+'</em>':'');b.onclick=function(){cur=p[0];all()};r.appendChild(b)})}
+function tile(group,v,label,vis,on,fn){var b=document.createElement('button');b.type='button';b.setAttribute('data-v',v);b.className='opt'+(on?' on':'');b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',label);b.title=label;b.innerHTML=vis+'<small>'+label+'</small>';b.onclick=fn;return b}
+var PH='../img/model-02-480.webp';
+function aspVis(v){var a=v.split('x'),w=+a[0],h=+a[1],s=Math.min(60/w,60/h);return '<span class="pv fr"><span style="width:'+(w*s)+'px;height:'+(h*s)+'px"><img alt="" src="'+PH+'"></span></span>'}
+function motVis(v){return '<span class="pv"><img class="mo-'+v+'" alt="" src="'+PH+'"></span>'}
+function trnVis(v){return '<span class="pv tr tr-'+v+'"><img alt="" src="../img/model-02-480.webp"><img alt="" src="../img/card-tryon-480.webp"></span>'}
+function pans(){var w=$('pans');w.innerHTML='';PANS.forEach(function(p){var d=document.createElement('div');d.className='mbp';d.setAttribute('data-tab','tab-'+p[0]);d.setAttribute('role','tabpanel');d.hidden=cur!==p[0];var c=document.createElement('div');c.className='chs-g';var h=document.createElement('b');var wr=document.createElement('div');
+ if(p[0]==='src'){h.innerHTML='Add from library';c.appendChild(h);wr.className='opts opts-tile';LIB.forEach(function(l){var on=srcs.indexOf(l[0])>=0;wr.appendChild(tile('src',l[0],l[1],'<span class="pv"><img alt="" src="../img/'+l[0]+'-480.webp"></span>',on,function(){tog(l[0])}))});c.appendChild(wr);var up=document.createElement('div');up.className='row';up.innerHTML='<label class="chk"><input type="checkbox" id="rights"> <span>I made this image myself or have permission to use it</span></label><input type="file" id="files" accept="image/*" multiple hidden><button class="btn btn-ghost sm" id="pick" type="button">Upload my image</button>';c.appendChild(up);
+  var SRCF=window.__srcf||'work',ALLL=(window.AISLIB?AISLIB.all():[]).filter(function(x){return x.kind!=='3d'&&(x.full||x.src)});function wk(x){var n=x.name||'',t=(x.attrs&&x.attrs.type)||'';if(/^Photo/.test(n))return 'photo';if(/^3D/.test(n))return '3d';if(/^Character/.test(n)||t==='character')return 'char';if(t==='tryon'||/Wearing|Try-on/i.test(n))return 'tryon';if(/^Video/.test(n))return 'video';return 'etc'}
+  var my=ALLL.filter(function(x){if(SRCF==='model')return x.kind==='model';if(SRCF==='up')return x.origin==='user'||x.origin==='upload';if(x.kind!=='render')return false;return SRCF==='work'||wk(x)===SRCF});
+  var fc=document.createElement('div');fc.className='lg-sub vsrcf';[['work','All work results'],['photo','Photo'],['tryon','Try-on'],['3d','3D'],['char','Character'],['model','Model photo'],['up','Uploaded by me']].forEach(function(q){var b=document.createElement('button');b.type='button';b.className='chip';b.setAttribute('aria-pressed',SRCF===q[0]);b.textContent=q[1];b.onclick=function(){window.__srcf=q[0];pans()};fc.appendChild(b)});
+  var h2=document.createElement('b');h2.innerHTML='Made in other studios';c.appendChild(h2);c.appendChild(fc);
+  var w2=document.createElement('div');w2.className='opts opts-tile';
+  if(!my.length){var e0=document.createElement('p');e0.className='fine';e0.innerHTML='None yet. In the dock at the bottom of Photo, Try-on, and 3D, press "To video" and the result arrives here.';c.appendChild(e0)}
+  my.forEach(function(l){var key='lib:'+l.id,on=srcs.indexOf(key)>=0;w2.appendChild(tile('src',key,l.name,'<span class="pv"><img alt="" src="'+(l.src||l.full)+'"></span>',on,function(){togL(l)}))});c.appendChild(w2);/*v158 다른 Studios 결과를 맨 위로*/var _mv=[h2,fc];var _e=c.querySelector(':scope>p.fine');if(_e&&_e.previousSibling===fc)_mv.push(_e);_mv.push(w2);_mv.forEach(function(n){c.insertBefore(n,h)});h.style.marginTop='14px'}
+ if(p[0]==='asp'){h.innerHTML='Where will the video be posted';c.appendChild(h);wr.className='opts opts-tile';ASP.forEach(function(a){wr.appendChild(tile('asp',a[0],a[1],aspVis(a[0]),st.asp===a[0],function(){st.asp=a[0];sel('asp',a[0]);all()}))});c.appendChild(wr)}
+ if(p[0]==='mot'){h.innerHTML='Camera motion';c.appendChild(h);wr.className='opts opts-tile';MOT.forEach(function(a){wr.appendChild(tile('mot',a[0],a[1],motVis(a[0]),st.mot===a[0],function(){st.mot=a[0];sel('zoom',a[0]);all();play()}))});c.appendChild(wr)}
+ if(p[0]==='trn'){h.innerHTML='Scene transition';c.appendChild(h);wr.className='opts opts-tile';TRN.forEach(function(a){wr.appendChild(tile('trn',a[0],a[1],trnVis(a[0]),st.trn===a[0],function(){st.trn=a[0];sel('tr',a[0]);all()}))});c.appendChild(wr);var f=document.createElement('label');f.className='fld';f.innerHTML='Seconds per image <input type="range" id="dur" min="1" max="12" step="0.5" value="'+(window.__dur||2)+'">';c.appendChild(f)}
+ if(p[0]==='story'){h.innerHTML='Build the video from a story';c.appendChild(h);var sp=document.createElement('p');sp.className='fine';sp.textContent='Write the scene story and each sentence becomes one scene. Time per image and captions are adjusted automatically to the length you set.';c.appendChild(sp);var ta=document.createElement('textarea');ta.id='story';ta.className='wide';ta.rows=5;ta.maxLength=600;ta.placeholder='e.g. Setting out for a walk in the morning sun. Holding a coffee by the café window. Turning back and smiling on a sunset street.';ta.value=window.__story||'';c.appendChild(ta);var lf=document.createElement('label');lf.className='fld';lf.innerHTML='Total video length <select id="stlen"><option value="0">Auto</option><option value="6">6sec</option><option value="10">10sec</option><option value="15">15sec</option><option value="30">30sec</option><option value="60">60sec</option></select>';c.appendChild(lf);var sb=document.createElement('button');sb.type='button';sb.className='btn btn-primary sm';sb.id='stapply';sb.style.color='var(--violet-ink)';sb.textContent='Build scenes from story';c.appendChild(sb);var sn=document.createElement('p');sn.className='fine';sn.textContent='AI Once a provider is connected, video generation will use this story as the prompt as is (currently in testing).';c.appendChild(sn)}
+ if(p[0]==='cap'){h.innerHTML='Caption';c.appendChild(h);var i=document.createElement('input');i.id='cap';i.className='wide';i.maxLength=40;i.placeholder='Caption (optional, 40 chars)';i.value=window.__cap||'';c.appendChild(i)}
+ d.appendChild(c);w.appendChild(d)});
+ var sa=$('stapply');if(sa)sa.onclick=function(){var t=($('story').value||'').trim();window.__story=t;if(!t)return msg('Please write the story first.');if(!imgs.length)return msg('Please add images first.');var ss=t.split(/(?<=[.!?。])\s+|\n+/).map(function(x){return x.trim()}).filter(Boolean),n=imgs.length,caps=[];for(var k=0;k<n;k++){var a=Math.floor(k*ss.length/n),b=Math.max(a+1,Math.floor((k+1)*ss.length/n));caps.push(ss.slice(a,b).join(' ').slice(0,40))}window.__caps=caps;var L=+$('stlen').value,per=L?Math.max(1,Math.min(12,Math.round(L/n*2)/2)):(+$('dur').value);window.__dur=per;if($('dur'))$('dur').value=per;var mp=$('mprompt');if(mp)mp.value=t.slice(0,200);setSize();sheet();try{frame((function(){var i=srcs.indexOf(window.__vfocId);return i>=0?i:Math.max(0,imgs.length-1)})(),.4)}catch(e){}msg('Set to %d scenes · %s sec each · %s sec total.'.replace('%d',n).replace('%s',per).replace('%s',(per*n)))};
+ var dr=$('dur');if(dr)dr.oninput=function(){window.__dur=dr.value;setSize();sheet()};var cp=$('cap');if(cp)cp.oninput=function(){window.__cap=cp.value;setSize()};
+ var pk=$('pick');if(pk)pk.onclick=function(){if(!$('rights').checked)return msg('Please check the photo permission box first.');$('files').click()};
+ var fl=$('files');if(fl)fl.onchange=async function(){if(!$('rights').checked)return msg('Please check the photo permission box first.');for(var i=0;i<this.files.length;i++){imgs.push(await AIS.file2img(this.files[i]));srcs.push('mine'+Date.now()+i)}this.value='';all()}}
+function togL(l){var key='lib:'+l.id,i=srcs.indexOf(key);if(i>=0){srcs.splice(i,1);imgs.splice(i,1);all();return}AIS.url2img(l.full||l.src).then(function(im){srcs.push(key);imgs.push(im);all()})}
+window.__vtogL=togL;window.__vhas=function(k){return srcs.indexOf(k)>=0};function tog(id){var i=srcs.indexOf(id);if(i>=0){srcs.splice(i,1);imgs.splice(i,1);all();return}AIS.url2img('../img/'+id+'-960.webp').then(function(im){srcs.push(id);imgs.push(im);all()})}
+function timeline(){var t=$('clips');t.innerHTML='';if(!imgs.length){t.innerHTML='<p class="fine">Images you add from the sources on the left appear here in order.</p>';return}imgs.forEach(function(im,i){var c=document.createElement('div');c.className='vcl';var m=document.createElement('img');m.src=im.src;m.alt='';var n=document.createElement('span');n.textContent=i+1;var u=document.createElement('button');u.type='button';u.textContent='←';u.setAttribute('aria-label','Move earlier');u.onclick=function(){if(i>0){var x=imgs[i-1];imgs[i-1]=imgs[i];imgs[i]=x;var y=srcs[i-1];srcs[i-1]=srcs[i];srcs[i]=y;all()}};var dn=document.createElement('button');dn.type='button';dn.textContent='→';dn.setAttribute('aria-label','Move later');dn.onclick=function(){if(i<imgs.length-1){var x=imgs[i+1];imgs[i+1]=imgs[i];imgs[i]=x;var y=srcs[i+1];srcs[i+1]=srcs[i];srcs[i]=y;all()}};var rm=document.createElement('button');rm.type='button';rm.textContent='×';rm.setAttribute('aria-label','Remove');rm.onclick=function(){imgs.splice(i,1);srcs.splice(i,1);all()};var bar=document.createElement('div');bar.appendChild(u);bar.appendChild(dn);bar.appendChild(rm);c.appendChild(m);c.appendChild(n);c.appendChild(bar);t.appendChild(c)})}
+function lab(L,v){return (L.filter(function(x){return x[0]===v})[0]||[])[1]||''}
+function sheet(){var s=$('sheet'),per=+($('dur')?$('dur').value:(window.__dur||2));var rows=[['Image',imgs.length+' images'],['Aspect ratio',lab(ASP,st.asp)],['Camera motion',lab(MOT,st.mot)],['Scene transition',lab(TRN,st.trn)],['Length per image',per+'sec'],['Caption',window.__cap||'—']];s.innerHTML='';rows.forEach(function(r){var d=document.createElement('div');d.className='shr';d.innerHTML='<span>'+r[0]+'</span><b>'+r[1]+'</b>';s.appendChild(d)});$('tot').textContent=imgs.length?('Total length '+(per*imgs.length)+'sec'):''}
+function all(){rail();pans();timeline();sheet();setSize()}
+function play(){if(!imgs.length||pvT)return;var per=+($('dur')?$('dur').value:2),total=per*Math.min(imgs.length,3)*1000,t0=performance.now();pvT=1;(function step(){var e=performance.now()-t0;if(e>=total){pvT=null;frame((function(){var i=srcs.indexOf(window.__vfocId);return i>=0?i:Math.max(0,imgs.length-1)})(),.4);return}var i=Math.min(imgs.length-1,Math.floor(e/(per*1000)));frame(i,(e-i*per*1000)/1000);requestAnimationFrame(step)})()}
+$('pv').onclick=function(){if(!imgs.length)return msg('Please add images first.');play()};
+$('mk').onclick=function(){if(!imgs.length)return msg('Please add images first.');if(!window.MediaRecorder||!cv.captureStream)return msg('This browser does not support video creation.');
+ var per=+$('dur').value,total=per*imgs.length*1000,stream=cv.captureStream(30),mime=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].filter(function(m){return MediaRecorder.isTypeSupported(m)})[0],rec=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:4000000}),ch=[];
+ rec.ondataavailable=function(e){if(e.data.size)ch.push(e.data)};rec.onstop=function(){blob=new Blob(ch,{type:'video/webm'});var v=$('out');v.src=URL.createObjectURL(blob);v.hidden=false;$('dl').hidden=false;$('vst').textContent='Done';$('mk').disabled=false;AIS.log({service:'video',status:'success'});if(window.AISLIB)AISLIB.addRender('Video · '+new Date().toLocaleDateString(),cv.toDataURL('image/png'),{type:'Video poster',service:'video'}).then(function(){$('vst').textContent='Done · poster saved to library work results'});AIS.shrink(cv.toDataURL('image/png'),160,.7).then(function(t){AIS.work.upsert({id:AIS.work.newId(),service:'video',title:'Video · '+new Date().toLocaleDateString(),status:'done',thumb:t})})};
+ $('mk').disabled=true;$('vst').textContent='Creating…';rec.start();var t0=performance.now();
+ (function step(){var e=performance.now()-t0;if(e>=total){rec.stop();return}var i=Math.min(imgs.length-1,Math.floor(e/(per*1000)));frame(i,(e-i*per*1000)/1000);requestAnimationFrame(step)})()};
+$('dl').onclick=function(){if(blob)AIS.download(URL.createObjectURL(blob),'video.webm')};
+$('aigen').onclick=function(){if(!imgs.length)return msg('Please add images first.');AIS.run('video-generate',{engine:$('engine').value,image:AIS.img2data(imgs[0],1024),prompt:$('mprompt').value}).then(function(r){if(r&&r.video){var v=$('out');v.src=r.video;v.hidden=false;msg('')}else msg('No result received.')}).catch(function(){noapi()})};
+all();tog('model-02');setTimeout(function(){tog('card-tryon')},300);setTimeout(function(){tog('model-01')},600);
+})();
+</script>
+</main>
+<footer><div class="wrap">
+<div class="cols">
+ <div><b style="color:var(--ink)">AI CREATOR STUDIO</b><p style="margin:8px 0 0">A team workspace for fashion imagery.</p></div>
+ <div><h4>Site</h4><ul><li><a href="services.html">Features</a></li><li><a href="product.html">Product</a></li><li><a href="library.html">Library</a></li><li><a href="security.html">Security and data handling</a></li><li><a href="pilot.html">Pricing and launch info</a></li><li><a href="faq.html">FAQ</a></li><li><a href="contact.html">Contact</a></li></ul></div>
+ <div><h4>Terms and notices</h4><ul><li><a href="terms.html">Terms of Service</a></li><li><a href="privacy.html">Privacy Policy</a></li><li><a href="cookies.html">Cookies and storage</a></li><li><a href="ai-disclosure.html">AI Disclosure</a></li></ul></div>
+ <div><h4>Operator</h4><a class="oplogo" href="index.html" aria-label="Eugene Consulting Corporation"><img src="../img/eugene-logo.png" alt="Eugene Consulting Corporation" width="226" height="61" loading="lazy"></a><ul><li>(Eugene Consulting Corporation</li><li>justinhb.lee2@gmail.com</li><li>010-5201-3121</li></ul></div>
+</div>
+<p>People and character images are AI-generated. Terms and privacy policy will be finalized after legal review.</p></div></footer>
+<script id="mtl-3col-js">(function(){var $=function(i){return document.getElementById(i)},c1=$('mtl-c1'),pic=$('mtl-picked'),pane=$('mtl-ttspane'),vb=$('mtl-vchange');
+function fold(){c1.classList.toggle('folded',!pic.hidden&&$('mtl-rights').checked)}
+new MutationObserver(fold).observe($('mtl-pv'),{childList:true});new MutationObserver(fold).observe(pic,{attributes:true,attributeFilter:['hidden']});
+$('mtl-rights').addEventListener('change',fold);$('mtl-change').onclick=function(){c1.classList.remove('folded')};
+function voices(o){pane.classList.toggle('vopen',o);vb.setAttribute('aria-expanded',o)}
+vb.onclick=function(){voices(!pane.classList.contains('vopen'))};
+$('mtl-vlist').addEventListener('click',function(e){if(e.detail&&!e.target.closest('.mtl-vplay'))voices(false)});
+fold()})();</script>
+<script src="../assets/app.js" defer></script>
+<script src="../assets/cmd.js" defer></script>
+<script>/*v146 전체 화면*/(function(){function go(){if(!window.AISLIB||!AISLIB.fullstage)return setTimeout(go,150);var $=function(i){return document.getElementById(i)};var root=document.querySelector('.mb.vd');if(!root)return;
+var api=AISLIB.fullstage({root:root,stage:$('vstage'),left:root.querySelector('.mb-l'),right:root.querySelector('.mb-r'),rightLabel:'Selections',
+tools:[{label:'Preview',btn:'pv',tip:'Preview in the order created'}],
+dock:{modes:[{label:'Create video',icon:'send',btn:'mk',tip:'Join images into a video file'},{label:'AI Short video',icon:'spark',btn:'aigen',tip:'Create AI motion from the first image'}],hide:['mk']}});
+var cl=$('clips');if(cl)cl.classList.add('fs-strip');var tb=root.querySelector('.fs-tb');if($('dl')&&tb)tb.insertBefore($('dl'),tb.firstChild);
+var st=document.createElement('div');st.className='fs-status';['vst','msg'].forEach(function(i){if($(i))st.appendChild($(i))});$('vstage').appendChild(st);
+var ov=$('out');if(ov){$('vstage').appendChild(ov)}}go()})();</script>
+<script>/*v148 다른 Studios에서 보낸 결과 받기*/(function(){var m=/[?&]add=([^&]+)/.exec(location.search);if(!m)return;var id=decodeURIComponent(m[1]);var n=0;(function t(){if(!window.AISLIB)return setTimeout(t,200);var it=AISLIB.all().filter(function(x){return x.id===id})[0];var tab=document.querySelector('#tab-src');if(!it||!tab){if(++n<25)setTimeout(t,200);return}window.__srcf='work';window.__vfocId='lib:'+id;tab.click();setTimeout(function(){var b=document.querySelector('[data-k="lib:'+id+'"],[data-v="lib:'+id+'"]');if(b&&!b.classList.contains('on')&&b.getAttribute('aria-pressed')!=='true')b.click();var mm=document.getElementById('msg');if(mm)mm.textContent='Added the sent result to the video sources.'},300)})()})();</script>
+<script src="../assets/ws-full.js"></script>
+<script src="../assets/ws-zoom.js"></script>
+<script src="../assets/ws-wheel.js"></script>
+<style id="fan-video-css">#vstage.pk-stage .pk-rail.pk-fan{left:auto!important;right:46px!important}#lpvid{display:none}</style>
+<script id="fan-video-js">/*부채꼴 Library: 고른 Image를 Source 목록에 담음*/
+(function(){function go(n){var st=document.getElementById('vstage'),rt=document.getElementById('rights');if(!st||!rt||!window.AISLIB||!AISLIB.mount||!AISLIB.picker||!window.__vtogL){if(n<40)return setTimeout(function(){go(n+1)},250);return}
+if(st.__fan)return;st.__fan=1;var h=document.createElement('div');h.id='lpvid';document.body.appendChild(h);var seen={};
+try{var lp=AISLIB.mount(h,{kinds:['model','render','garment','prop','bg','pose'],multi:{},rightsEl:rt,onUploadBlocked:function(){if(typeof msg==='function')msg('Please check the photo permission box first.')},onChange:function(sl){Object.keys(sl).forEach(function(k){(sl[k]||[]).forEach(function(id){if(seen[id])return;seen[id]=1;var it=AISLIB.get(id);if(!it)return;if(__vhas('lib:'+it.id))return;__vtogL(it)})});
+/*해제된 항목은 목록에서도 제거*/var now={};Object.keys(sl).forEach(function(k){(sl[k]||[]).forEach(function(id){now[id]=1})});Object.keys(seen).forEach(function(id){if(seen[id]&&!now[id]){seen[id]=0;var it=AISLIB.get(id);if(it&&__vhas('lib:'+it.id))__vtogL(it)}})}});
+AISLIB.picker(st,{lp:h._lp||lp,style:true,regionEl:document.getElementById('cv'),slots:['model','top','bot','dress','prop','bg','pose','render'],rightsEl:rt})}catch(e){console.warn('fanvid',e)}}go(0)})();
+</script>
+<script src="../assets/gen-loader.js"></script>
+<script id="vtabs-fox-js">
+/* Top tabs: AI announcer lip-sync (default) | slideshow. The desert fox guide is NOT loaded on this page by default - the small button turns it on or off on demand so it never covers the notes, buttons or video controls. */
+(function(){
+  var tabs=[].slice.call(document.querySelectorAll('#vtabs [role="tab"]'));
+  var panes={lipsync:document.getElementById('lipsync'),slideshow:document.getElementById('vslide')};
+  function show(k,push){
+    if(!panes[k]) k='lipsync';
+    tabs.forEach(function(t){var on=t.getAttribute('data-pane')===k; t.setAttribute('aria-selected',on?'true':'false'); t.tabIndex=on?0:-1;});
+    Object.keys(panes).forEach(function(id){ if(panes[id]) panes[id].hidden=(id!==k); });
+    document.documentElement.setAttribute('data-vtab',k);
+    if(push){ try{ history.replaceState(null,'',k==='lipsync'?'#lipsync':'#slideshow'); }catch(e){} }
+    /* the slideshow stage measures its own height when shown */
+    if(k==='slideshow') setTimeout(function(){ window.dispatchEvent(new Event('resize')); },40);
+  }
+  tabs.forEach(function(t,i){
+    t.addEventListener('click',function(){ show(t.getAttribute('data-pane'),true); });
+    t.addEventListener('keydown',function(ev){
+      var d=ev.key==='ArrowRight'?1:(ev.key==='ArrowLeft'?-1:0); if(!d) return; ev.preventDefault();
+      var n=tabs[(i+d+tabs.length)%tabs.length]; n.focus(); show(n.getAttribute('data-pane'),true);
+    });
+  });
+  function fromHash(){ var h=(location.hash||'').slice(1); if(h==='slideshow'||h==='vslide') show('slideshow',false); else if(h==='lipsync') show('lipsync',false); }
+  window.addEventListener('hashchange',fromHash);
+  fromHash();
+
+  var fb=document.getElementById('foxToggle');
+  var TT={show:'Show the desert fox guide',hide:'Hide the desert fox guide'};
+  function foxOn(){ return !!(document.getElementById('fox')||document.getElementById('foxBack')||document.getElementById('foxPan')); }
+  function foxBtn(){ if(!fb) return; var on=foxOn(); fb.setAttribute('aria-pressed',on?'true':'false'); fb.title=on?TT.hide:TT.show; }
+  function foxStop(){
+    var prev=null,had=false;
+    try{ had=sessionStorage.getItem('ais_fox_off')!==null; prev=sessionStorage.getItem('ais_fox_off'); }catch(e){}
+    var off=document.querySelector('#foxPan .fp-off'); if(off) off.click();   /* fox.js's own cleanup clears its timers and nodes */
+    ['fox','foxBub','foxPan','foxBack'].forEach(function(id){ var n=document.getElementById(id); if(n) n.remove(); });
+    try{ if(had) sessionStorage.setItem('ais_fox_off',prev); else sessionStorage.removeItem('ais_fox_off'); }catch(e){}   /* hiding here does not switch the fox off on the other pages */
+    foxBtn();
+  }
+  function foxStart(){
+    try{ sessionStorage.removeItem('ais_fox_off'); }catch(e){}
+    function loadFox(){
+      if(window.AIS_FOX_DATA){ var f=document.createElement('script'); f.id='fox-on'; f.src='../assets/fox.js'; document.body.appendChild(f); setTimeout(foxBtn,400); return; }
+      var d=document.createElement('script'); d.id='fox-data'; d.src='../assets/fox-data.js'; d.onload=loadFox; document.body.appendChild(d);
+    }
+    var old=document.getElementById('fox-on'); if(old) old.remove();   /* a fresh script element boots the fox again */
+    loadFox();
+  }
+  if(fb){
+    fb.addEventListener('click',function(){ if(foxOn()) foxStop(); else foxStart(); });
+    document.addEventListener('click',function(e){ if(e.target&&e.target.closest&&e.target.closest('.fp-off,#foxBack')) setTimeout(foxBtn,0); },true);
+    foxBtn();
+  }
+})();
+</script><script id="vd-head">(function(){var T={ko:"미리보기",en:"Preview"};function go(n){var mc=document.querySelector(".mb.vd>.mb-c"),st=document.getElementById("vstage");if(!mc||!st){if(n<60)setTimeout(function(){go(n+1)},250);return}var h=document.getElementById("vdh");if(!h){h=document.createElement("div");h.id="vdh";h.className="dst-h";h.innerHTML="<b>"+(T[document.documentElement.lang]||T.ko)+"</b><span class=\"vdh-s\">Join photos into a short video · pick sources → set motion & length → Create</span>";mc.insertBefore(h,st)}(function mv(k){["fs-tb","wsf-btn"].forEach(function(c){var e=st.querySelector("."+c);if(e&&e.parentNode!==h)h.appendChild(e)});if(k<40)setTimeout(function(){mv(k+1)},250)})(0)}go(0)})();</script><style id="vback-css">#vbackbtn{position:absolute;left:50%;transform:translateX(-50%);top:52px;z-index:70;padding:8px 14px;border-radius:999px;border:1px solid var(--line,#d8d4ee);background:var(--chip,#fff);color:var(--ink,#222);font:600 13px/1 inherit;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.12)}#vbackbtn[hidden]{display:none}#vbackbtn:hover{background:#4f3fd9;color:#fff}</style><script id="vback">(function(){var T={"b": "\u2190 Back to editing", "v": "\u25b6 View result video"};function go(){var o=document.getElementById('out'),st=document.getElementById('vstage');if(!o||!st||document.getElementById('vbackbtn'))return;var b=document.createElement('button');b.id='vbackbtn';b.type='button';b.hidden=true;st.appendChild(b);function sync(){if(!o.hidden){b.textContent=T.b;b.hidden=false}else if(o.getAttribute('src')){b.textContent=T.v;b.hidden=false}else b.hidden=true}new MutationObserver(sync).observe(o,{attributes:true,attributeFilter:['hidden','src']});b.onclick=function(){if(o.hidden){o.hidden=false;try{o.currentTime=0;o.play()}catch(e){}}else{try{o.pause()}catch(e){}o.hidden=true}sync()};document.addEventListener('keydown',function(e){if(e.key==='Escape'&&!o.hidden&&!document.fullscreenElement)b.onclick()});var mk=document.getElementById('mk');if(mk)mk.addEventListener('click',function(){try{o.pause()}catch(e){}o.hidden=true;o.removeAttribute('src');sync()},true);sync()}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(go,0)});else setTimeout(go,0);window.addEventListener('load',function(){setTimeout(go,200)})})();</script>
+<style id="vdh-css">#vdh .vdh-s{margin-left:12px;font-size:12px;font-weight:500;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1 1 auto}@media(max-width:900px){#vdh .vdh-s{display:none}}</style><script id="mtl-js">
+(function(){
+var $=function(i){return document.getElementById(i)};
+var root=$('mtlroot'); if(!root) return;
+var KO=document.documentElement.lang==='ko';
+function T(k,e){return KO?k:e}
+function L(o){return (o&&(o[KO?'ko':'en']||o.ko||o.en))||''}
+var LIVE=!!window.AIS_LIVE_CONFIG;
+if(!LIVE){ var off=$('mtl-off'); if(off) off.hidden=false; }
+
+var sel=null, audio=null, audioFrom='', audioKey='', ttsUrl=null, poll=null, jobId=null, jobT0=0, outUrl=null, outBlob=null, lastKind='image', busy=false, curFilter='model';
+var ANNS=[], VOICES=[], voiceId='seoa', vFilter='all', annErr='', rightsAuto=false;
+var EXT={'image/png':'.png','image/jpeg':'.jpg','image/webp':'.webp','image/bmp':'.bmp','video/mp4':'.mp4','video/quicktime':'.mov','video/webm':'.webm'};
+function extOf(name,type){var m=/\.([a-z0-9]+)$/i.exec(name||''); if(m) return '.'+m[1].toLowerCase(); return EXT[(type||'').toLowerCase()]||''}
+function kindOf(name,type){var e=extOf(name,type); if(/^\.(png|jpe?g|webp|bmp)$/.test(e)) return 'image'; if(/^\.(mp4|mov|webm|m4v)$/.test(e)) return 'video'; return ''}
+function mmsg(s){$('mtl-msg').textContent=s||''}
+var VJK='ais_vid_job_v1',VSK='ais_vid_script_v1';
+function vjSave(id,t){try{localStorage.setItem(VJK,JSON.stringify({id:id,t:t}))}catch(_e){}}
+function vjClr(){try{localStorage.removeItem(VJK)}catch(_e){}}
+function vjGet(){try{var j=JSON.parse(localStorage.getItem(VJK)||'null');return j&&j.id&&Date.now()-j.t<60*60*1000?j:null}catch(_e){return null}}
+function setState(s){$('mtl-state').textContent=s||''}
+function fmtSize(n){return n>1048576?(n/1048576).toFixed(1)+'MB':Math.max(1,Math.round(n/1024))+'KB'}
+function stopPoll(){if(poll){clearTimeout(poll); poll=null}}
+function fail(m){vjClr(); stopPoll(); busy=false; $('mtl-go').disabled=false; setState(T('실패','Failed')); mmsg(m)}
+function stageLabel(st){return ({queued:T('대기열','Queued'),prepare:T('입력 준비','Preparing input'),inference:T('립싱크 추론','Lip-sync inference'),encode:T('MP4 마무리','Finishing MP4'),done:T('완료','Done'),failed:T('실패','Failed')})[st]||st||''}
+function prog(stage,pct,secs){$('mtl-progwrap').hidden=false; pct=Math.max(0,Math.min(100,pct|0)); $('mtl-bar').style.width=pct+'%'; $('mtl-progtxt').textContent=pct+'% · '+stageLabel(stage)+(secs!=null?(' · '+secs+'s'):'')}
+
+/* ---- 1 · announcer: library presets (announcers.json) or own upload ---- */
+function syncNeed(){var cb=$('mtl-rights'); if(!cb) return; var lab=cb.closest('label'); if(!lab) return; lab.classList.toggle('mtl-need', !cb.checked && !$('mtl-uppane').hidden);}
+function tab(which){
+  var lib=which==='lib';
+  $('mtl-tab-lib').setAttribute('aria-pressed',lib?'true':'false');
+  $('mtl-tab-up').setAttribute('aria-pressed',lib?'false':'true');
+  $('mtl-libpane').hidden=!lib;
+  $('mtl-uppane').hidden=lib;
+  if(!lib && rightsAuto){ $('mtl-rights').checked=false; rightsAuto=false; }   /* an AI preset's auto check never covers the user's own upload */
+  syncNeed();
+}
+$('mtl-tab-lib').onclick=function(){if(!busy)tab('lib')};
+$('mtl-tab-up').onclick=function(){if(!busy)tab('up')};
+$('mtl-rights').addEventListener('change',function(){rightsAuto=false; syncNeed();});
+function assetUrl(p){return /^\//.test(p)?p:'../'+p}
+function loadLib(){
+  fetch('../assets/announcers/announcers.json').then(function(r){if(!r.ok)throw new Error('HTTP '+r.status); return r.json()}).then(function(j){ANNS=((j&&j.items)||[]).filter(function(x){return !x.hidden;}); annErr=ANNS.length?'':T('아나운서 목록이 비어 있습니다.','The announcer list is empty.'); annPane();})
+  .catch(function(){ANNS=[]; annErr=T('아나운서 목록을 불러오지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.','Could not load the announcer list. Refresh and try again.'); annPane();});
+  fetch('../assets/announcers/voices.json').then(function(r){if(!r.ok)throw new Error('HTTP '+r.status); return r.json()}).then(function(j){VOICES=(j&&j.presets)||[]; voicePane();})
+  .catch(function(){VOICES=[]; $('mtl-vcur').textContent=T('목소리 목록을 불러오지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.','Could not load the voice list. Refresh and try again.');});
+}
+function annPane(){
+  var w=$('mtl-ann'); w.innerHTML='';
+  ANNS.forEach(function(it){
+    var loop=!!it.loop;
+    var b=document.createElement('button'); b.type='button'; b.className='mtl-annc'; b.setAttribute('data-id',it.id); b.setAttribute('aria-pressed',(sel&&sel.presetId===it.id)?'true':'false');
+    var box=document.createElement('span'); box.className='mtl-annimg';
+    var im=document.createElement('img'); im.alt=''; im.loading='lazy'; var tp=it.thumb||it.image; if(/\.b64$/.test(tp)){blobOf(tp,'image/webp').then(function(bl){im.src=URL.createObjectURL(bl)}).catch(function(){im.src=assetUrl(it.image)})}else im.src=assetUrl(tp); box.appendChild(im);
+    var bd=document.createElement('span'); bd.className='mtl-badge'+(loop?' loop':''); bd.textContent=loop?T('루프 영상','Loop video'):T('정지 사진','Still photo'); box.appendChild(bd);
+    /* the gesture badge is shown only when the manifest marks the card's clips as real, distinct gestures (gesturesVerified); placeholder loops stay unlabelled */
+    if(it.gestures && it.gesturesVerified){ var gb=document.createElement('span'); gb.className='mtl-badge'; gb.textContent=T('제스처 5','Gesture 5'); box.appendChild(gb); }
+    var mt=document.createElement('span'); mt.className='mtl-annmeta';
+    var nm=document.createElement('b'); nm.textContent=L(it.name); mt.appendChild(nm);
+    var rl=document.createElement('small'); rl.textContent=L(it.role); mt.appendChild(rl);
+    b.appendChild(box); b.appendChild(mt); b.onclick=function(){pickAnn(it)};
+    w.appendChild(b);
+  });
+  $('mtl-annnote').textContent = ANNS.length ? T('AI가 직접 만든 아나운서 자산이라 클릭 한 번이면 선택되고 권리 확인이 자동으로 채워집니다.','In-house AI-generated announcers: one click selects one and fills the rights check automatically.') : annErr;
+}
+function blobOf(url,wantType){return fetch(assetUrl(url)).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status); if(/\.b64$/.test(url)){return r.text().then(function(t){var bin=atob(t.replace(/\s+/g,''));var bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new Blob([bytes],{type:wantType})})} return r.blob()}).then(function(bl){return (bl.type||'').split(';')[0]===wantType?bl:new Blob([bl],{type:wantType})})}
+function pickAnn(it){
+  if(busy) return;
+  mmsg('');
+  var useLoop=!!it.loop;
+  var first=useLoop?blobOf(it.loop,'video/mp4'):blobOf(it.image,'image/webp');
+  first.then(function(bl){ setSel(bl,it.id+(useLoop?'.mp4':'.webp'),useLoop?'video':'image',L(it.name),'',it); })
+  .catch(function(){
+    if(useLoop && it.image){
+      blobOf(it.image,'image/webp').then(function(bl){ setSel(bl,it.id+'.webp','image',L(it.name),'',it); mmsg(T('루프 영상을 불러오지 못해 같은 카드의 정지 사진을 선택했습니다.','Could not load the loop video — picked the still photo of the same card instead.')); })
+      .catch(function(){ mmsg(T('아나운서 이미지를 불러오지 못했습니다.','Could not load that announcer.')); });
+    } else mmsg(T('아나운서 이미지를 불러오지 못했습니다.','Could not load that announcer.'));
+  });
+  if(it.voice && VOICES.some(function(v){return v.id===it.voice})) setVoice(it.voice);
+}
+
+function libItems(){
+  var all=(window.AISLIB&&AISLIB.all)?AISLIB.all():[];
+  return all.filter(function(x){
+    if(x.kind!=='model'&&x.kind!=='render') return false;
+    if(!(x.src||x.full)) return false;
+    if(curFilter==='model') return x.kind==='model';
+    if(curFilter==='work') return x.kind==='render';
+    return true;
+  }).slice(0,60);
+}
+function libPane(){
+  var chips=$('mtl-chips'); chips.innerHTML='';
+  [['model',T('모델 사진','Model photos')],['work',T('작업 결과','Work results')],['all',T('전체','All')]].forEach(function(q){
+    var b=document.createElement('button'); b.type='button'; b.className='chip'; b.setAttribute('aria-pressed',curFilter===q[0]?'true':'false'); b.textContent=q[1];
+    b.onclick=function(){ if(busy)return; curFilter=q[0]; libPane(); };
+    chips.appendChild(b);
+  });
+  var w=$('mtl-lib'); w.innerHTML='';
+  var items=libItems();
+  $('mtl-libempty').hidden=!!items.length;
+  items.forEach(function(x){
+    var b=document.createElement('button'); b.type='button'; b.className='mtl-tile'; b.title=x.name||''; b.setAttribute('aria-label',x.name||'');
+    b.setAttribute('aria-pressed',(sel&&sel.libId===x.id)?'true':'false');
+    var im=document.createElement('img'); im.alt=''; im.loading='lazy'; im.src=x.src||x.full; b.appendChild(im);
+    var sm=document.createElement('small'); sm.textContent=x.name||''; b.appendChild(sm);
+    b.onclick=function(){ pickLib(x); };
+    w.appendChild(b);
+  });
+}
+function pickLib(x){
+  if(busy) return;
+  var u=x.full||x.src;
+  fetch(u).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.blob(); }).then(function(bl){
+    var t=bl.type||'';
+    var m=/^data:image\/([a-z0-9+.-]+)/i.exec(u); var sub=m?m[1].toLowerCase():'png';
+    if(!/^image\//.test(t)) t='image/'+(sub==='jpg'?'jpeg':sub);
+    var e=EXT[t]||(sub==='jpeg'?'.jpg':'.'+sub);
+    setSel(bl,'library'+e,kindOf('x'+e,t)||'image',x.name||'library',x.id,null);
+  }).catch(function(){ mmsg(T('라이브러리 사진을 불러오지 못했습니다. 다른 사진을 골라 주세요.','Could not load that library photo. Try another one.')); });
+}
+function setSel(blob,name,kind,label,libId,preset){
+  sel={blob:blob,name:name,kind:kind,label:label||name,libId:libId||'',presetId:preset?preset.id:'',generated:!!(preset&&preset.origin==='ai-generated'),gestures:(preset&&kind==='video'&&preset.gestures)?preset.gestures:null};
+  var pv=$('mtl-pv'); pv.innerHTML=''; var u=URL.createObjectURL(blob);
+  var med;
+  if(kind==='video'){ med=document.createElement('video'); med.muted=true; med.loop=true; med.autoplay=true; med.playsInline=true; med.controls=true; }
+  else { med=document.createElement('img'); med.alt=''; }
+  med.src=u; med.className='mtl-pvmedia'; pv.appendChild(med);
+  $('mtl-name').textContent=label||name;
+  $('mtl-kind').textContent=kind==='video'?T('루프 영상','Loop video'):T('정지 사진','Still photo');
+  $('mtl-picked').hidden=false;
+  $('mtl-fps').disabled=(kind==='video');
+  if(preset){ $('mtl-rights').checked=true; rightsAuto=true; }
+  else if(rightsAuto){ $('mtl-rights').checked=false; rightsAuto=false; }
+  syncNeed();
+  mmsg('');
+  libPane(); annPane();
+}
+$('mtl-clear').onclick=function(){ if(busy)return; sel=null; $('mtl-picked').hidden=true; $('mtl-pv').innerHTML=''; $('mtl-fps').disabled=false; if(rightsAuto){$('mtl-rights').checked=false; rightsAuto=false;} syncNeed(); libPane(); annPane(); };
+$('mtl-pick').onclick=function(){ if(busy)return; if(!$('mtl-rights').checked){ syncNeed(); return mmsg(T('먼저 사진·영상 사용 허락 칸에 체크해 주세요.','Please check the permission box first.')); } $('mtl-file').click(); };
+$('mtl-file').onchange=function(){
+  var f=this.files&&this.files[0]; this.value=''; if(!f) return;
+  if(!$('mtl-rights').checked) return mmsg(T('먼저 사진·영상 사용 허락 칸에 체크해 주세요.','Please check the permission box first.'));
+  var k=kindOf(f.name,f.type);
+  if(!k) return mmsg(T('사진(.png .jpg .webp) 또는 영상(.mp4 .mov .webm) 파일만 올릴 수 있습니다.','Only a photo (.png .jpg .webp) or a video (.mp4 .mov .webm) can be uploaded.'));
+  if(k==='image'&&f.size>20*1048576) return mmsg(T('사진은 20MB까지 올릴 수 있습니다.','Photos up to 20MB.'));
+  if(k==='video'&&f.size>100*1048576) return mmsg(T('루프 영상은 100MB까지 올릴 수 있습니다.','Loop videos up to 100MB.'));
+  setSel(f,f.name,k,f.name,'',null);
+};
+
+/* ---- 2 · voice: upload or script to voice (POST /__musetalk/tts) ---- */
+function aTab(which){
+  var tts=which!=='file';
+  $('mtl-atab-tts').setAttribute('aria-pressed',tts?'true':'false');
+  $('mtl-atab-file').setAttribute('aria-pressed',tts?'false':'true');
+  $('mtl-ttspane').hidden=!tts;
+  $('mtl-filepane').hidden=tts;
+}
+$('mtl-atab-tts').onclick=function(){if(!busy)aTab('tts')};
+$('mtl-atab-file').onclick=function(){if(!busy)aTab('file')};
+var VF=[['all','전체','All'],['ko-f','한국어 여성','Korean female'],['ko-m','한국어 남성','Korean male'],['en','English','English']];
+function vTag(v){ return v.lang==='en' ? ('English · '+(v.gender==='f'?T('여성','female'):T('남성','male'))) : (v.gender==='f'?T('한국어 · 여성','Korean · female'):T('한국어 · 남성','Korean · male')); }
+function vMatch(v,f){ if(f==='all') return true; if(f==='en') return v.lang==='en'; if(f==='ko-f') return v.lang==='ko'&&v.gender==='f'; if(f==='ko-m') return v.lang==='ko'&&v.gender==='m'; return true; }
+function curVoice(){ for(var i=0;i<VOICES.length;i++) if(VOICES[i].id===voiceId) return VOICES[i]; return VOICES[0]||null; }
+function setVoice(id){ voiceId=id; voicePane(); }
+function voicePane(){
+  var f=$('mtl-vfilt'); f.innerHTML='';
+  VF.forEach(function(q){ var b=document.createElement('button'); b.type='button'; b.className='chip'; b.setAttribute('data-vf',q[0]); b.setAttribute('aria-pressed',vFilter===q[0]?'true':'false'); b.textContent=T(q[1],q[2])+(VOICES.length?' '+VOICES.filter(function(v){return vMatch(v,q[0])}).length:''); b.onclick=function(){ if(busy)return; vFilter=q[0]; voicePane(); }; f.appendChild(b); });
+  var w=$('mtl-vlist'); w.innerHTML='';
+  VOICES.filter(function(v){return vMatch(v,vFilter)}).forEach(function(v){
+    var b=document.createElement('div'); b.className='mtl-vc'; b.setAttribute('role','radio'); b.setAttribute('tabindex','0'); b.setAttribute('data-vid',v.id); b.setAttribute('aria-checked',v.id===voiceId?'true':'false');
+    var nm=document.createElement('b'); var vn=document.createElement('span'); vn.className='mtl-vname'; vn.textContent=L(v.name); nm.appendChild(vn); var vt=document.createElement('span'); vt.className='mtl-vtone'; vt.textContent=L(v.tone); nm.appendChild(vt); var tag=document.createElement('i'); tag.className='mtl-vtag'; tag.textContent=vTag(v); nm.appendChild(tag); b.appendChild(nm); b.title=L(v.name)+' — '+L(v.tone)+' · '+L(v.desc);
+    var d=document.createElement('span'); d.className='mtl-vdesc'; d.textContent=L(v.desc); b.appendChild(d);
+    var sm=document.createElement('small'); sm.textContent=(v.engine==='supertonic'?('Supertonic '+v.style):v.voice)+' · '+v.rate+' · '+v.pitch; b.appendChild(sm);
+    var pb=document.createElement('button'); pb.type='button'; pb.className='mtl-vplay'; pb.setAttribute('data-pvid',v.id); pb.setAttribute('aria-pressed','false'); pb.textContent=pvText(false); pb.title=T('이 목소리로 3~4초 샘플을 들어 봅니다','Play a 3–4 second sample of this voice');
+    pb.onclick=function(ev){ ev.stopPropagation(); ev.preventDefault(); togglePreview(v); };
+    b.appendChild(pb);
+    b.onclick=function(){ if(busy)return; setVoice(v.id); };
+    b.onkeydown=function(ev){ if(ev.target!==b) return; if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); if(!busy) setVoice(v.id); } };
+    w.appendChild(b);
+  });
+  syncPreview();
+  var cur=curVoice();
+  $('mtl-vcur').textContent = cur ? (T('선택한 목소리: ','Selected voice: ')+L(cur.name)+' — '+L(cur.tone)+' · '+(cur.engine==='supertonic'?('Supertonic '+cur.style):cur.voice)+' · '+cur.rate+' · '+cur.pitch) : (VOICES.length?'':T('목소리를 불러오는 중…','Loading voices…'));
+}
+/* voice sample preview: static /assets/announcers/samples/<id>.mp3 from voices.json "sample" (no PC worker, no edge-tts) */
+var pvId=null;
+function pvText(on){ return on ? T('■ 정지','■ Stop') : T('▶ 미리듣기','▶ Preview'); }
+function syncPreview(){
+  var bs=document.querySelectorAll('#mtl-vlist .mtl-vplay');
+  for(var i=0;i<bs.length;i++){
+    var id=bs[i].getAttribute('data-pvid'), on=(id===pvId), v=null;
+    for(var j=0;j<VOICES.length;j++) if(VOICES[j].id===id) v=VOICES[j];
+    bs[i].textContent=pvText(on);
+    bs[i].setAttribute('aria-pressed', on?'true':'false');
+    bs[i].setAttribute('aria-label', (on?T('정지: ','Stop: '):T('미리듣기: ','Preview: '))+(v?L(v.name):id));
+  }
+}
+function stopPreview(){ var a=$('mtl-pv-audio'); if(a){ try{a.pause()}catch(e){} } if(pvId!==null){ pvId=null; syncPreview(); } }
+function previewFail(){ if(pvId!==null){ pvId=null; syncPreview(); } mmsg(T('샘플 음성을 재생하지 못했습니다. 잠시 뒤 다시 시도해 주세요.','Could not play the sample voice. Please try again.')); }
+function togglePreview(v){
+  var a=$('mtl-pv-audio'); if(!a) return;
+  if(pvId===v.id){ stopPreview(); return; }
+  stopPreview();
+  var ta=$('mtl-tts-audio'); if(ta && !ta.paused){ try{ta.pause()}catch(e){} }
+  var src=v.sample?assetUrl(v.sample):('/assets/announcers/samples/'+v.id+'.mp3');
+  pvId=v.id; syncPreview(); mmsg('');
+  try{ a.pause(); }catch(e){}
+  if(/\.b64$/.test(src)){ /* Supertonic Korean female samples ship as .mp3.b64 text, like the loop videos */
+    blobOf(v.sample,'audio/mpeg').then(function(bl){ if(pvId!==v.id) return; a.src=URL.createObjectURL(bl);
+      var pr2=null; try{ pr2=a.play(); }catch(e){} if(pr2&&pr2.catch) pr2.catch(function(err){ if(pvId===v.id&&(!err||err.name!=='AbortError')) previewFail(); }); })
+      .catch(function(){ if(pvId===v.id) previewFail(); });
+    return;
+  }
+  a.src=src;
+  var pr=null; try{ pr=a.play(); }catch(e){}
+  if(pr && pr.catch) pr.catch(function(err){ if(pvId===v.id && (!err || err.name!=='AbortError')) previewFail(); });
+}
+$('mtl-pv-audio').onended=function(){ if(pvId!==null){ pvId=null; syncPreview(); } };
+$('mtl-pv-audio').onerror=function(){ if(pvId!==null) previewFail(); };
+$('mtl-tts-audio').addEventListener('play', function(){ if(pvId!==null) stopPreview(); });
+function ttsKey(){ var v=curVoice(); return (($('mtl-script').value||'').trim())+'|'+(v?(v.id+v.voice+v.rate+v.pitch):''); }
+function ttsFail(err){
+  $('mtl-tts-state').textContent=T('실패','Failed');
+  var d=(err&&(err.detail||err.message))||'';
+  if(err&&err.status===503 && /edge[-_ ]?tts/i.test(d)) return mmsg(T('이 PC에는 음성 합성(edge-tts)이 설치되어 있지 않습니다. 집 PC에서 pip install edge-tts 한 줄을 실행한 뒤 다시 시도해 주세요.','edge-tts is not installed on this PC. Run pip install edge-tts once on the PC, then try again.'));
+  if(err&&err.status===503) return mmsg(T('MuseTalk 워커(포트 8902)가 꺼져 있습니다. 집 PC에서 musetalk_service.py를 실행해 주세요.','The MuseTalk worker (port 8902) is not running. Start musetalk_service.py on the PC.'));
+  if(err&&err.status===422) return mmsg(T('대본이나 목소리 입력이 올바르지 않습니다: ','Invalid script or voice: ')+d);
+  mmsg(T('음성을 만들지 못했습니다: ','Could not make the voice: ')+((err&&err.message)||'error'));
+}
+function ttsServer(){ var c=window.AIS_LIVE_CONFIG; return (c&&c.base)?{base:String(c.base).replace(/\/+$/,''),token:c.token||''}:null; }
+function ttsFetchBlob(url,init){
+  return fetch(url,init).then(function(r){
+    if(!r.ok){ return r.json().catch(function(){return {}}).then(function(j){ var d=j&&(j.detail||j.error); var e=new Error((d&&d.message)||d||('HTTP '+r.status)); e.status=r.status; e.detail=(d&&d.message)||d||''; throw e; }); }
+    return r.blob();
+  });
+}
+function speakBrowser(script,v){
+  /* Listen-only fallback: the browser voice cannot be saved as a file for lip-sync. */
+  if(!('speechSynthesis' in window)||typeof SpeechSynthesisUtterance==='undefined') return false;
+  try{
+    window.speechSynthesis.cancel();
+    var u=new SpeechSynthesisUtterance(script);
+    u.lang=(v&&v.lang==='en')?'en-US':'ko-KR';
+    var vs=window.speechSynthesis.getVoices()||[];
+    for(var i=0;i<vs.length;i++){ if(vs[i].lang&&vs[i].lang.indexOf(u.lang.slice(0,2))===0){ u.voice=vs[i]; break; } }
+    var rate=parseFloat(String((v&&v.rate)||'+0%')); if(isFinite(rate)) u.rate=Math.max(0.5,Math.min(2,1+rate/100));
+    $('mtl-tts-state').textContent=T('브라우저 음성으로 듣는 중','Playing browser voice');
+    $('mtl-tts-info').textContent=T('서버 음성을 만들지 못해 브라우저 내장 음성으로 읽어 드립니다. 이 음성은 파일로 저장되지 않아 립싱크 입력으로 쓸 수 없습니다. 엔진 서버를 연결하면 실제 음성 파일이 만들어집니다.','The server voice could not be made, so your browser voice is reading the script. It is not saved as a file and cannot feed lip-sync; connect the engine server to make a real voice file.');
+    mmsg('');
+    window.speechSynthesis.speak(u);
+    return true;
+  }catch(e){ return false; }
+}
+function makeTTS(forPreview){
+  var v=curVoice(), script=($('mtl-script').value||'').trim();
+  if(!script){ mmsg(T('대본을 먼저 입력해 주세요.','Type a script first.')); try{$('mtl-script').focus()}catch(e){} return Promise.reject({handled:true}); }
+  if(!v){ mmsg(T('목소리 목록을 아직 불러오지 못했습니다.','The voice list is not loaded yet.')); return Promise.reject({handled:true}); }
+  $('mtl-tts-state').textContent=T('음성 만드는 중…','Making voice…');
+  var srv=ttsServer(), tries=[];
+  if(srv){ /* engine server (Render): works on the public page with the home PC off */
+    var h={'Content-Type':'application/json'}; if(srv.token) h['Authorization']='Bearer '+srv.token;
+    tries.push(function(){ return ttsFetchBlob(srv.base+'/v1/tts',{method:'POST',headers:h,body:JSON.stringify({script:script,voice:v.voice,rate:v.rate,pitch:v.pitch,preset:v.id})}); });
+  }
+  if(LIVE){ /* local run_demo.py relay to the MuseTalk worker */
+    tries.push(function(){ var fd=new FormData(); fd.append('script',script); fd.append('voice',v.voice); fd.append('rate',v.rate); fd.append('pitch',v.pitch); fd.append('preset',v.id);
+      return ttsFetchBlob('/__musetalk/tts',{method:'POST',headers:{'X-Ais-Demo':'1'},body:fd}); });
+  }
+  var chain=Promise.reject({status:0,detail:'no tts server'});
+  tries.forEach(function(t){ chain=chain.catch(function(){ return t(); }); });
+  return chain.catch(function(err){
+    if(forPreview&&speakBrowser(script,v)) return null;
+    throw err;
+  }).then(function(bl){
+    if(!bl) return null;
+    var name='tts_'+v.id+'.mp3';
+    audio=new File([bl],name,{type:'audio/mpeg'}); audioFrom='tts'; audioKey=ttsKey();
+    if(ttsUrl){ try{URL.revokeObjectURL(ttsUrl)}catch(e){} }
+    ttsUrl=URL.createObjectURL(bl);
+    var au=$('mtl-tts-audio'); au.src=ttsUrl; au.hidden=false;
+    $('mtl-tts-state').textContent=T('음성 준비됨','Voice ready');
+    var base=L(v.name)+' — '+L(v.tone)+' · '+fmtSize(bl.size);
+    $('mtl-tts-info').textContent=T('대본으로 만든 음성: ','Voice from your script: ')+base+T('. 미리 듣고 ‘립싱크 영상 만들기’를 누르면 이어서 진행합니다.','. Listen, then press Create lip-sync video to continue.');
+    try{ var probe=new Audio(ttsUrl); probe.preload='metadata'; probe.onloadedmetadata=function(){ if(isFinite(probe.duration)) $('mtl-tts-info').textContent=T('대본으로 만든 음성: ','Voice from your script: ')+base+' · '+probe.duration.toFixed(1)+'s'; }; }catch(e){}
+    mmsg('');
+    return audio;
+  });
+}
+$('mtl-tts-mk').onclick=function(){
+  if(busy) return;
+  $('mtl-tts-mk').disabled=true;
+  makeTTS(true).then(function(){ $('mtl-tts-mk').disabled=false; }).catch(function(err){ $('mtl-tts-mk').disabled=false; if(err&&err.handled) return; ttsFail(err); });
+};
+$('mtl-apick').onclick=function(){ if(busy)return; $('mtl-audio').click(); };
+$('mtl-audio').onchange=function(){
+  var f=this.files&&this.files[0]; this.value=''; if(!f) return;
+  var e=extOf(f.name,f.type);
+  if(!/^\.(wav|mp3)$/.test(e)) return mmsg(T('음성 파일은 .wav 또는 .mp3만 쓸 수 있습니다.','Audio must be a .wav or .mp3 file.'));
+  if(f.size>40*1048576) return mmsg(T('음성 파일은 40MB까지 올 수 있습니다.','Audio files up to 40MB.'));
+  audio=f; audioFrom='file'; audioKey='';
+  var base=f.name+' · '+fmtSize(f.size);
+  $('mtl-aname').textContent=base;
+  try{
+    var u=URL.createObjectURL(f), a=new Audio();
+    a.preload='metadata';
+    a.onloadedmetadata=function(){ if(isFinite(a.duration)) $('mtl-aname').textContent=base+' · '+a.duration.toFixed(1)+'s'; URL.revokeObjectURL(u); };
+    a.onerror=function(){ URL.revokeObjectURL(u); };
+    a.src=u;
+  }catch(_e){}
+  mmsg('');
+};
+
+/* ---- 3 · run the job ---- */
+function ensureEngine(){ return fetch('/__engine/musetalk',{headers:{'X-Ais-Demo':'1'}}).then(function(r){return r.json()}).catch(function(){return {ok:false}}); }
+function gestureParts(){
+  /* script-matched gestures: only for a frontal card (preset.gestures) whose voice came from this script;
+     an uploaded audio file keeps the plain loop job, and any gesture fetch failure falls back to it too */
+  var script=($('mtl-script').value||'').trim();
+  if(!script||audioFrom!=='tts'||!sel||sel.kind!=='video'||!sel.gestures) return Promise.resolve(null);
+  var names=['greet','point','explain','question','closing'].filter(function(n){return sel.gestures[n]});
+  if(!names.length) return Promise.resolve(null);
+  return Promise.all(names.map(function(n){return blobOf(sel.gestures[n],'video/mp4').then(function(bl){return [n,bl]})}))
+    .then(function(parts){return {script:script,parts:parts}})
+    .catch(function(){return null});
+}
+function postJob(){
+  return gestureParts().then(function(g){
+  var fd=new FormData();
+  fd.append('image',sel.blob,sel.name);
+  fd.append('audio',audio,audio.name);
+  if(sel.kind==='image') fd.append('fps',$('mtl-fps').value);
+  if($('mtl-bitrate').value) fd.append('bitrate',$('mtl-bitrate').value);
+  if(g){ fd.append('script',g.script); g.parts.forEach(function(part){ fd.append('gesture_'+part[0],part[1],sel.presetId+'_'+part[0]+'.mp4'); }); }
+  return fetch('/__musetalk/jobs',{method:'POST',headers:{'X-Ais-Demo':'1'},body:fd}).then(function(r){
+    return r.json().catch(function(){return {}}).then(function(j){
+      if(!r.ok){ var e=new Error((j&&(j.detail||j.error))||('HTTP '+r.status)); e.status=r.status; throw e; }
+      return j;
+    });
+  });
+  });
+}
+function startPoll(j){
+  jobId=j.id; jobT0=j.t||Date.now(); vjSave(jobId,jobT0); busy=true; $('mtl-go').disabled=true; setState(T('만드는 중…','Creating…')); poll=1;
+  (function check(){
+    fetch('/__musetalk/jobs/'+jobId).then(function(r){ return r.json().then(function(s){ return {ok:r.ok,code:r.status,s:s}; }); }).then(function(o){
+      if(!poll) return;
+      if(!o.ok){ if(o.code===404) return fail(T('작업을 찾을 수 없습니다. 워커가 다시 시작되었을 수 있습니다.','Job not found — the worker may have restarted.')); return fail(T('상태를 확인하지 못했습니다 (HTTP ','Could not read status (HTTP ')+o.code+')'); }
+      var s=o.s||{}, secs=Math.round((Date.now()-jobT0)/1000);
+      prog(s.stage||'queued',s.progress||0,secs);
+      if(s.status==='succeeded'){ stopPoll(); return finish(jobId,secs); }
+      if(s.status==='failed'){ return fail(T('립싱크에 실패했습니다 (','Lip-sync failed (')+(s.error||'error')+'). '+T('집 PC의 워커 창과 GPU 메모리를 확인해 주세요.','Check the worker window and GPU memory on the PC.')); }
+      poll=setTimeout(check,1500);
+    }).catch(function(){ if(poll) poll=setTimeout(check,2000); });
+  })();
+}
+function finish(id,secs){
+  vjClr();
+  setState(T('결과 받는 중…','Fetching result…'));
+  fetch('/__musetalk/jobs/'+id+'/output').then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.blob(); }).then(function(bl){
+    if(outUrl){ try{URL.revokeObjectURL(outUrl)}catch(_e){} }
+    outBlob=bl; outUrl=URL.createObjectURL(bl);
+    var v=$('mtl-out'); v.src=outUrl; v.hidden=false; v.preload='auto'; v.onloadedmetadata=function(){try{v.currentTime=0.05}catch(_e){}}; try{v.load()}catch(_e){}
+    $('mtl-actions').hidden=false; busy=false; $('mtl-go').disabled=false;
+    setState(T('완료','Done')); prog('done',100,secs);
+    mmsg(T('립싱크 영상이 완성되었습니다 (','Lip-sync video is ready (')+fmtSize(bl.size)+T('). 미리보기로 재생하거나 MP4로 내려받으세요.','). Preview it or download the MP4.'));
+    if(window.AIS&&AIS.log) AIS.log({service:'video',status:'success',kind:'lipsync'});
+  }).catch(function(e){ fail(T('완성된 영상을 받지 못했습니다: ','Could not fetch the finished video: ')+((e&&e.message)||'error')); });
+}
+function startJob(){
+  busy=true; mmsg(''); $('mtl-go').disabled=true; $('mtl-out').hidden=true; $('mtl-actions').hidden=true;
+  lastKind=sel.kind;
+  setState(T('엔진 준비 중…','Preparing engine…')); prog('queued',2,0);
+  ensureEngine().then(function(){ setState(T('요청 전송 중…','Sending request…')); prog('queued',4); return postJob(); }).then(function(j){ startPoll(j); }).catch(function(err){
+    stopPoll();
+    var st=err&&err.status;
+    if(st===503) return fail(T('MuseTalk 워커(포트 8902)가 꺼져 있습니다. 집 PC에서 musetalk_service.py를 실행해 주세요.','The MuseTalk worker (port 8902) is not running. Start musetalk_service.py on the PC.'));
+    if(st===413) return fail(T('파일이 너무 큽니다. 더 짧거나 가벼운 파일로 시도해 주세요.','The files are too large. Try shorter or lighter files.'));
+    if(st===429) return fail(T('다른 작업을 만들고 있습니다. 끝난 뒤 다시 시도해 주세요.','Another job is running. Try again when it finishes.'));
+    if(st===422) return fail(T('입력이 올바르지 않습니다: ','Invalid input: ')+(err.message||''));
+    fail(T('요청을 보내지 못했습니다: ','Could not send the request: ')+((err&&err.message)||'error'));
+  });
+}
+$('mtl-go').onclick=function(){
+  if(busy) return;
+  if(!LIVE){ $('mtl-off').hidden=false; return mmsg(T('로컬 PC에서 run_demo.py와 MuseTalk 워커(8902)를 켠 뒤, 그 서버 주소로 연 페이지에서 사용해 주세요.','Open the page from the local run_demo.py server on the PC with the MuseTalk worker (8902) running.')); }
+  if(!sel) return mmsg(T('아나운서 사진 또는 루프 영상을 먼저 골라 주세요.','Pick an announcer photo or loop video first.'));
+  var fileTab=!$('mtl-filepane').hidden;
+  var script=($('mtl-script').value||'').trim();
+  var needTTS=!fileTab && !!script && (audioFrom!=='tts' || audioKey!==ttsKey());
+  if(needTTS){
+    busy=true; mmsg(''); $('mtl-go').disabled=true; $('mtl-out').hidden=true; $('mtl-actions').hidden=true;
+    setState(T('음성 만드는 중…','Making voice…')); prog('queued',1,0);
+    makeTTS().then(function(){ busy=false; $('mtl-go').disabled=false; startJob(); }).catch(function(err){ busy=false; $('mtl-go').disabled=false; if(!(err&&err.handled)) ttsFail(err); });
+    return;
+  }
+  if(!audio) return mmsg(fileTab?T('음성 파일(.wav·.mp3)을 먼저 골라 주세요.','Pick an audio file (.wav or .mp3) first.'):T('대본을 입력하거나 음성 파일을 골라 주세요.','Type a script or pick an audio file first.'));
+  startJob();
+};
+$('mtl-dl').onclick=function(){
+  if(!outUrl) return;
+  var d=new Date(), p=function(n){return (n<10?'0':'')+n};
+  var name='lipsync_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'.mp4';
+  if(window.AIS&&AIS.download) AIS.download(outUrl,name);
+  else { var a=document.createElement('a'); a.href=outUrl; a.download=name; document.body.appendChild(a); a.click(); a.remove(); }
+};
+$('mtl-save').onclick=function(){
+  if(!outUrl||!outBlob) return mmsg(T('먼저 립싱크 영상을 만들어 주세요.','Create a lip-sync video first.'));
+  if(!window.AISLIB||!AISLIB.addRender) return mmsg(T('라이브러리를 쓸 수 없습니다.','The library is not available.'));
+  var v=$('mtl-out');
+  function save(){
+    var poster='';
+    try{ var w=v.videoWidth||1280,h=v.videoHeight||720,c=document.createElement('canvas'); c.width=w; c.height=h; c.getContext('2d').drawImage(v,0,0,w,h); poster=c.toDataURL('image/png'); }catch(_e){}
+    if(!poster) return mmsg(T('포스터 장면을 만들지 못했습니다. 영상을 한 번 재생한 뒤 다시 시도해 주세요.','Could not capture the poster frame. Play the video once and try again.'));
+    AISLIB.addRender(T('립싱크 · ','Lip-sync · ')+new Date().toLocaleDateString(),poster,{type:T('립싱크 영상','Lip-sync video'),service:'video',source:lastKind,engine:'MuseTalk'}).then(function(){
+      mmsg(T('내 라이브러리의 작업 결과에 포스터를 저장했습니다.','Poster saved to your library work results.'));
+    }).catch(function(){ mmsg(T('저장하지 못했습니다. 브라우저 저장 공간을 확인해 주세요.','Could not save. Check browser storage.')); });
+  }
+  if(v.readyState>=2) save(); else { v.addEventListener('loadeddata',save,{once:true}); try{v.load()}catch(_e){} }
+};
+tab('lib'); aTab('tts'); syncNeed();
+loadLib(); voicePane();
+if(window.AISLIB&&AISLIB.all) libPane(); else $('mtl-libempty').hidden=false;
+window.addEventListener('ais-lib-changed',function(){ if(!busy) libPane(); });
+/* a lip-sync that is being made keeps running on the PC when you open another menu: pick it up again, and keep the script that was typed */
+try{var _sc=$('mtl-script'),_sv=sessionStorage.getItem(VSK);if(_sc&&_sv&&!_sc.value)_sc.value=_sv;if(_sc)_sc.addEventListener('input',function(){try{sessionStorage.setItem(VSK,_sc.value)}catch(_e){}})}catch(_e){}
+if(LIVE){var _vj=vjGet();if(_vj){$('mtl-out').hidden=true;$('mtl-actions').hidden=true;mmsg(T('만드던 영상을 이어서 기다리고 있어요. 끝나면 여기에 나타납니다.','Still waiting for the video you started. It will appear here when it is done.'));startPoll(_vj)}}
+})();
+</script></body>
+</html>
