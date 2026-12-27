@@ -1700,3 +1700,133 @@ def test_mtl_script_is_identical_in_both_languages():
         s = path.read_text(encoding="utf-8")
         return s[s.index('<script id="mtl-js">'):s.index("</script>", s.index('<script id="mtl-js">'))]
     assert mtl(KO) == mtl(EN)
+
+
+# --- video studio polish (2026-12-27): top tabs, hidden tilted cards, opt-in fox guide, calm resting-hands frontal loops ----------
+
+VISIBLE_ANNOUNCERS = ["seoa_3d", "seoa", "cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front", "doyun"]
+HIDDEN_ANNOUNCERS = ["cg17", "cg10", "cg12", "cg13", "cg14", "cg4"]
+
+
+def test_announcer_manifest_hides_tilted_nonfrontal_cards():
+    """Only the straight-on frontal 5, the two frontal stills (seoa, doyun) and Seoa 3D stay in the default selector; the tilted /
+    clapping non-frontal loop cards and the tilted still stay in the manifest with all their asset files and hidden: true."""
+    items = _manifest()
+    assert [x["id"] for x in items if x.get("hidden")] == HIDDEN_ANNOUNCERS
+    assert [x["id"] for x in items if not x.get("hidden")] == VISIBLE_ANNOUNCERS
+    by_id = {x["id"]: x for x in items}
+    assert all(by_id[cid]["hidden"] is True for cid in HIDDEN_ANNOUNCERS)
+    assert all("hidden" not in by_id[cid] for cid in VISIBLE_ANNOUNCERS)
+    # the visible loop cards are exactly the five frontal ones + Seoa 3D; seoa and doyun stay still photos
+    assert [x["id"] for x in items if x.get("loop") and not x.get("hidden")] == [
+        "seoa_3d", "cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front"]
+    assert by_id["seoa"]["loop"] is None and by_id["doyun"]["loop"] is None
+    # hidden cards keep every asset they reference (nothing was deleted) and the manifest note documents the flag
+    for x in items:
+        if x.get("loop") and x["loop"].endswith(".b64"):
+            assert (SITE / x["loop"]).is_file(), x["id"]
+    assert "hidden" in json.loads(ANNOUNCERS_JSON.read_text(encoding="utf-8"))["note"]
+
+
+@pytest.mark.parametrize("path,lang", [(KO, "ko"), (EN, "en")], ids=["ko", "en"])
+def test_pages_open_on_the_lipsync_tab_with_the_slideshow_on_the_second_tab(path, lang):
+    s = path.read_text(encoding="utf-8")
+    main = s[s.index('<main id="main">'):s.index("</main>")]
+    # tabs on top: the tab bar sits above both builders, lip-sync is the selected default, slideshow is the second tab
+    tabs = main[main.index('<section id="vtop"'):main.index("</section>", main.index('<section id="vtop"'))]
+    assert 'id="vtabs"' in tabs and 'role="tablist"' in tabs
+    assert tabs.index('id="vt-lip"') < tabs.index('id="vt-slide"')
+    lip = re.search(r'<button[^>]*id="vt-lip"[^>]*>[^<]*</button>', tabs).group(0)
+    slide = re.search(r'<button[^>]*id="vt-slide"[^>]*>[^<]*</button>', tabs).group(0)
+    assert 'role="tab"' in lip and 'aria-selected="true"' in lip and 'aria-controls="lipsync"' in lip
+    assert 'role="tab"' in slide and 'aria-selected="false"' in slide and 'aria-controls="vslide"' in slide and 'tabindex="-1"' in slide
+    assert (lip.endswith('AI 아나운서 립싱크</button>') if lang == "ko" else lip.endswith('AI Announcer Lip-sync</button>'))
+    assert (slide.endswith('슬라이드쇼</button>') if lang == "ko" else slide.endswith('Slideshow</button>'))
+    assert main.index('<section id="vtop"') < main.index('<section id="lipsync"')
+    assert main.index('<section id="vtop"') < main.index('<section id="vslide"')
+    # the lip-sync panel is visible by default (not hidden); the untouched slideshow builder waits hidden on its own tab
+    assert '<section id="lipsync" role="tabpanel" aria-labelledby="vt-lip" style="padding-block:8px 180px">' in main
+    assert '<section id="vslide" role="tabpanel" aria-labelledby="vt-slide" hidden style="padding-block:20px 56px">' in main
+    assert main.index('<div class="mb vd">') < main.index('<section id="lipsync"')      # slideshow markup stays where it was, 100% intact
+    css = s[s.index('<style id="vtabs-css">'):s.index("</style>", s.index('<style id="vtabs-css">'))]
+    assert "#vslide[hidden]{display:none!important}" in css
+    assert '#vtabs .vtab[aria-selected="true"]' in css and ".fox-toggle" in css
+    # the tab script toggles both panels' hidden state and follows #lipsync / #slideshow
+    script = s[s.index('<script id="vtabs-fox-js">'):s.index("</script>", s.index('<script id="vtabs-fox-js">'))]
+    assert "panes[id].hidden=(id!==k)" in script
+    assert "h==='slideshow'||h==='vslide'" in script and "h==='lipsync'" in script
+    assert "window.addEventListener('hashchange',fromHash);" in script
+    assert "window.dispatchEvent(new Event('resize'));" in script        # the fullscreen slideshow stage re-measures when shown
+    # the announcer grid drops manifest cards flagged hidden (tilted / clapping non-frontal loops)
+    mtl = s[s.index('<script id="mtl-js">'):s.index("</script>", s.index('<script id="mtl-js">'))]
+    assert "ANNS=((j&&j.items)||[]).filter(function(x){return !x.hidden;});" in mtl
+
+
+@pytest.mark.parametrize("path,lang", [(KO, "ko"), (EN, "en")], ids=["ko", "en"])
+def test_pages_hide_the_desert_fox_guide_by_default_behind_a_small_toggle(path, lang):
+    s = path.read_text(encoding="utf-8")
+    # the shared fox scripts are no longer loaded on page load (other pages still use site/assets/fox.js untouched)
+    assert '<script src="../assets/fox-data.js"' not in s and '<script src="../assets/fox.js"' not in s
+    btn = re.search(r'<button[^>]*id="foxToggle"[^>]*>[^<]*</button>', s).group(0)
+    assert 'aria-pressed="false"' in btn and 'fox-toggle' in btn
+    assert ("사막여우 안내원" in btn) if lang == "ko" else ("Desert fox guide" in btn)
+    script = s[s.index('<script id="vtabs-fox-js">'):s.index("</script>", s.index('<script id="vtabs-fox-js">'))]
+    # the toggle loads the shared fox scripts on demand (data first, then fox.js) and removes the fox again on a second press
+    assert "if(foxOn()) foxStop(); else foxStart();" in script
+    assert "d.src='../assets/fox-data.js'" in script and "f.src='../assets/fox.js'" in script
+    assert "d.onload=loadFox" in script                                   # data must exist before fox.js runs
+    assert "document.querySelector('#foxPan .fp-off')" in script and "['fox','foxBub','foxPan','foxBack']" in script
+    assert 'href="../assets/fox.css"' not in s
+    # fox.js and fox.css themselves are shared site assets and stay as they are
+    assert (SITE / "assets" / "fox.js").is_file() and (SITE / "assets" / "fox.css").is_file()
+
+
+def test_vtabs_script_is_identical_in_both_languages():
+    def block(path):
+        s = path.read_text(encoding="utf-8")
+        return s[s.index('<script id="vtabs-fox-js">'):s.index("</script>", s.index('<script id="vtabs-fox-js">'))]
+    a, b = block(KO), block(EN)
+    norm = lambda t: re.sub(r"var TT=\{[^}]*\};", "var TT={};", t)
+    assert norm(a) == norm(b)
+    assert "사막여우 안내원 보기" in a and "Show the desert fox guide" in b
+    for p in (KO, EN):
+        s = p.read_text(encoding="utf-8")
+        assert [i for i in _ids(s) if i in ("vtop", "vtabs", "vt-lip", "vt-slide", "foxToggle", "vslide", "lipsync")] == [
+            "vtop", "vtabs", "vt-lip", "vt-slide", "foxToggle", "vslide", "lipsync"]
+
+
+def test_front_loops_pingpong_the_calm_frames_without_blending():
+    """Each of the 5 frontal 8 s loops is frames 0..24 (the calm resting-hands segment PR #321 trimmed the gesture clips to)
+    played forward then backward: a 48-frame (2 s) cycle repeated 4x to 192 frames at 24 fps. Frame i equals frame i+48 and frame
+    p equals frame 48-p, so no frame is a blend/ghost of two poses and the hand-raising frames of the old loop are gone."""
+    import shutil
+    import subprocess
+    import tempfile
+    ff, fp = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    if ff is None or fp is None:
+        pytest.skip("ffmpeg/ffprobe is not installed on this machine")
+    cards = [x for x in _manifest() if x["id"].endswith("_front")]
+    assert [c["id"] for c in cards] == ["cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front"]
+    W, H = 90, 120
+    for card in cards:
+        raw = base64.b64decode((SITE / card["loop"]).read_text(encoding="ascii"))
+        assert 100_000 < len(raw) < 2_000_000 and raw[4:8] == b"ftyp", card["id"]
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "loop.mp4"
+            p.write_bytes(raw)
+            probe = json.loads(subprocess.run(
+                [fp, "-v", "error", "-show_entries", "stream=width,height,r_frame_rate,nb_frames,pix_fmt", "-of", "json", str(p)],
+                capture_output=True, text=True, timeout=60).stdout)
+            st = probe["streams"][0]
+            assert (st["width"], st["height"], st["pix_fmt"]) == (720, 960, "yuv420p"), card["id"]
+            assert st["r_frame_rate"] == "24/1" and int(st["nb_frames"]) == 192, card["id"]
+            y = subprocess.run([ff, "-v", "error", "-i", str(p), "-vf", "scale=%d:%d" % (W, H), "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+                               capture_output=True, timeout=120).stdout
+        frames = [y[i * W * H:(i + 1) * W * H] for i in range(len(y) // (W * H))]
+        assert len(frames) == 192, card["id"]
+        mad = lambda a, b: sum(abs(x - z) for x, z in zip(a, b)) / float(len(a))
+        for i in range(192):
+            assert mad(frames[i], frames[i % 48]) < 1.5, (card["id"], "cycle", i)          # 4 identical 48-frame cycles (ping-pong, no new pose)
+            assert mad(frames[i % 48], frames[48 - (i % 48)]) < 1.5, (card["id"], "mirror", i)   # frame p == frame 48-p: forward, straight back
+        assert mad(frames[0], frames[24]) > 0.3, card["id"]                               # still moves (breath / blink / head), not a frozen frame
+        assert max(mad(frames[i], frames[(i + 1) % 48]) for i in range(48)) < 4.0, card["id"]   # small steps only, no jump cut
