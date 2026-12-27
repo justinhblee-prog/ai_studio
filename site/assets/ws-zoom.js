@@ -8,7 +8,8 @@ document.head.appendChild(css);if(getComputedStyle(st).position==='static')st.st
 function ap(){if(z<=1){px=0;py=0}c.style.transform='translate('+px+'px,'+py+'px) scale('+z+')';bar.querySelector('span').textContent=Math.round(z*100)+'%';st.style.cursor=z>1?'grab':''}
 function set(n){z=Math.max(1,Math.min(6,n));ap()}
 bar.onclick=function(e){var d=e.target.getAttribute&&e.target.getAttribute('data-z');if(d==='+')set(z*1.25);else if(d==='-')set(z/1.25);else if(d==='0'){z=1;ap()}};
-st.addEventListener('wheel',function(e){if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();set(z*(e.deltaY<0?1.1:1/1.1))},{passive:false});
+st.addEventListener('wheel',function(e){if(!(e.ctrlKey||e.metaKey))for(var t=e.target;t&&t!==st;t=t.parentNode){if(t.scrollHeight>t.clientHeight+1&&/auto|scroll/.test(getComputedStyle(t).overflowY))return}
+e.preventDefault();set(z*(e.deltaY<0?1.1:1/1.1))},{passive:false});
 var dr=null;st.addEventListener('pointerdown',function(e){if(z<=1)return;dr={x:e.clientX-px,y:e.clientY-py};try{st.setPointerCapture(e.pointerId)}catch(_){}});
 st.addEventListener('pointermove',function(e){if(!dr)return;px=e.clientX-dr.x;py=e.clientY-dr.y;ap()});
 ['pointerup','pointercancel'].forEach(function(n){st.addEventListener(n,function(){dr=null})});
