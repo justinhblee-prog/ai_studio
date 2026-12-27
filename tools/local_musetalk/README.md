@@ -55,6 +55,8 @@ if (-not (Test-Port 8902)) {
 - 정면 카드 5장(다인·유진·하연·단아·유림 정면)은 `announcers.json` 항목에 `gestures` 맵을 가집니다:
   `greet`/`point`/`explain`/`question`/`closing` → `assets/announcers/{id}_{gesture}_4s.mp4.b64`
   (무음 4초, 720×960, 24fps, 시작·끝 중립 자세). 기존 `loop`(정면 8초 루프)가 `neutral` 역할이자 폴백입니다.
+- 지금 이 25개 파일은 아직 서로 다른 제스처가 아니라 **정면 호흡 루프 자리표시자**입니다(한 카드의 5개 파일이 바이트 동일).
+  `announcers.json`의 `gesturesVerified`가 `true`인 카드에만 페이지가 `제스처 5 / Gesture 5` 배지를 보여 주며, 실제 I2V 제스처 클립으로 교체한 카드만 `gesturesVerified: true`로 올립니다.
 - 페이지에서 정면 카드를 고르고 **대본으로 만든 음성**으로 립싱크를 만들면, 대본(`script`)과 제스처 클립 5개가
   작업과 함께 전송됩니다. 음성 파일을 직접 올린 경우에는 기존처럼 루프 단독으로 만듭니다.
   제스처 파일을 불러오지 못하면 페이지가 자동으로 루프 단독 요청으로 폴백합니다.

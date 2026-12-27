@@ -1652,6 +1652,16 @@ def test_announcer_manifest_gesture_maps(service):
             g: "assets/announcers/%s_%s_4s.mp4.b64" % (prefix, g)
             for g in ("greet", "point", "explain", "question", "closing")}, card
         assert by_id[card]["loop"].endswith("_front_loop_8s.mp4.b64")   # the loop stays as the neutral fallback
+        # honest UI: the shipped clips are placeholder front breathing loops (one card's five files are byte-identical),
+        # so the card is not marked gesturesVerified and the page hides the "제스처 5 / Gesture 5" badge; the flag is
+        # true only when distinct, real gesture clips actually ship for that card
+        assert isinstance(by_id[card]["gesturesVerified"], bool), card
+        clips = [base64.b64decode((SITE / ref).read_text(encoding="ascii"))
+                 for ref in by_id[card]["gestures"].values() if (SITE / ref).is_file()]
+        if len(clips) == len(by_id[card]["gestures"]):
+            assert by_id[card]["gesturesVerified"] is (len(set(clips)) > 1), (card, "gesturesVerified must match whether the clips are distinct")
+        else:
+            assert by_id[card]["gesturesVerified"] is False, card     # clips not shipped yet -> badge hidden
     for x in items:
         if x["id"] not in prefixes:
             assert "gestures" not in x, x["id"]      # only the five frontal cards carry gesture clips
@@ -1679,6 +1689,10 @@ def test_pages_wire_script_gestures_with_loop_fallback(path):
     assert ".catch(function(){return null});" in script          # gesture fetch failure -> loop-only fallback
     assert "fd.append('script',g.script);" in script
     assert "fd.append('gesture_'+part[0],part[1],sel.presetId+'_'+part[0]+'.mp4')" in script
+    # honest badge: the "제스처 5 / Gesture 5" badge renders only when the manifest marks the card's clips verified
+    assert "if(it.gestures && it.gesturesVerified){" in script
+    assert "gb.textContent=T('제스처 5','Gesture 5')" in script
+    assert "#lipsync .mtl-badge+.mtl-badge{top:30px}" in s
 
 
 def test_mtl_script_is_identical_in_both_languages():
