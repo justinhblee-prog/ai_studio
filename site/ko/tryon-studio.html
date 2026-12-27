@@ -181,12 +181,12 @@ function colorTryon(p,col){var sv=({tops:1,bottoms:1,'one-pieces':1})[p.category
   return fetch(B+'/v1/generation-jobs',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},H),body:JSON.stringify(jb)}).then(js)}).then(function(job){
   function poll(n){return fetch(B+'/v1/generation-jobs/'+encodeURIComponent(job.job_id),{headers:H}).then(js).then(function(j){if(j.status==='succeeded')return j;if(j.status==='failed'||j.status==='cancelled')throw j;if(n>150)throw {code:'TIMEOUT'};return sleep(2000).then(function(){return poll(n+1)})})}
   return poll(0)}).then(function(j){return fetch(B+'/v1/generation-jobs/'+encodeURIComponent(j.job_id)+'/output',{headers:H})}).then(function(r){if(!r.ok)throw {code:'OUTPUT'};return r.blob()}).then(function(b){return new Promise(function(ok){var fr=new FileReader();fr.onload=function(){ok({image:fr.result})};fr.readAsDataURL(b)})}).catch(fail)}
-$('go').onclick=function(){var _t=Date.now();if(window.__goT&&_t-window.__goT<5000)return;window.__goT=_t;
+$('go').onclick=function(){var _t=Date.now();if(window.__goT&&_t-window.__goT<5000)return;
  var _n=ids("garment").length+ids("prop").length;if(_n>10)return msg("코디 착용은 최대 10점까지입니다.");
  if(!M||!G)return msg('모델 사진과 의류 사진을 모두 골라 주세요.');
  if(!fromLib&&!reuseModel&&!$('rights').checked)return msg('사용 권리 확인에 체크해 주세요.');
  if($('person').checked&&!$('consent').checked)return msg('사람이 나온 사진은 인물의 동의가 필요합니다.');
- var e=$('engine').value;$('jst').textContent='대기 중';
+ window.__goT=_t;var e=$('engine').value;$('jst').textContent='대기 중';
  AIS.run('tryon',{engine:e,model:M,garment:G,category:catOf(ids('garment')),garment_side:GS,garment_back:GB,wear_mode:wm,mode:$('mode').value,resolution:$('res').value,output_format:$('fmt').value,num_images:+$('ncand').value,prompt:(function(){var ps=ids('pose')[0],pt=ps?('pose: '+((window.AISLIB&&AISLIB.poseDirective)?AISLIB.poseDirective(ps.id):ps.name)):'',parts=[pt,$('prompt').value,ids('bg')[0]?('background: '+ids('bg')[0].name):'',(wm==='outfit'||ids('garment').length>1)?'complete outfit: wear all items shown together':'','aspect ratio: '+chn,AISCAT.prefix(),AISCAT.summary('en').map(function(x){return x[0]+': '+x[1]}).join(', ')];return (window.AISLIB&&AISLIB.buildPrompt)?AISLIB.buildPrompt(parts,{limit:500,style:(ps&&AISLIB.poseStyleShort)?AISLIB.poseStyleShort():''}):parts.filter(Boolean).join('; ')})()}).then(function(r){
   if(!r||!r.image){msg('결과를 받지 못했습니다.');$('jst').textContent='실패';return}
   last=r.image;show($('resimg'),last);stv('res');LAY.redraw();$('resbox').hidden=false;$('varrow').hidden=false;qcReset();$('reslbl').textContent=fromLib?'AI 생성 이미지':'AI 편집 이미지';$('jst').textContent='완료';jobs.push({img:last});jl();status='draft';rs();AIS.log({service:'tryon',engine:e,status:'success'});msg('')
@@ -382,6 +382,38 @@ window.addEventListener('ais-itemcolor',save);document.addEventListener('visibil
 var im=document.getElementById('resimg');if(im)new MutationObserver(save).observe(im,{attributes:true,attributeFilter:['src']})}
 init()})()
 </script>
+<script id="tryon-job-resume">
+/* A try-on that is being made keeps running on the PC when you open another menu. Remember its id; when this page opens again, pick the job up and show the result when it is done. */
+(function(){
+var KO=document.documentElement.lang==='ko',JK='ais_tryon_job_v1';
+function T(a,b){return KO?a:b}
+function rd(){try{var j=JSON.parse(localStorage.getItem(JK)||'null');return j&&j.id&&Date.now()-j.t<45*60*1000?j:null}catch(e){return null}}
+function wr(j){try{localStorage.setItem(JK,JSON.stringify(j))}catch(e){}}
+function clr(){try{localStorage.removeItem(JK)}catch(e){}}
+window.__tryonJobClear=clr;window.__tryonJobGet=rd;
+var _f=window.fetch;
+window.fetch=function(u,o){var p=_f.apply(this,arguments);try{if(typeof u==='string'&&u.indexOf('/__tryon/new')===0&&o&&String(o.method||'').toUpperCase()==='POST'){p.then(function(r){return r.clone().json()}).then(function(j){if(j&&j.id)wr({id:j.id,t:Date.now()})}).catch(function(){})}}catch(e){}return p};
+function hook(){if(!window.AIS||!AIS.run)return setTimeout(hook,300);if(AIS.__jobHook)return;AIS.__jobHook=1;var r0=AIS.run;AIS.run=function(t){var pr=r0.apply(AIS,arguments);if(t==='tryon'){try{Promise.resolve(pr).then(clr,clr)}catch(e){}}return pr}}hook();
+function say(t){var m=document.getElementById('msg');if(m)m.textContent=t}
+function dataUrl(b){return new Promise(function(ok){var fr=new FileReader();fr.onload=function(){ok(fr.result)};fr.readAsDataURL(b)})}
+function resume(j){
+ var jst=document.getElementById('jst');if(jst)jst.textContent=T('이어서 생성 중','Continuing');
+ try{window.__tlStart&&window.__tlStart()}catch(e){}
+ say(T('만들던 시착을 이어서 기다리고 있어요. 끝나면 여기에 나타납니다.','Still waiting for the try-on you started. It will appear here when it is done.'));
+ function fail(c){try{window.__tlStop&&window.__tlStop(true)}catch(e){}clr();if(jst)jst.textContent='';say(T('시착에 실패했습니다','The try-on failed')+(c?' ('+c+')':'')+'.')}
+ (function poll(n){fetch('/__angle/status/'+j.id).then(function(r){return r.json()}).then(function(s){
+  if(s.status==='succeeded')return fetch('/__angle/result/'+j.id+'.png').then(function(r){if(!r.ok)throw 'OUTPUT';return r.blob()}).then(dataUrl).then(function(d){
+   if(window.__tryonShowResult)window.__tryonShowResult(d);try{window.__tlStop&&window.__tlStop()}catch(e){}clr();say('');
+   var l=document.getElementById('reslbl');if(l)l.textContent=T('AI 편집 이미지','AI-edited image')});
+  if(s.status==='failed')throw (s.error||'FAILED');
+  if(n>240)throw 'TIMEOUT';
+  setTimeout(function(){poll(n+1)},2000)}).catch(function(e){fail(typeof e==='string'?e:'')})})(0)
+}
+function boot(){if(!window.AIS_LIVE_CONFIG)return;var j=rd();if(!j)return;var m=document.getElementById('lpmount');if(!m||!m._lp||!window.__tryonShowResult||!window.AIS)return setTimeout(boot,400);setTimeout(function(){var k=rd();if(k&&k.id===j.id)resume(k)},1600)}
+setTimeout(boot,500);
+})();
+</script>
+
 <style id="wear-dup-off">#wear{display:none!important}</style><style id="wear-pop-css">.wear-c{cursor:pointer;pointer-events:auto}.wear-c:hover{outline:2px solid #5e6ad2}.wear-pop{position:fixed;z-index:2147482500;background:color-mix(in srgb,var(--paper,#fff) 94%,transparent);backdrop-filter:blur(14px) saturate(1.2);color:var(--ink,#1f1b3a);border:1px solid rgba(120,110,180,.28);border-radius:20px;padding:16px 18px 14px;box-shadow:0 24px 60px rgba(20,16,50,.38),0 2px 6px rgba(20,16,50,.18);width:480px;max-width:94vw;animation:wpIn .16s ease-out}@keyframes wpIn{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}.wear-pop h4{margin:0 0 12px;font:700 14px system-ui,sans-serif;letter-spacing:.01em;display:flex;justify-content:space-between;align-items:center;gap:8px}.wear-pop .wp-b{display:flex;gap:6px;margin-top:8px;justify-content:flex-end}.wear-pop button{border:1px solid var(--line,#d9d6e6);background:var(--chip,#efecf8);color:inherit;border-radius:999px;padding:5px 12px;font:600 12px system-ui,sans-serif;cursor:pointer}.wear-pop .wp-m,.wear-pop .wp-d,.wear-pop .wp-ends{display:flex;gap:6px;margin:0 0 8px;flex-wrap:wrap}.wear-pop .wp-m button.on,.wear-pop .wp-d button.on,.wear-pop .wp-ends button.on{background:#5e6ad2;border-color:#5e6ad2;color:#fff}.wear-pop .wp-ends button{display:inline-flex;align-items:center;gap:6px}.wear-pop .wp-ends button i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.3)}.wear-pop .wp-bar{height:14px;border-radius:8px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2);margin:0 0 8px}.wear-pop .wp-hint{font:12px system-ui,sans-serif;opacity:.7;margin:0 0 8px}.wear-pop .wp-sw{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}.wear-pop .wp-sw i{width:24px;height:24px;border-radius:8px;cursor:pointer;box-shadow:inset 0 0 0 1px rgba(0,0,0,.2);transition:transform .12s,box-shadow .12s}.wear-pop .wp-sw i:hover{transform:translateY(-2px) scale(1.08);box-shadow:inset 0 0 0 1px rgba(0,0,0,.2),0 4px 10px rgba(0,0,0,.25)}</style><script id="wear-pop-js">(function(){window.__itemColors=window.__itemColors||{};var pop=null;function close(){if(pop){pop.remove();pop=null}}function refresh(){try{window.__sumUpdate&&window.__sumUpdate()}catch(e){}try{window.dispatchEvent(new Event('ais-itemcolor'))}catch(e){}}window.AIS_COLOR_POP=function(n,k,el){open({dataset:{n:n,k:k},getBoundingClientRect:function(){return el.getBoundingClientRect()}})};
 function open(chip){close();var n=chip.dataset.n,IC=window.__itemColors;pop=document.createElement('div');pop.className='wear-pop';pop.innerHTML='<h4><span></span><button type="button" data-x>\ub2eb\uae30</button></h4><div class="wp-m"><button type="button" data-m="s">단색</button><button type="button" data-m="g">그라데이션</button></div><div class="wp-g" hidden><div class="wp-ends"><button type="button" data-e="a"><i></i>색 A (시작)</button><button type="button" data-e="b"><i></i>색 B (끝)</button></div><div class="wp-d"><button type="button" data-d="v">위→아래</button><button type="button" data-d="h">왼→오른쪽</button><button type="button" data-d="d">대각선</button></div><div class="wp-bar"></div><p class="wp-hint"></p></div><div class="wp-sw"></div><div class="wp-pk"></div><div class="wp-b"><button type="button" data-r>\uc6d0\ub798 \uc0c9\uc73c\ub85c</button></div>';pop.querySelector('h4 span').textContent=n+' \u2014 \uc0c9\uc0c1 \ubcc0\uacbd';document.body.appendChild(pop);
 var cur0=IC[n],grad=cur0&&typeof cur0==='object',A=grad?cur0.a:(cur0||'#3b82f6'),B=grad?cur0.b:'#c0392b',dr=grad&&cur0.dir||'v',mode=grad?'g':'s',sel='a';

@@ -51,7 +51,8 @@
     function shownSrc() { return pm.getAttribute('src') || ''; }
     function onStage() { return !pm.hidden && !!shownSrc(); }
     function matches() { try { var s = window.__ang.src ? window.__ang.src() : ''; return !!s && sig(s) === sig(shownSrc()); } catch (e) { return false; } }
-    function cuts() { if (!matches()) return []; try { return window.__ang.cuts().filter(function (c) { return c.d >= 0 && c.u; }).sort(function (x, y) { return x.d - y.d; }); } catch (e) { return []; } }
+    function sameAsResult() { try { var r = window.__tryonLast && window.__tryonLast.get(); return !!r && sig(r) === sig(shownSrc()); } catch (e) { return false; } }
+ function cuts() { if (!matches()) return []; try { return window.__ang.cuts().filter(function (c) { return c.d >= 0 && c.u; }).sort(function (x, y) { return x.d - y.d; }); } catch (e) { return []; } }
     function ss(x) { x = Math.max(0, Math.min(1, (x - .3) / .4)); return x * x * (3 - 2 * x); }     // blend only in the middle: most of the time one clean view
     function sw(x) { x = Math.max(0, Math.min(1, (x - .36) / .28)); return x * x * (3 - 2 * x); }
     function norm(a) { return ((a % 360) + 360) % 360; }
@@ -84,7 +85,7 @@
       for (var i = 0; i < ds.length; i++) { var diff = ((ds[i] - a) * dir + 720) % 360; if (diff > 1 && (best === null || diff < best.diff)) best = { diff: diff, d: ds[i] }; } if (best) go(best.d); }
     function nextCut(a, dir) { var best = null; cuts().forEach(function (c) { var diff = ((c.d - a) * dir + 720) % 360; if (diff > 1 && (best === null || diff < best.diff)) best = { diff: diff, d: c.d }; }); return best; }
     function startAuto(dir) {   // turntable: move to the next view, rest a moment on it, go on
-      if (auto === dir) return stopAuto(); stopAuto(); if (!active()) return; auto = dir; lastDir = dir; cam.querySelector(dir > 0 ? '.ar' : '.al').classList.add('on');
+      if (auto === dir) return stopAuto(); stopAuto(); if (!active()) return; auto = dir; lastDir = dir; cam.querySelector(dir > 0 ? '.al' : '.ar').classList.add('on');
       (function next() {
         if (!auto) return; var a = norm(ang), b = nextCut(a, dir); if (!b) return stopAuto();
         var from = a, d = dir * b.diff, t0 = performance.now(), dur = Math.max(800, Math.min(1400, b.diff * 18));
@@ -96,7 +97,7 @@
       if (!active()) return;
       stopAuto(); drag = { x: e.clientX, a: ang }; cancelAnimationFrame(tween); try { tin.setPointerCapture(e.pointerId); } catch (_) { } e.stopPropagation(); e.preventDefault();
     }, true);
-    tin.addEventListener('pointermove', function (e) { if (!drag) return; ang = drag.a + (e.clientX - drag.x) * 0.45; render(); e.stopPropagation(); }, true);
+    tin.addEventListener('pointermove', function (e) { if (!drag) return; ang = drag.a - (e.clientX - drag.x) * 0.45; render(); e.stopPropagation(); }, true);
     function end(e) {   // let go: settle on the nearest view (in between there are two pictures on top of each other)
       if (!drag) return; var moved = ang - drag.a; drag = null; try { tin.releasePointerCapture(e.pointerId); } catch (_) { }
       if (moved) lastDir = moved > 0 ? 1 : -1; var a = norm(ang), best = null; cuts().forEach(function (c) { var dd = Math.abs(((c.d - a + 540) % 360) - 180); if (best === null || dd < best.dd) best = { dd: dd, d: c.d }; });
@@ -106,13 +107,13 @@
     tin.addEventListener('dblclick', function (e) { if (active()) { go(0); e.stopPropagation(); } }, true);
     document.addEventListener('keydown', function (e) {
       if (!active() || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target.tagName || '')) || e.target.isContentEditable) return;
-      if (e.key === 'ArrowLeft') { step(-1); e.preventDefault(); } else if (e.key === 'ArrowRight') { step(1); e.preventDefault(); }
+      if (e.key === 'ArrowLeft') { step(1); e.preventDefault(); } else if (e.key === 'ArrowRight') { step(-1); e.preventDefault(); }
     });
     function zoomBtn(k) { var b = document.querySelector('.ch-zoom [data-z="' + k + '"]'); if (b) b.click(); }
     cam.addEventListener('click', function (e) {
       var d = e.target.closest && e.target.closest('.dot'); if (d) return go(+d.getAttribute('data-d'));
-      if (e.target.closest('.pv')) { stopAuto(); return step(-1); } if (e.target.closest('.nx')) { stopAuto(); return step(1); }
-      if (e.target.closest('.al')) return startAuto(-1); if (e.target.closest('.ar')) return startAuto(1);
+      if (e.target.closest('.pv')) { stopAuto(); return step(1); } if (e.target.closest('.nx')) { stopAuto(); return step(-1); }
+      if (e.target.closest('.al')) return startAuto(1); if (e.target.closest('.ar')) return startAuto(-1);
       if (e.target.closest('.zp')) return zoomBtn('+'); if (e.target.closest('.zm')) return zoomBtn('-'); if (e.target.closest('.fr')) return go(0);
       if (e.target.closest('.o3')) { var f = document.getElementById('aisFloat3d'); if (f) f.click(); else location.href = 'studio-3d.html'; }
     });
@@ -124,7 +125,7 @@
     function refresh() {
       rebind();
       var has = onStage(), K = cuts(), m = matches(); readyDeg = {}; K.forEach(function (c) { readyDeg[c.d] = 1; });
-      mode.style.display = has ? 'block' : 'none'; cam.style.display = has && view === '3d' ? 'block' : 'none';
+      var res = has && (m || sameAsResult()); mode.style.display = res ? 'block' : 'none'; cam.style.display = res && view === '3d' ? 'block' : 'none';
       var n = 0; try { n = m ? window.__ang.count() : 0; } catch (e) { } var tot = (window.__angMode && window.__angMode() === '4') ? 4 : 8;
       var gen = m && n > 0 && n < tot;
       st.textContent = K.length >= 2 ? (gen ? T('각도 컷 만드는 중 ', 'Making views ') + n + '/' + tot : T('끌어서 돌려 보세요', 'Drag to turn')) : (gen ? T('각도 컷 만드는 중 ', 'Making views ') + n + '/' + tot : T('이 사진은 각도 컷이 없어요. 시착을 만들면 함께 만들어져요', 'No angle views for this picture. They are made together with a try-on'));
@@ -144,12 +145,13 @@
       setTimeout(function () { savedSig = sig(shownSrc()); if (!window.AISLIB || !AISLIB.cutsGet) return; AISLIB.cutsGet(id).then(function (c) { if (c && c.length >= 2 && curId === id) { stored[id] = 1; window.__ang.load(c, shownSrc()); } }); }, 900);
     };
     // a saved result chosen from the library (Ours / All -> Model) is the current result too: regenerate, video, angles, export and Photo work on it
-    var lpm = document.getElementById('lpmount'), seenModel = null;
+    function restoreRecipe(it, lp) { var a = it.attrs || {}, say = function (t) { var m = document.getElementById('msg'); if (m) m.textContent = t; }; function ids(s) { return String(s || '').split(',').filter(function (x) { return x && AISLIB.get(x); }); } var M = ids(a.rM), G = ids(a.rG); if (!M.length || !G.length) { say(T('이 저장 결과에는 만든 모델·의류 정보가 없어요. 다시 만들려면 모델과 의류를 골라 주세요.', 'This saved result has no record of its model and clothes. Pick a model and clothes to make it again.')); return; } setTimeout(function () { try { lp.setSel('model', M); lp.setSel('garment', G); lp.setSel('prop', ids(a.rP)); lp.setSel('bg', ids(a.rB)); lp.setSel('pose', ids(a.rO)); } catch (e) { } say(T('이 결과를 만든 모델과 의류를 불러왔어요. “다시 생성”으로 새로 만들 수 있어요.', 'The model and clothes that made this result are back. Use Regenerate to make a new one.')); }, 150); }
+ var lpm = document.getElementById('lpmount'), seenModel = null;
     setInterval(function () {
       var lp = lpm && lpm._lp; if (!lp || !window.AISLIB) return;
       var id = (lp.sel.model || [])[0] || ''; if (seenModel === null) { seenModel = id; return; } if (id === seenModel) return; seenModel = id;
       if (window.__keepRes) return;   // a restore after a menu trip brings back its own result
-      var it = id && AISLIB.get(id); if (it && it.kind === 'render') { var src = it.full || it.src; if (src && window.__tryonShowResult) { window.__tryonShowResult(src); window.__angOpenSaved(id); } }
+      var it = id && AISLIB.get(id); if (it && it.kind === 'render') { var src = it.full || it.src; if (src && window.__tryonShowResult) { window.__tryonShowResult(src); window.__angOpenSaved(id); restoreRecipe(it, lp); } }
     }, 400);
     /* back from another menu: the result is put back in a moment (full size), after the views were attached to the picture shown first; attach them to the final picture */
     var restoredAt = 0; window.addEventListener('ais-result-restored', function () { restoredAt = Date.now(); });
