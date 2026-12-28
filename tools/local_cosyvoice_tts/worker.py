@@ -5,7 +5,8 @@ on the GPU while requests keep coming, frees the GPU after --idle-seconds withou
 exits after --exit-after-seconds of total silence. The reference recording and its transcript are private files.
 
   GET  /health   -> {"loaded": bool}
-  POST /tts      -> body {"text": "..."} -> audio/wav (24 kHz, 16-bit PCM)
+  POST /tts      -> body {"text": "...", "voice": "dain"} -> audio/wav (24 kHz, 16-bit PCM); one model, one private
+                    reference recording per voice (--voices-dir/<voice>*/reference_cosy.wav + .txt)
   POST /release  -> unloads the model and returns the GPU memory
 """
 from __future__ import annotations
@@ -28,9 +29,9 @@ MAX_TEXT = 2000
 
 
 class Engine:
-    def __init__(self, repo: Path, model_dir: Path, reference: Path, reference_text: str, seed: int):
-        self.repo, self.model_dir, self.reference = repo, model_dir, reference
-        self.reference_text, self.seed = reference_text, seed
+    def __init__(self, repo: Path, model_dir: Path, voices_dir: Path, seed: int):
+        self.repo, self.model_dir, self.voices_dir = repo, model_dir, voices_dir
+        self.seed = seed
         self.model = None
         self.lock = threading.Lock()
         self.last_used = time.time()
@@ -41,15 +42,25 @@ class Engine:
         from cosyvoice.cli.cosyvoice import AutoModel
         self.model = AutoModel(model_dir=str(self.model_dir), fp16=True)
 
-    def synth(self, text: str) -> bytes:
+    def reference(self, voice: str):
+        """(wav, transcript) of one voice's private reference; the voice id is a plain word, never a path."""
+        if not voice or not voice.isalnum() or not voice.islower():
+            raise ValueError("voice must be a lowercase word")
+        found = sorted(self.voices_dir.glob(voice + "*/reference_cosy.wav"))
+        if not found or not found[0].with_suffix(".txt").is_file():
+            raise ValueError("no reference for this voice")
+        return found[0], found[0].with_suffix(".txt").read_text(encoding="utf-8").strip()
+
+    def synth(self, text: str, voice: str = "dain") -> bytes:
         import soundfile as sf
         import torch
+        ref, ref_text = self.reference(voice)
         with self.lock:
             if self.model is None:
                 self._load()
             torch.manual_seed(self.seed)
             chunks = [c["tts_speech"] for c in self.model.inference_zero_shot(
-                text, PROMPT_PREFIX + self.reference_text, str(self.reference), stream=False)]
+                text, PROMPT_PREFIX + ref_text, str(ref), stream=False)]
             if not chunks:
                 raise RuntimeError("no audio produced")
             audio = torch.cat(chunks, dim=1).squeeze().cpu().numpy()
@@ -76,19 +87,16 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--repo", required=True, type=Path)
     ap.add_argument("--model-dir", required=True, type=Path)
-    ap.add_argument("--reference", required=True, type=Path)
-    ap.add_argument("--reference-text-file", required=True, type=Path)
+    ap.add_argument("--voices-dir", required=True, type=Path)
     ap.add_argument("--port", type=int, default=8903)
     ap.add_argument("--idle-seconds", type=float, default=300)
     ap.add_argument("--exit-after-seconds", type=float, default=1800)
     ap.add_argument("--seed", type=int, default=7)
     args = ap.parse_args()
-    for label, p in (("repo", args.repo), ("model", args.model_dir), ("reference audio", args.reference),
-                     ("reference transcript", args.reference_text_file)):
+    for label, p in (("repo", args.repo), ("model", args.model_dir), ("voices folder", args.voices_dir)):
         if not p.exists():
             raise SystemExit(f"{label} path is missing")
-    engine = Engine(args.repo, args.model_dir, args.reference,
-                    args.reference_text_file.read_text(encoding="utf-8").strip(), args.seed)
+    engine = Engine(args.repo, args.model_dir, args.voices_dir, args.seed)
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *a):
@@ -118,10 +126,11 @@ def main() -> int:
                 n = int(self.headers.get("Content-Length") or 0)
                 if n <= 0 or n > MAX_BODY:
                     raise ValueError("bad body size")
-                text = str(json.loads(self.rfile.read(n).decode("utf-8")).get("text", "")).strip()
+                req = json.loads(self.rfile.read(n).decode("utf-8"))
+                text = str(req.get("text", "")).strip()
                 if not text or len(text) > MAX_TEXT:
                     raise ValueError("text must be 1..%d characters" % MAX_TEXT)
-                self._send(200, engine.synth(text), "audio/wav")
+                self._send(200, engine.synth(text, str(req.get("voice") or "dain")), "audio/wav")
             except ValueError as exc:
                 self._send(422, json.dumps({"detail": str(exc)}).encode())
             except Exception:

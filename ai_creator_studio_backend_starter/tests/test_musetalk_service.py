@@ -184,7 +184,7 @@ def test_image_job_runs_and_output_is_served(service, tmp_path):
     assert data == FAKE_MP4
     spec = calls[0]["spec"]
     assert spec == {"kind": "image", "media": "upload.webp", "audio": "audio.wav", "fps": 25, "bitrate": "", "batch_size": 8,
-                    "script": "", "gestures": {}}
+                    "script": "", "gestures": {}, "meta": {"anchor": "", "voice": ""}}
     # the uploads are stored under ASCII-only names inside the job folder (OpenCV on Windows cannot read Korean paths)
     assert {"upload.webp", "audio.wav"} <= set(calls[0]["files"])
 
@@ -984,6 +984,7 @@ def test_voice_presets_are_real_edge_tts_voices_and_match_the_site_manifest(serv
             assert p[key]["ko"] and p[key]["en"]
     by_id = {p["id"]: p for p in presets}
     assert by_id["dain"]["clone_engine"] == "qwen3_tts"
+    assert [i for i, v in by_id.items() if v.get("clone_engine")] == ["seoa", "dain", "yujin", "dana", "doyun"]
     # Hosted compatibility retains Supertonic metadata; local Dain synthesis overrides it with Qwen3-TTS cloning.
     assert [by_id[i]["style"] for i in ("seoa", "dain", "yujin", "dana")] == ["F3", "F2", "F4", "F5"]
     assert all(by_id[i]["engine"] == "supertonic" for i in ("seoa", "dain", "yujin", "dana"))
@@ -1333,6 +1334,8 @@ def test_pages_wire_instant_voice_sample_preview_without_the_worker(path, lang, 
 
 def test_tts_preset_korean_female_uses_distinct_supertonic_style(service, tmp_path, monkeypatch):
     """preset=dana synthesizes with Supertonic style F5 (a different person), not SunHiNeural."""
+    # the hosted/fallback path: these presets speak through Supertonic/edge only when no local clone is wired in
+    monkeypatch.setattr(service, "PRESET_BY_ID", {k: {a: b for a, b in v.items() if a != "clone_engine"} for k, v in service.PRESET_BY_ID.items()})
     seen = {}
 
     def fake_supertonic(script, spec, rate, out_wav):
@@ -1355,6 +1358,8 @@ def test_tts_preset_korean_female_uses_distinct_supertonic_style(service, tmp_pa
 
 def test_tts_preset_without_supertonic_keeps_plain_voice_without_timbre_shift(service, tmp_path, monkeypatch):
     """Before `pip install supertonic`, dana/yujin use the plain SunHiNeural voice - the formant shift is OFF."""
+    # the hosted/fallback path: these presets speak through Supertonic/edge only when no local clone is wired in
+    monkeypatch.setattr(service, "PRESET_BY_ID", {k: {a: b for a, b in v.items() if a != "clone_engine"} for k, v in service.PRESET_BY_ID.items()})
     calls, converts = [], []
     monkeypatch.setattr(service, "supertonic_available", lambda: False)
     worker = _tts_worker(service, tmp_path, _fake_tts(calls))
@@ -2055,7 +2060,7 @@ def test_library_fold_markup_and_css_match_in_both_languages():
 
 def test_dain_cosyvoice_clone_is_503_when_unconfigured_and_never_falls_back(service, tmp_path, monkeypatch):
     monkeypatch.delenv("DAIN_CLONE_BACKEND", raising=False)
-    monkeypatch.setattr(service, "cosy_available", lambda: False)
+    monkeypatch.setattr(service, "cosy_available", lambda *a, **k: False)
     monkeypatch.setattr(service, "qwen_tts_available", lambda: True)
     worker = _tts_worker(service, tmp_path, None)
     with _Server(service, worker) as srv:
@@ -2064,3 +2069,101 @@ def test_dain_cosyvoice_clone_is_503_when_unconfigured_and_never_falls_back(serv
         })
     assert status == 503
     assert "CosyVoice 3 clone engine" in raw.decode("utf-8", "replace")
+
+
+# --- library: finished videos kept for 30 days, listed newest first, loadable by id --------------------------------------------
+def test_finished_videos_are_kept_in_the_library_with_their_labels(service, tmp_path):
+    calls = []
+    worker = _worker(service, tmp_path, _fake_runner(calls))
+    with _Server(service, worker) as srv:
+        status, ans = _post_job(srv.base, [("image", "a.webp", "image/webp", _image()), ("audio", "v.wav", "audio/wav", b"RIFF" + b"\x00" * 512)],
+                                {"script": "hello there", "anchor_label": "Dain front", "voice_label": "Dain"})
+        assert status == 200
+        assert _wait(srv.base, ans["id"])["status"] == "succeeded"
+        status, listing = _json_request(srv.base + "/library")
+        assert status == 200 and listing["days"] == 30
+        item = listing["items"][0]
+        assert item["id"] == ans["id"] and item["anchor"] == "Dain front" and item["voice"] == "Dain" and item["script"] == "hello there"
+        status, headers, data = _request(srv.base + "/library/" + ans["id"])
+        assert status == 200 and headers.get("Content-Type") == "video/mp4" and data == FAKE_MP4
+        assert _request(srv.base + "/library/" + "0" * 32)[0] == 404
+        assert _request(srv.base + "/library/../jobs")[0] == 404
+
+
+def test_library_drops_videos_older_than_the_keep_period(service, tmp_path, monkeypatch):
+    worker = _worker(service, tmp_path, _fake_runner([]))
+    with _Server(service, worker) as srv:
+        status, ans = _post_job(srv.base, [("image", "a.webp", "image/webp", _image()), ("audio", "v.wav", "audio/wav", b"RIFF" + b"\x00" * 512)])
+        assert _wait(srv.base, ans["id"])["status"] == "succeeded"
+        assert len(_json_request(srv.base + "/library")[1]["items"]) == 1
+        meta = tmp_path / "jobs" / "library" / (ans["id"] + ".json")
+        info = json.loads(meta.read_text(encoding="utf-8"))
+        info["finished"] = time.time() - 31 * 86400
+        meta.write_text(json.dumps(info), encoding="utf-8")
+        assert _json_request(srv.base + "/library")[1]["items"] == []
+        assert not (tmp_path / "jobs" / "library" / (ans["id"] + ".mp4")).exists()
+
+
+def test_library_needs_the_token_when_one_is_set(service, tmp_path):
+    worker = _worker(service, tmp_path, _fake_runner([]), token="lib-token")
+    with _Server(service, worker) as srv:
+        assert _request(srv.base + "/library")[0] == 401
+        assert _request(srv.base + "/library", headers={"X-Local-Token": "lib-token"})[0] == 200
+
+
+def test_run_demo_relays_the_library_but_not_its_output_suffix(service, tmp_path):
+    ns = _load_run_demo(tmp_path)
+    worker = _worker(service, tmp_path, _fake_runner([]), token="relay-token")
+    worker_srv = service.make_server(worker, "127.0.0.1", 0)
+    threading.Thread(target=worker_srv.serve_forever, daemon=True).start()
+    ns["MUSETALK_URL"] = "http://127.0.0.1:%d" % worker_srv.server_address[1]
+    ns["MUSETALK_TOKEN"] = "relay-token"
+    site_server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), functools.partial(ns["H"], directory=str(SITE)))
+    threading.Thread(target=site_server.serve_forever, daemon=True).start()
+    base = "http://127.0.0.1:%d" % site_server.server_address[1]
+    try:
+        status, _hdrs, raw = _request(base + "/__musetalk/library")
+        assert status == 200 and json.loads(raw)["items"] == []
+        assert _request(base + "/__musetalk/library/" + "0" * 32)[0] == 404
+        assert _request(base + "/__musetalk/library/" + "0" * 32 + "/output")[0] == 404
+    finally:
+        site_server.shutdown()
+        site_server.server_close()
+        worker_srv.shutdown()
+        worker_srv.server_close()
+
+
+@pytest.mark.parametrize("path", [KO, EN], ids=["ko", "en"])
+def test_video_page_lists_the_kept_videos_by_date(path):
+    html = path.read_text(encoding="utf-8")
+    for marker in ("/__musetalk/library", "mtl-histlist", "function histLoad(){", "fd.append('anchor_label'", "fd.append('voice_label'", "histDay("):
+        assert marker in html, marker
+
+
+def test_other_clone_voices_use_their_own_reference_and_cache(service, tmp_path, monkeypatch):
+    monkeypatch.delenv("DAIN_CLONE_BACKEND", raising=False)
+    monkeypatch.setenv("COSYVOICE_VOICES_DIR", str(tmp_path / "voices"))
+    for vid in ("dain", "dana"):
+        d = tmp_path / "voices" / vid
+        d.mkdir(parents=True)
+        (d / "reference_cosy.wav").write_bytes(b"RIFF" + vid.encode() * 8)
+        (d / "reference_cosy.txt").write_text("ref", encoding="utf-8")
+    w = _tts_worker(service, tmp_path, None)
+    keys = {v: w._clone_cache_key("cosyvoice3", "same text", v) for v in ("dain", "dana")}
+    assert keys["dain"] != keys["dana"]
+    assert service._cosy_reference("dana").parent.name == "dana"
+    monkeypatch.setattr(service, "cosy_available", lambda voice="dain": voice == "dain")
+    with _Server(service, w) as srv:
+        status, _h, raw = _post_tts(srv.base, {"script": "hello there", "preset": "dana"})
+    assert status == 503 and "dana" in raw.decode("utf-8", "replace")
+
+
+def test_video_page_keeps_the_chosen_announcer_and_voice_after_another_menu(service):
+    for path in (KO, EN):
+        html = path.read_text(encoding="utf-8")
+        assert "SELK='ais_vid_sel_v1'" in html
+        assert "pickAnn(_it,true)" in html                       # restored even while a video is being made
+        assert "function pickAnn(it,restore){\n  if(busy&&!restore) return;" in html
+        assert "if(!restore && it.voice" in html                # the restored card must not overwrite the saved voice
+        assert "function setVoice(id){ voiceId=id; selSave({voice:id}); voicePane(); }" in html
+        assert "q.vopen=!!o" in html and "_v.vopen" in html      # the open voice list (with its preview buttons) comes back too

@@ -44,6 +44,8 @@ API
        and the server keeps running. Install it into this venv: <venv python> -m pip install edge-tts
   GET  /jobs/{id}              -> {"id","status","stage","progress","kind","error","elapsed","bytes"}
   GET  /jobs/{id}/output       -> the finished MP4 (video/mp4; 409 while the job is not finished)
+GET  /library                -> {"days": 30, "items": [...]} finished videos kept for MUSETALK_LIBRARY_DAYS (newest first)
+GET  /library/{id}           -> one kept MP4 (video/mp4)
 
 A still photo makes the mouth move only: head, blink and hands stay frozen. A 5-10 second loop video with natural
 blink / head / hand motion keeps that motion and only the mouth is re-drawn (MuseTalk reads video natively: the
@@ -101,6 +103,7 @@ MAX_SIDE = int(os.environ.get("MUSETALK_MAX_SIDE", "1920"))   # loop videos abov
 JOB_TIMEOUT = float(os.environ.get("MUSETALK_TIMEOUT", "1800"))
 TTS_TIMEOUT = float(os.environ.get("MUSETALK_TTS_TIMEOUT", "90"))
 KEEP_JOBS = 20
+LIBRARY_DAYS = float(os.environ.get("MUSETALK_LIBRARY_DAYS", "30"))   # finished videos stay in the library this long
 
 # Script-to-voice presets. Every `voice` below is a real ShortName from edge_tts.list_voices():
 # the four Korean female presets use distinct Supertonic 3 styles F3/F2/F4/F5. Dain is a slow,
@@ -110,11 +113,11 @@ KEEP_JOBS = 20
 # Keep in sync with site/assets/announcers/voices.json (covered by a test).
 TIMBRE_SHIFT = False            # apply VOICE_PRESETS `timbre` (formant shift) to the edge-tts fallback? was ON, off now
 VOICE_PRESETS = [
-    {"id": "seoa", "voice": "ko-KR-SunHiNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F3", "timbre": 1.0},
+    {"id": "seoa", "voice": "ko-KR-SunHiNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F3", "timbre": 1.0, "clone_engine": "qwen3_tts"},
     {"id": "dain", "voice": "ko-KR-SunHiNeural", "rate": "-12%", "pitch": "+0Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F2", "timbre": 1.0, "clone_engine": "qwen3_tts"},
-    {"id": "yujin", "voice": "ko-KR-SunHiNeural", "rate": "+18%", "pitch": "+2Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F4", "timbre": 1.17},
-    {"id": "dana", "voice": "ko-KR-SunHiNeural", "rate": "-6%", "pitch": "-2Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F5", "timbre": 0.89},
-    {"id": "doyun", "voice": "ko-KR-InJoonNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "ko", "engine": "edge", "style": "", "timbre": 1.0},
+    {"id": "yujin", "voice": "ko-KR-SunHiNeural", "rate": "+18%", "pitch": "+2Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F4", "timbre": 1.17, "clone_engine": "qwen3_tts"},
+    {"id": "dana", "voice": "ko-KR-SunHiNeural", "rate": "-6%", "pitch": "-2Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F5", "timbre": 0.89, "clone_engine": "qwen3_tts"},
+    {"id": "doyun", "voice": "ko-KR-InJoonNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "ko", "engine": "edge", "style": "", "timbre": 1.0, "clone_engine": "qwen3_tts"},
     {"id": "siu", "voice": "ko-KR-InJoonNeural", "rate": "+14%", "pitch": "+2Hz", "gender": "m", "lang": "ko", "engine": "edge", "style": "", "timbre": 1.1},
     {"id": "minjae", "voice": "ko-KR-InJoonNeural", "rate": "-6%", "pitch": "-3Hz", "gender": "m", "lang": "ko", "engine": "edge", "style": "", "timbre": 0.9},
     {"id": "hyunsu", "voice": "ko-KR-HyunsuMultilingualNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "ko", "engine": "edge", "style": "", "timbre": 1.0},
@@ -239,20 +242,23 @@ def _cosy_model():
     return Path(os.environ.get("COSYVOICE_MODEL") or (_cosy_repo() / "pretrained_models" / "Fun-CosyVoice3-0.5B"))
 
 
-def _cosy_reference():
-    """The private reference recording and its transcript (git-ignored): COSYVOICE_REFERENCE (+ .txt) or voices/dain*/reference_cosy.wav."""
-    env = os.environ.get("COSYVOICE_REFERENCE")
-    if env:
-        return Path(env)
-    base = _REPO_ROOT / "ai_creator_studio_backend_starter" / "private_assets" / "voices"
-    found = sorted(base.glob("dain*/reference_cosy.wav")) if base.is_dir() else []
-    return found[0] if found else base / "dain" / "reference_cosy.wav"
+def _cosy_voices_dir():
+    """Folder with one private sub-folder per cloned voice (git-ignored): COSYVOICE_VOICES_DIR or private_assets/voices."""
+    env = os.environ.get("COSYVOICE_VOICES_DIR")
+    return Path(env) if env else _REPO_ROOT / "ai_creator_studio_backend_starter" / "private_assets" / "voices"
 
 
-def cosy_available():
-    """True when the CosyVoice python, worker script, model folder and private reference (+ transcript) exist. Never raises."""
+def _cosy_reference(voice="dain"):
+    """One voice's private reference recording (its transcript sits beside it as .txt): voices/<voice>*/reference_cosy.wav."""
+    base = _cosy_voices_dir()
+    found = sorted(base.glob(voice + "*/reference_cosy.wav")) if base.is_dir() else []
+    return found[0] if found else base / voice / "reference_cosy.wav"
+
+
+def cosy_available(voice="dain"):
+    """True when the CosyVoice python, worker script, model folder and the voice's private reference (+ transcript) exist. Never raises."""
     try:
-        ref = _cosy_reference()
+        ref = _cosy_reference(voice)
         return all(p.exists() for p in (_cosy_python(), COSY_WORKER_SCRIPT, _cosy_model(), ref, ref.with_suffix(".txt")))
     except Exception:
         return False
@@ -273,7 +279,6 @@ def _cosy_ensure_worker(log_dir, ffmpeg_dir):
         return
     except Exception:
         pass
-    ref = _cosy_reference()
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"
     if ffmpeg_dir:
@@ -281,7 +286,7 @@ def _cosy_ensure_worker(log_dir, ffmpeg_dir):
     log = open(Path(log_dir) / "cosyvoice_worker.log", "a", encoding="utf-8", errors="replace")
     flags = (getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)) if os.name == "nt" else 0
     subprocess.Popen([str(_cosy_python()), str(COSY_WORKER_SCRIPT), "--repo", str(_cosy_repo()), "--model-dir", str(_cosy_model()),
-                      "--reference", str(ref), "--reference-text-file", str(ref.with_suffix(".txt")), "--port", str(COSY_PORT),
+                      "--voices-dir", str(_cosy_voices_dir()), "--port", str(COSY_PORT),
                       "--idle-seconds", os.environ.get("COSYVOICE_IDLE_SECONDS", "300")],
                      stdout=log, stderr=log, env=env, creationflags=flags, close_fds=True)
     deadline = time.time() + 180
@@ -300,6 +305,12 @@ def cosy_release():
         _cosy_call("POST", "/release", body=b"{}", timeout=5.0)
     except Exception:
         pass
+
+
+def _label_field(fields, name):
+    """A short display label from the page (anchor / voice name): printable characters only, at most 60."""
+    raw = str(fields.get(name) or "")
+    return "".join(ch for ch in raw if ch.isprintable()).strip()[:60]
 
 
 class ApiError(Exception):
@@ -724,7 +735,8 @@ class MuseTalkWorker:
         for filename, gdata in gesture_files.values():
             (work / filename).write_bytes(gdata)
         spec = {"kind": kind, "media": media_file, "audio": audio_file, "fps": fps, "bitrate": bitrate, "batch_size": batch,
-                "script": script, "gestures": {name: filename for name, (filename, _d) in gesture_files.items()}}
+                "script": script, "gestures": {name: filename for name, (filename, _d) in gesture_files.items()},
+                "meta": {"anchor": _label_field(fields, "anchor_label"), "voice": _label_field(fields, "voice_label")}}
         with self.lock:
             self.jobs[job_id] = {"status": "queued", "stage": "queued", "progress": 0, "kind": kind, "error": None,
                                  "created": time.time(), "started": None, "finished": None, "output": None, "bytes": 0}
@@ -759,7 +771,7 @@ class MuseTalkWorker:
                 raise ApiError(422, "preset must be one of: %s" % ", ".join(sorted(PRESET_BY_ID)))
             voice, rate, pitch = spec["voice"], spec["rate"], spec["pitch"]
             if spec.get("clone_engine") == "qwen3_tts":
-                return self._tts_clone(script)
+                return self._tts_clone(script, spec["id"])
         voice = (voice or "").strip() or DEFAULT_VOICE
         if voice not in VOICE_IDS:
             raise ApiError(422, "voice must be a real edge-tts voice: %s" % ", ".join(sorted(VOICE_IDS)))
@@ -795,28 +807,32 @@ class MuseTalkWorker:
         finally:
             shutil.rmtree(work, ignore_errors=True)
 
-    def _clone_cache_key(self, backend, script):
-        ref = _cosy_reference() if backend == "cosyvoice3" else _qwen_tts_reference()
+    def _clone_cache_key(self, backend, script, voice="dain"):
+        ref = _cosy_reference(voice) if backend == "cosyvoice3" else _qwen_tts_reference()
         st = ref.stat()
-        return hashlib.sha256(("%s|%s|%d|%d|%s" % (backend, ref.name, st.st_size, int(st.st_mtime), script)).encode("utf-8")).hexdigest()
+        return hashlib.sha256(("%s|%s|%s|%d|%d|%s" % (backend, voice, ref.name, st.st_size, int(st.st_mtime), script)).encode("utf-8")).hexdigest()
 
-    def _tts_clone(self, script):
-        """Dain clone: pick the engine (DAIN_CLONE_BACKEND), reuse an identical earlier result, return MP3 bytes."""
+    def _tts_clone(self, script, voice="dain"):
+        """Cloned voice: pick the engine (DAIN_CLONE_BACKEND), reuse an identical earlier result, return MP3 bytes."""
         if self.qwen_clone_runner is not None:       # test hook: no engine, no cache
             return self._tts_qwen_clone(script)
         backend = _clone_backend()
         if backend not in ("cosyvoice3", "qwen3_tts"):
             raise ApiError(503, "DAIN_CLONE_BACKEND must be cosyvoice3 or qwen3_tts")
-        avail = cosy_available() if backend == "cosyvoice3" else qwen_tts_available()
+        if backend == "qwen3_tts" and voice != "dain":
+            raise ApiError(503, "Only Dain has a Qwen3-TTS clone; the other voices need the CosyVoice 3 engine")
+        avail = cosy_available(voice) if backend == "cosyvoice3" else qwen_tts_available()
         if not avail:
             label = "CosyVoice 3" if backend == "cosyvoice3" else "Qwen3-TTS"
-            raise ApiError(503, "Dain %s clone engine is not available on this PC (model, python or private reference missing)" % label)
+            raise ApiError(503, "Dain %s clone engine is not available on this PC (model, python or private reference missing)" % label
+                           if voice == "dain" else
+                           "The %s voice %s clone engine is not available on this PC (model, python or private reference missing)" % (voice, label))
         cache = self.jobs_dir / "tts_cache"
-        path = cache / (self._clone_cache_key(backend, script) + ".mp3")
+        path = cache / (self._clone_cache_key(backend, script, voice) + ".mp3")
         if path.is_file() and path.stat().st_size >= MIN_MP3_BYTES:
             path.touch()
             return path.read_bytes()
-        data = self._tts_cosy_clone(script) if backend == "cosyvoice3" else self._tts_qwen_clone(script)
+        data = self._tts_cosy_clone(script, voice) if backend == "cosyvoice3" else self._tts_qwen_clone(script)
         try:
             cache.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
@@ -827,8 +843,8 @@ class MuseTalkWorker:
             pass
         return data
 
-    def _tts_cosy_clone(self, script):
-        """Dain via the resident CosyVoice 3 worker; the worker frees the GPU itself after it has been idle."""
+    def _tts_cosy_clone(self, script, voice="dain"):
+        """A cloned voice via the resident CosyVoice 3 worker; the worker frees the GPU itself after it has been idle."""
         work = self.jobs_dir / "tts" / secrets.token_hex(8)
         work.mkdir(parents=True, exist_ok=True)
         out = work / "voice.mp3"
@@ -836,7 +852,7 @@ class MuseTalkWorker:
             try:
                 ff = self._ffmpeg_exe()
                 _cosy_ensure_worker(self.jobs_dir, ff.parent if ff else None)
-                wav_bytes = _cosy_call("POST", "/tts", body=json.dumps({"text": script}).encode("utf-8"),
+                wav_bytes = _cosy_call("POST", "/tts", body=json.dumps({"text": script, "voice": voice}).encode("utf-8"),
                                        timeout=float(os.environ.get("MUSETALK_COSY_TTS_TIMEOUT", "300")))
                 wav = work / "voice.wav"
                 wav.write_bytes(wav_bytes)
@@ -844,7 +860,7 @@ class MuseTalkWorker:
             except ApiError:
                 raise
             except Exception:
-                raise ApiError(502, "Dain CosyVoice 3 clone synthesis failed")
+                raise ApiError(502, "CosyVoice 3 clone synthesis failed (%s)" % voice)
             if not out.is_file() or out.stat().st_size < MIN_MP3_BYTES:
                 raise ApiError(502, "tts produced no audio")
             return out.read_bytes()
@@ -932,10 +948,61 @@ class MuseTalkWorker:
             if not out.is_file() or out.stat().st_size < MIN_MP4_BYTES:
                 raise RuntimeError("no output video produced")
             self._set(job_id, status="succeeded", stage="done", progress=100, output=str(out), finished=time.time(), bytes=out.stat().st_size)
+            try:
+                self._library_add(job_id, spec, out)
+            except Exception:   # keeping a copy must never fail a finished video
+                pass
         except Exception as exc:   # the type name only: no details are sent to the browser
             self._set(job_id, status="failed", stage="failed", error=type(exc).__name__, finished=time.time())
         finally:
             self._evict()
+
+    # ---- library: finished videos kept for LIBRARY_DAYS (a copy outside the per-job folders) ---------------------------
+    def _library_dir(self):
+        return self.jobs_dir / "library"
+
+    def _library_add(self, job_id, spec, out):
+        lib = self._library_dir()
+        lib.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(out, lib / (job_id + ".mp4"))
+        meta = spec.get("meta") or {}
+        info = {"id": job_id, "finished": time.time(), "bytes": Path(out).stat().st_size, "kind": spec.get("kind"),
+                "script": (spec.get("script") or "")[:80], "anchor": meta.get("anchor", ""), "voice": meta.get("voice", "")}
+        (lib / (job_id + ".json")).write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+        self._library_prune()
+
+    def _library_prune(self):
+        lib = self._library_dir()
+        if not lib.is_dir():
+            return
+        cutoff = time.time() - LIBRARY_DAYS * 86400
+        for meta_file in lib.glob("*.json"):
+            try:
+                finished = float(json.loads(meta_file.read_text(encoding="utf-8")).get("finished") or 0)
+            except Exception:
+                finished = meta_file.stat().st_mtime
+            if finished < cutoff:
+                meta_file.unlink(missing_ok=True)
+                (lib / (meta_file.stem + ".mp4")).unlink(missing_ok=True)
+
+    def library_list(self):
+        lib = self._library_dir()
+        self._library_prune()
+        items = []
+        for meta_file in lib.glob("*.json") if lib.is_dir() else []:
+            try:
+                info = json.loads(meta_file.read_text(encoding="utf-8"))
+            except Exception:
+                continue
+            if re.fullmatch(r"[0-9a-f]{32}", str(info.get("id", ""))) and (lib / (info["id"] + ".mp4")).is_file():
+                items.append({k: info.get(k) for k in ("id", "finished", "bytes", "script", "anchor", "voice", "kind")})
+        return sorted(items, key=lambda i: i.get("finished") or 0, reverse=True)
+
+    def library_path(self, job_id):
+        if not re.fullmatch(r"[0-9a-f]{32}", job_id or ""):
+            return None
+        p = self._library_dir() / (job_id + ".mp4")
+        return p if p.is_file() else None
 
     def _evict(self):
         drop = []
@@ -1142,6 +1209,15 @@ class Handler(http.server.BaseHTTPRequestHandler):
             path = self.path.split("?", 1)[0]
             if path == "/health":
                 return self._json(200, self.worker.health())
+            if path == "/library" or re.fullmatch(r"/library/[0-9a-f]{32}", path):
+                if not self._authorized():
+                    return self._json(401, {"detail": "token required"})
+                if path == "/library":
+                    return self._json(200, {"days": LIBRARY_DAYS, "items": self.worker.library_list()})
+                kept = self.worker.library_path(path.rsplit("/", 1)[1])
+                if kept is None:
+                    return self._json(404, {"detail": "not found"})
+                return self._send_file(kept, "musetalk_%s.mp4" % path.rsplit("/", 1)[1][:8])
             m = re.fullmatch(r"/jobs/([0-9a-f]{32})(/output)?", path)
             if not m:
                 return self._json(404, {"detail": "not found"})

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "updated": "2026-12-28",
-  "note": "Dain: slow, unhurried, calm presenter tone (Supertonic 3 F2, -12% speed) on the hosted endpoint. The local PC worker speaks Dain with a private Qwen3-TTS reference clone (clone_engine=qwen3_tts); the reference audio is git-ignored and the hosted endpoint never exposes it.",
+  "note": "Dain: slow, unhurried, calm presenter tone (Supertonic 3 F2, -12% speed) on the hosted endpoint. The local PC worker speaks the clone_engine presets (Dain, Seoa, Yujin, Dana, Doyun) with private CosyVoice 3 reference clones (clone_engine=qwen3_tts is the flag name the page checks); the reference audio is git-ignored and the hosted endpoint never exposes it.",
   "presets": [
     {
       "id": "seoa",
@@ -24,6 +24,7 @@
       "pitch": "+0Hz",
       "sample": "/assets/announcers/samples/seoa.mp3.b64",
       "engine": "supertonic",
+      "clone_engine": "qwen3_tts",
       "style": "F3",
       "timbre": 1.0
     },
@@ -73,6 +74,7 @@
       "pitch": "+2Hz",
       "sample": "/assets/announcers/samples/yujin.mp3.b64",
       "engine": "supertonic",
+      "clone_engine": "qwen3_tts",
       "style": "F4",
       "timbre": 1.17
     },
@@ -97,6 +99,7 @@
       "pitch": "-2Hz",
       "sample": "/assets/announcers/samples/dana.mp3.b64",
       "engine": "supertonic",
+      "clone_engine": "qwen3_tts",
       "style": "F5",
       "timbre": 0.89
     },
@@ -121,6 +124,7 @@
       "pitch": "+0Hz",
       "sample": "/assets/announcers/samples/doyun.mp3",
       "engine": "edge",
+      "clone_engine": "qwen3_tts",
       "style": "",
       "timbre": 1.0
     },
