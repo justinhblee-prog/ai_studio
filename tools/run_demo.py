@@ -348,6 +348,10 @@ class H(http.server.SimpleHTTPRequestHandler):
             n = int(self.headers.get("Content-Length") or 0)
             limit = 140 * 1024 * 1024 if tail == "/jobs" else 64 * 1024   # /tts carries only a script and a few short fields
             if n <= 0 or n > limit:
+                self.close_connection = True
+                # Drain small rejected multipart bodies so Windows can return the 413 cleanly.
+                if 0 < n <= 1024 * 1024:
+                    self.rfile.read(n)
                 return self._json(413, {"detail": "bad size"})
             body = self.rfile.read(n)
             hdr["Content-Type"] = self.headers.get("Content-Type", "")

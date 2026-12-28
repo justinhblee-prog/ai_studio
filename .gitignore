@@ -9,3 +9,6 @@ build*_logs/
 *.log
 .dev_data/
 .vercel
+
+# Private voice references and generated voice-clone samples (local only)
+ai_creator_studio_backend_starter/private_assets/voices/

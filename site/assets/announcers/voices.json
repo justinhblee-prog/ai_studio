@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updated": "2026-12-26",
-  "note": "Voice presets for Video Studio 'script to voice'. The four Korean female presets are four DIFFERENT Supertonic 3 voices (seoa=F3 announcer, dain=F2 bright, yujin=F4 clear/fast, dana=F5 soft; free, offline, CPU) because edge-tts offers only one Korean female voice (ko-KR-SunHiNeural) and rate/pitch alone still sounds like the same person. 'voice'/'rate'/'pitch' are the edge-tts fallback and 'timbre' is the formant-shift factor applied to that fallback so the four still differ before `pip install supertonic`. Other presets are edge-tts voices (siu/minjae get a timbre shift so they differ from doyun). Keep in sync with VOICE_PRESETS in tools/local_musetalk/musetalk_service.py and PRESETS in ai_creator_studio_backend_starter/app/tts.py. 'sample' is a short MP3 preview; the four Korean female samples are Supertonic syntheses shipped as .mp3.b64 text (decoded in the browser, same as the announcer loop videos).",
+  "updated": "2026-12-28",
+  "note": "Dain uses the standard Supertonic 3 F2 voice style, directed by vocal qualities only: slow, unhurried delivery, crisp diction, natural pauses, warm and trustworthy tone, with restrained intonation. No named voice reference or voice cloning is used. The same preset is used by the local worker and hosted TTS compatibility endpoint.",
   "presets": [
     {
       "id": "seoa",
@@ -36,20 +36,20 @@
       "gender": "f",
       "lang": "ko",
       "tone": {
-        "ko": "밝은 쇼호스트·라이프",
-        "en": "Bright host · lifestyle"
+        "ko": "차분하고 안정적인 여성 진행 톤",
+        "en": "Calm, steady female presenter"
       },
       "desc": {
-        "ko": "조금 빠르고 환하게 — 라이프·제품 소개에",
-        "en": "A little faster and brighter — lifestyle and product intros"
+        "ko": "느리고 여유 있게 말하며 발음은 또렷하게. 문장 사이에 자연스러운 여백을 두고, 말끝은 부드럽게 정리하며 억양과 감정은 절제해 신뢰감 있게 전달",
+        "en": "Slow, unhurried delivery with crisp diction and natural pauses; soften sentence endings and keep intonation restrained, warm, and trustworthy"
       },
       "voice": "ko-KR-SunHiNeural",
-      "rate": "+8%",
-      "pitch": "+3Hz",
+      "rate": "-12%",
+      "pitch": "+0Hz",
       "sample": "/assets/announcers/samples/dain.mp3.b64",
       "engine": "supertonic",
       "style": "F2",
-      "timbre": 1.09
+      "timbre": 1.0
     },
     {
       "id": "yujin",

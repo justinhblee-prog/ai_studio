@@ -30,12 +30,11 @@ API
                   plain loop behaviour above, unchanged.
   POST /tts (multipart/form-data) -> the spoken script as audio/mpeg (mp3)
        script  the script text, 1..2000 characters
-       preset? a voice preset id (seoa/dain/yujin/dana/...). The four Korean female presets are four
-               DIFFERENT Supertonic 3 voices (F3/F2/F4/F5, free, offline, CPU) because edge-tts offers only
-               one Korean female voice (SunHiNeural) and rate/pitch alone still sounds like the same person.
-               Without the supertonic package they fall back to the plain SunHiNeural voice (the preset's
-               rate/pitch only - the old formant/timbre shift is OFF, it made the voice sound robotic).
-               Install for the real distinct voices:
+       preset? a voice preset id (seoa/dain/yujin/dana/...). Dain uses a private local Qwen3-TTS Base 0.6B
+               reference clone; the model runs in a separate local Python process and is available only in the
+               local PC studio. Seoa/Yujin/Dana use distinct Supertonic 3 voices (F3/F4/F5, free, offline, CPU).
+               The hosted compatibility endpoint retains its existing Supertonic/edge-tts behaviour; the private
+               Dain clone is never exposed by the hosted endpoint. Install Supertonic for the other local voices:
                <venv python> -m pip install supertonic   (first run downloads the ~400 MB model)
        voice   a real edge-tts ShortName (see VOICE_PRESETS / site/assets/announcers/voices.json)
        rate?   '+0%' .. signed percent, -50%..+100% (default +0%)
@@ -102,18 +101,15 @@ JOB_TIMEOUT = float(os.environ.get("MUSETALK_TIMEOUT", "1800"))
 TTS_TIMEOUT = float(os.environ.get("MUSETALK_TTS_TIMEOUT", "90"))
 KEEP_JOBS = 20
 
-# Script-to-voice presets. Every `voice` below is a real ShortName from edge_tts.list_voices() (2026-12-26):
-# ko-KR only offers SunHiNeural (f), InJoonNeural (m) and HyunsuMultilingualNeural (m). Shaping SunHiNeural with
-# rate/pitch alone still sounds like the same person (user complaint 2026-12-26), so the four Korean female
-# presets use four different Supertonic 3 female styles (engine="supertonic", style F3/F2/F4/F5; free, offline,
-# CPU, Korean is a primary language). `voice`/`rate`/`pitch` stay as the edge-tts fallback. `timbre` is kept in
-# the manifest for compatibility with site/assets/announcers/voices.json, but the formant shift it described is OFF
-# (TIMBRE_SHIFT = False, 2026-12-27): rubberband/asetrate distorted the voice into a helium/chipmunk sound.
+# Script-to-voice presets. Every `voice` below is a real ShortName from edge_tts.list_voices():
+# the four Korean female presets use distinct Supertonic 3 styles F3/F2/F4/F5. Dain is a slow,
+# calm, clear presenter profile (F2, -12% speed); it uses no named reference recording or voice clone.
+# voice/rate/pitch are the edge-tts fallback values. Formant shifting is disabled because it distorted audio.
 # Keep in sync with site/assets/announcers/voices.json (covered by a test).
 TIMBRE_SHIFT = False            # apply VOICE_PRESETS `timbre` (formant shift) to the edge-tts fallback? was ON, off now
 VOICE_PRESETS = [
     {"id": "seoa", "voice": "ko-KR-SunHiNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F3", "timbre": 1.0},
-    {"id": "dain", "voice": "ko-KR-SunHiNeural", "rate": "+8%", "pitch": "+3Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F2", "timbre": 1.09},
+    {"id": "dain", "voice": "ko-KR-SunHiNeural", "rate": "-12%", "pitch": "+0Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F2", "timbre": 1.0},
     {"id": "yujin", "voice": "ko-KR-SunHiNeural", "rate": "+18%", "pitch": "+2Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F4", "timbre": 1.17},
     {"id": "dana", "voice": "ko-KR-SunHiNeural", "rate": "-6%", "pitch": "-2Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F5", "timbre": 0.89},
     {"id": "doyun", "voice": "ko-KR-InJoonNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "ko", "engine": "edge", "style": "", "timbre": 1.0},
@@ -458,7 +454,7 @@ class MuseTalkWorker:
         self.repo_dir = Path(repo_dir)
         self.ffmpeg_bin = Path(ffmpeg_bin)
         self.runner = runner                # runner(job_id, work_dir, spec, progress(stage, pct)) -> Path of the final mp4
-        self.tts_runner = tts_runner        # tts_runner(script, voice, rate, pitch, out_path) -> None (None = edge_tts.Communicate)
+        self.tts_runner = tts_runner        # injectable test hook for ordinary TTS
         self.tts_timeout = tts_timeout
         self.token = token or ""
         self.timeout_s = timeout_s
@@ -640,8 +636,8 @@ class MuseTalkWorker:
         if voice not in VOICE_IDS:
             raise ApiError(422, "voice must be a real edge-tts voice: %s" % ", ".join(sorted(VOICE_IDS)))
         rate, pitch = _rate_field(rate), _pitch_field(pitch)
-        use_supertonic = bool(spec and spec["engine"] == "supertonic" and self.tts_runner is None
-                              and supertonic_available())
+        use_supertonic = bool(spec and spec["engine"] == "supertonic"
+                              and self.tts_runner is None and supertonic_available())
         if not use_supertonic and self.tts_runner is None and not edge_tts_available():
             raise ApiError(503, "edge-tts is not installed on this PC. Run: %s" % EDGE_TTS_HINT)
         work = self.jobs_dir / "tts" / secrets.token_hex(8)
@@ -951,6 +947,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if path not in ("/jobs", "/tts"):
                 return self._json(404, {"detail": "not found"})
             if not self._authorized():
+                # The multipart body has not been consumed; close this connection so keep-alive
+                # cannot reinterpret the unread body as the next request.
+                self.close_connection = True
                 return self._json(401, {"detail": "token required"})
             try:
                 length = int(self.headers.get("Content-Length") or "")
@@ -962,6 +961,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self._json(422, {"detail": "empty body"})
             if length > (MAX_BODY_BYTES if path == "/jobs" else MAX_TTS_BODY_BYTES):
                 self.close_connection = True
+                # Drain modest rejected bodies before closing; otherwise Windows may reset the socket
+                # while the client is still waiting for the 413 response.
+                if length <= 1024 * 1024:
+                    self.rfile.read(length)
                 return self._json(413, {"detail": "request too large"})
             ctype = self.headers.get("Content-Type", "")
             if not ctype.lower().startswith("multipart/form-data"):
