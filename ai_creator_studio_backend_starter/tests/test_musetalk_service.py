@@ -2201,6 +2201,10 @@ def test_result_shows_the_subtitles_as_a_list_that_follows_the_video(service):
         assert "outSrt=c.srt||''; $('mtl-srtdl').hidden=!outSrt; cuesRender(outSrt);" in html     # kept list and 'recent' list
         assert "outSrt=pair[1]; $('mtl-srtdl').hidden=!outSrt; cuesRender(outSrt);" in html        # a video just finished
         assert "cuesRender('');" in html                                                            # cleared when a new job starts
+        assert 'id="mtl-cuebtn"' in html and 'id="mtl-cap" hidden' in html                          # a button shows the caption bar under the video and the list
+        assert "function cuesApply()" in html and "cap.textContent=tx" in html
+        assert 'id="mtl-histbtn"' in html and "hb.onclick=function(){" in html                      # the Load button sits in the result header
+        assert html.index('id="mtl-histbtn"') < html.index('id="mtl-out"') < html.index('id="mtl-cap"')
 
 
 def test_subtitle_checkbox_is_on_by_default_and_announcers_point_to_their_own_voices(service):
