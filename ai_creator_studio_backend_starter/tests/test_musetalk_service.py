@@ -1789,9 +1789,12 @@ def test_vtabs_script_is_identical_in_both_languages():
 
 
 def test_front_loops_pingpong_the_calm_frames_without_blending():
-    """Each of the 5 frontal 8 s loops is frames 0..24 (the calm resting-hands segment PR #321 trimmed the gesture clips to)
-    played forward then backward: a 48-frame (2 s) cycle repeated 4x to 192 frames at 24 fps. Frame i equals frame i+48 and frame
-    p equals frame 48-p, so no frame is a blend/ghost of two poses and the hand-raising frames of the old loop are gone."""
+    """Each of the 5 frontal 8 s loops is a calm resting-hands segment played forward then backward, 192 frames at 24 fps:
+    a 48-frame (2 s) cycle x4 for cg17/cg13/cg14 (source frames 0..24); a 32-frame cycle x6 for cg10_front (source frames
+    0..16 - on the 0..24 cycle its blink f17..24 lands on the ping-pong reversal and turns into a 0.63 s stuttering blink
+    = 15 half/closed frames); a 24-frame cycle x8 for cg12_front (source frames 12..24 - on the 0..24 cycle its blink
+    f8..10 is mirrored by the ping-pong into a second blink f38..40, two blinks per 2 s). Frame i equals frame i+<cycle>
+    and frame p equals frame <cycle>-p, so no frame is a blend/ghost of two poses and the hand-raising frames are gone."""
     import shutil
     import subprocess
     import tempfile
@@ -1800,8 +1803,11 @@ def test_front_loops_pingpong_the_calm_frames_without_blending():
         pytest.skip("ffmpeg/ffprobe is not installed on this machine")
     cards = [x for x in _manifest() if x["id"].endswith("_front")]
     assert [c["id"] for c in cards] == ["cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front"]
+    cycles = {"cg17_front": 48, "cg10_front": 32, "cg12_front": 24, "cg13_front": 48, "cg14_front": 48}
     W, H = 90, 120
     for card in cards:
+        c = cycles[card["id"]]
+        assert 192 % c == 0, card["id"]
         raw = base64.b64decode((SITE / card["loop"]).read_text(encoding="ascii"))
         assert 100_000 < len(raw) < 2_000_000 and raw[4:8] == b"ftyp", card["id"]
         with tempfile.TemporaryDirectory() as td:
@@ -1819,9 +1825,9 @@ def test_front_loops_pingpong_the_calm_frames_without_blending():
         assert len(frames) == 192, card["id"]
         mad = lambda a, b: sum(abs(x - z) for x, z in zip(a, b)) / float(len(a))
         for i in range(192):
-            assert mad(frames[i], frames[i % 48]) < 1.5, (card["id"], "cycle", i)          # 4 identical 48-frame cycles (ping-pong, no new pose)
-            assert mad(frames[i % 48], frames[48 - (i % 48)]) < 1.5, (card["id"], "mirror", i)   # frame p == frame 48-p: forward, straight back
-        assert mad(frames[0], frames[24]) > 0.3, card["id"]                               # still moves (breath / blink / head), not a frozen frame
+            assert mad(frames[i], frames[i % c]) < 1.5, (card["id"], "cycle", i)          # identical <cycle>-frame cycles (ping-pong, no new pose)
+            assert mad(frames[i % c], frames[c - (i % c)]) < 1.5, (card["id"], "mirror", i)   # frame p == frame cycle-p: forward, straight back
+        assert mad(frames[0], frames[c // 2]) > 0.3, card["id"]                               # still moves (breath / blink / head), not a frozen frame
         assert max(mad(frames[i], frames[(i + 1) % 48]) for i in range(48)) < 4.0, card["id"]   # small steps only, no jump cut
 
 
