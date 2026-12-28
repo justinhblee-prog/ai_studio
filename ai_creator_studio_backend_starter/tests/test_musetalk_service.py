@@ -2163,7 +2163,18 @@ def test_video_page_keeps_the_chosen_announcer_and_voice_after_another_menu(serv
         html = path.read_text(encoding="utf-8")
         assert "SELK='ais_vid_sel_v1'" in html
         assert "pickAnn(_it,true)" in html                       # restored even while a video is being made
-        assert "function pickAnn(it,restore){\n  if(busy&&!restore) return;" in html
+        assert "function pickAnn(it,restore){\n  mmsg('');" in html
         assert "if(!restore && it.voice" in html                # the restored card must not overwrite the saved voice
-        assert "function setVoice(id){ voiceId=id; selSave({voice:id}); voicePane(); }" in html
+        assert "function setVoice(id){ voiceId=id; selSave({voice:id}); voicePane(); busyNote(); }" in html
         assert "q.vopen=!!o" in html and "_v.vopen" in html      # the open voice list (with its preview buttons) comes back too
+
+
+def test_video_page_choices_stay_open_while_a_video_is_being_made(service):
+    for path in (KO, EN):
+        html = path.read_text(encoding="utf-8")
+        for locked in ("if(!busy)tab(", "if(!busy)aTab(", "if(busy&&!restore) return;", "if(busy)return; setVoice(", "if(!busy) setVoice(",
+                       "if(busy)return; vFilter=", "if(busy)return; curFilter=", "if(busy)return; sel=null;", "if(busy)return; $('mtl-audio')"):
+            assert locked not in html, locked
+        assert "function pickLib(x){\n  if(busy) return;" not in html
+        assert "function busyNote()" in html and "busyNote();" in html
+        assert "$('mtl-go').disabled=true; setState(" in html     # the make button itself stays locked while a job runs
