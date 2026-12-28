@@ -1643,36 +1643,23 @@ def test_run_muse_uses_assembled_gesture_base(service, tmp_path, monkeypatch):
 
 
 def test_announcer_manifest_gesture_maps(service):
+    """2026-12-28: the frontal cards no longer carry gesture clips. The five placeholder clips per card were byte-identical
+    720x960 breathing loops that did not match the 1280x720 full-background frontal loop, so a scripted video started and
+    ended on a different-looking clip than its middle. Without a gesture map the page and worker use the loop alone for the
+    whole video. Wire real, distinct gesture clips back in (gestures + gesturesVerified) only when they match the loop."""
     items = _manifest()
+    fronts = ["cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front"]
     by_id = {x["id"]: x for x in items}
-    prefixes = {"cg17_front": "cg17_dain", "cg10_front": "cg10_yujin", "cg12_front": "cg12_hayeon",
-                "cg13_front": "cg13_dana", "cg14_front": "cg14_yurim"}
-    for card, prefix in prefixes.items():
-        assert by_id[card]["gestures"] == {
-            g: "assets/announcers/%s_%s_4s.mp4.b64" % (prefix, g)
-            for g in ("greet", "point", "explain", "question", "closing")}, card
-        assert by_id[card]["loop"].endswith("_front_loop_8s.mp4.b64")   # the loop stays as the neutral fallback
-        # honest UI: the shipped clips are placeholder front breathing loops (one card's five files are byte-identical),
-        # so the card is not marked gesturesVerified and the page hides the "제스처 5 / Gesture 5" badge; the flag is
-        # true only when distinct, real gesture clips actually ship for that card
-        assert isinstance(by_id[card]["gesturesVerified"], bool), card
-        clips = [base64.b64decode((SITE / ref).read_text(encoding="ascii"))
-                 for ref in by_id[card]["gestures"].values() if (SITE / ref).is_file()]
-        if len(clips) == len(by_id[card]["gestures"]):
-            assert by_id[card]["gesturesVerified"] is (len(set(clips)) > 1), (card, "gesturesVerified must match whether the clips are distinct")
-        else:
-            assert by_id[card]["gesturesVerified"] is False, card     # clips not shipped yet -> badge hidden
+    for card in fronts:
+        assert by_id[card]["loop"].endswith("_front_loop_8s.mp4.b64"), card
+        assert "gestures" not in by_id[card], card
+        assert "gesturesVerified" not in by_id[card], card
     for x in items:
-        if x["id"] not in prefixes:
-            assert "gestures" not in x, x["id"]      # only the five frontal cards carry gesture clips
-    # the asset files land in a separate step: absent is fine, partial is not, present files must be real MP4s
-    refs = [ref for x in items for ref in (x.get("gestures") or {}).values()]
-    assert len(refs) == 25
-    present = [ref for ref in refs if (SITE / ref).is_file()]
-    assert present in ([], refs), ("partial gesture asset set", sorted(set(refs) - set(present)))
-    for ref in present:
-        raw = base64.b64decode((SITE / ref).read_text(encoding="ascii"))
-        assert 10_000 < len(raw) < 2_000_000 and raw[4:8] == b"ftyp", ref
+        assert "gestures" not in x, x["id"]
+    # the unreferenced placeholder clips are gone from the asset folder (the manifest and the folder must agree)
+    leftovers = sorted(f.name for f in (SITE / "assets" / "announcers").glob("*_4s.mp4.b64")
+                       if any(g in f.name for g in ("_greet_", "_point_", "_explain_", "_question_", "_closing_")))
+    assert leftovers == [], leftovers
 
 
 @pytest.mark.parametrize("path", [KO, EN], ids=["ko", "en"])
