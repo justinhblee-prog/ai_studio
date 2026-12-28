@@ -674,14 +674,13 @@ function togglePreview(v){
         /* Fetching a cloned voice takes several seconds, so Chrome may expire the
            original click's transient user activation before play(). Always expose
            native controls; autoplay is only a convenience, never the only path. */
-        a.pause(); a.hidden=false; a.controls=true; a.volume=1;
+        a.pause(); a.controls=true; a.volume=1;
         a.src=URL.createObjectURL(bl); a.load();
-        mmsg(T('다인 음성이 준비되었습니다. 아래 재생 버튼을 눌러 들어주세요.','Dain voice is ready. Press Play below to listen.'));
         var pr=a.play();
         if(pr&&pr.then) pr.then(function(){
-          if(pvId===v.id) mmsg(T('다인 음성을 재생하고 있습니다.','Playing Dain voice.'));
+          /* playing: nothing to show */
         }).catch(function(){
-          if(pvId===v.id) mmsg(T('음성 생성이 완료되었습니다. 아래 오디오의 재생 버튼을 눌러 들어주세요.','Voice generation is complete. Press the audio Play button below.'));
+          if(pvId===v.id){ a.hidden=false; mmsg(T('음성 생성이 완료되었습니다. 아래 오디오의 재생 버튼을 눌러 들어주세요.','Voice generation is complete. Press the audio Play button below.')); }
         });
       })
       .catch(function(){ if(pvId===v.id) previewFail(); });
