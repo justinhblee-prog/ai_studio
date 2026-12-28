@@ -2226,7 +2226,7 @@ def test_video_page_starts_clean_after_a_reload_but_keeps_what_another_menu_visi
         for key in ("ais_lipsync_draft", "ais_vid_sel_v1", "ais_vid_script_v1"):
             assert "removeItem('%s')" % key in block
         assert "live('ais_vid_job_v1',3600000)||live('ais_vid_run_v1',600000)" in block   # a video still being made is kept
-        assert "if(!window.__aisFresh&&!vjGet()&&!busy){clipAll()" in html   # the old result is not put back after a reload
+        assert "clipAll().then(function(l){if(l.length&&!busy&&!vjGet())clipPick(l)})" not in html   # an earlier result is never put back by itself
         assert "lb.textContent=T('불러오기','Load')" in html                  # each kept video has a visible Load label
 
 

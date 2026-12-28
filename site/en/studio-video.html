@@ -1026,7 +1026,7 @@ window.addEventListener('ais-lib-changed',function(){ if(!busy) libPane(); });
 /* a lip-sync that is being made keeps running on the PC when you open another menu: pick it up again, and keep the script that was typed */
 try{var _sc=$('mtl-script'),_sv=sessionStorage.getItem(VSK);if(_sc&&_sv&&!_sc.value)_sc.value=_sv;if(_sc)_sc.addEventListener('input',function(){try{sessionStorage.setItem(VSK,_sc.value)}catch(_e){}})}catch(_e){}
 if(LIVE){var _vj=vjGet();if(_vj){$('mtl-out').hidden=true;$('mtl-actions').hidden=true;mmsg(T('만드던 영상을 이어서 기다리고 있어요. 끝나면 여기에 나타납니다.','Still waiting for the video you started. It will appear here when it is done.'));startPoll(_vj)}}
-try{if(!window.__aisFresh&&!vjGet()&&!busy){clipAll().then(function(l){if(l.length&&!busy&&!vjGet())clipPick(l)})}}catch(_e){}
+/* the result box never shows an earlier video by itself: it fills only from a finished job or from the 'recent videos' list */
 try{if(LIVE&&!vjGet()){var _rr=JSON.parse(localStorage.getItem(RUNK)||'null');if(_rr&&Date.now()-_rr.t<10*60*1000){var _n=0,_iv=setInterval(function(){_n++;if(sel&&curVoice()&&!busy&&($('mtl-script').value||'').trim()){clearInterval(_iv);runClr();mmsg(T('음성을 만들던 중 페이지를 벗어나 처음부터 이어서 진행합니다.','You left while the voice was being made. Resuming from the start.'));$('mtl-go').onclick()}else if(_n>40){clearInterval(_iv);runClr();mmsg(T('음성을 만들던 중 페이지를 벗어나 중단됐어요. 아나운서를 고르고 다시 눌러 주세요.','Making the voice was interrupted when you left. Pick an announcer and press Create again.'))}},250)}else if(_rr){runClr()}}}catch(_e){}
 })();
 </script></body>
