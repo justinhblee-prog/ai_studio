@@ -119,6 +119,8 @@ VOICE_PRESETS = [
     {"id": "dain", "voice": "ko-KR-SunHiNeural", "rate": "-12%", "pitch": "+0Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F2", "timbre": 1.0, "clone_engine": "qwen3_tts"},
     {"id": "yujin", "voice": "ko-KR-SunHiNeural", "rate": "+18%", "pitch": "+2Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F4", "timbre": 1.17, "clone_engine": "qwen3_tts"},
     {"id": "dana", "voice": "ko-KR-SunHiNeural", "rate": "-6%", "pitch": "-2Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F5", "timbre": 0.89, "clone_engine": "qwen3_tts"},
+{"id": "yurim", "voice": "ko-KR-SunHiNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F1", "timbre": 1.0, "clone_engine": "qwen3_tts"},
+{"id": "hayeon", "voice": "ko-KR-SunHiNeural", "rate": "+6%", "pitch": "+1Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F2", "timbre": 1.0, "clone_engine": "qwen3_tts"},
     {"id": "doyun", "voice": "ko-KR-InJoonNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "ko", "engine": "edge", "style": "", "timbre": 1.0, "clone_engine": "qwen3_tts"},
     {"id": "siu", "voice": "ko-KR-InJoonNeural", "rate": "+14%", "pitch": "+2Hz", "gender": "m", "lang": "ko", "engine": "edge", "style": "", "timbre": 1.1},
     {"id": "minjae", "voice": "ko-KR-InJoonNeural", "rate": "-6%", "pitch": "-3Hz", "gender": "m", "lang": "ko", "engine": "edge", "style": "", "timbre": 0.9},

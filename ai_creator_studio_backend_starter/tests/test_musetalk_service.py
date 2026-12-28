@@ -984,12 +984,15 @@ def test_voice_presets_are_real_edge_tts_voices_and_match_the_site_manifest(serv
             assert p[key]["ko"] and p[key]["en"]
     by_id = {p["id"]: p for p in presets}
     assert by_id["dain"]["clone_engine"] == "qwen3_tts"
-    assert [i for i, v in by_id.items() if v.get("clone_engine")] == ["seoa", "dain", "yujin", "dana", "doyun"]
+    assert [i for i, v in by_id.items() if v.get("clone_engine")] == ["seoa", "dain", "yujin", "dana", "yurim", "hayeon", "doyun"]
     # Hosted compatibility retains Supertonic metadata; local Dain synthesis overrides it with Qwen3-TTS cloning.
     assert [by_id[i]["style"] for i in ("seoa", "dain", "yujin", "dana")] == ["F3", "F2", "F4", "F5"]
     assert all(by_id[i]["engine"] == "supertonic" for i in ("seoa", "dain", "yujin", "dana"))
+    # the two added clone voices keep their own hosted-fallback styles (F1/F2) and local reference voices
+    assert [by_id[i]["style"] for i in ("yurim", "hayeon")] == ["F1", "F2"]
+    assert all(by_id[i]["clone_engine"] == "qwen3_tts" and by_id[i]["gender"] == "f" for i in ("yurim", "hayeon"))
     assert len({by_id[i]["timbre"] for i in ("dain", "yujin", "dana")}) == 3  # fallback formant shifts differ too
-    for i in ("seoa", "dain", "yujin", "dana"):
+    for i in ("seoa", "dain", "yujin", "dana", "yurim", "hayeon"):
         sample = SITE / by_id[i]["sample"].lstrip("/")
         assert sample.name.endswith(".mp3.b64") and sample.is_file()
         import base64 as _b64
@@ -1142,7 +1145,7 @@ def test_pages_wire_announcer_library_tts_and_the_two_ux_fixes(path, lang):
         assert marker in script, marker
     assert "음성 먼저 듣기" in section if lang == "ko" else "Listen first" in section
     assert "needTTS" in script and "makeTTS()" in script
-    # the voice list is data-driven (15 presets in voices.json), not hard-coded in the HTML
+    # the voice list is data-driven (17 presets in voices.json), not hard-coded in the HTML
     assert "ko-KR-SunHiNeural" not in section
 
 
@@ -1238,10 +1241,10 @@ def _mp3_info(path):
     return total / float(rate), rate, frames
 
 
-def test_voice_samples_cover_all_fifteen_presets_with_real_light_mp3s(service):
+def test_voice_samples_cover_all_seventeen_presets_with_real_light_mp3s(service):
     import base64, hashlib, tempfile
     presets = json.loads(VOICES_JSON.read_text(encoding="utf-8"))["presets"]
-    assert len(presets) == 15
+    assert len(presets) == 17
     assert SAMPLES_DIR.is_dir(), "site/assets/announcers/samples is missing"
     hashes, durations, total = {}, [], 0
     for p in presets:
@@ -1264,23 +1267,23 @@ def test_voice_samples_cover_all_fifteen_presets_with_real_light_mp3s(service):
         h = hashlib.sha256(data).hexdigest()
         assert h not in hashes, "duplicated sample audio: %s == %s" % (sample.name, hashes.get(h))
         hashes[h] = sample.name
-    assert len(hashes) == 15 and total < 600_000, total
-    # the four Korean female previews are four different voices, not one file four times
+    assert len(hashes) == 17 and total < 700_000, total
+    # the six Korean female previews are six different voices, not one file six times
     ko_f = [p["id"] for p in presets if p["lang"] == "ko" and p["gender"] == "f"]
-    assert len({hashes_inv for hashes_inv in hashes.values() if hashes_inv.split(".")[0] in ko_f}) == 4
+    assert len({hashes_inv for hashes_inv in hashes.values() if hashes_inv.split(".")[0] in ko_f}) == 6
 
 
 def test_voices_json_maps_every_preset_to_its_static_sample_file(service):
     doc = json.loads(VOICES_JSON.read_text(encoding="utf-8"))
     presets = doc["presets"]
-    assert len(presets) == 15
+    assert len(presets) == 17
     for p in presets:
         suffix = ".mp3.b64" if p["engine"] == "supertonic" else ".mp3"
         want = "/assets/announcers/samples/%s%s" % (p["id"], suffix)
         assert p.get("sample") == want, (p["id"], p.get("sample"))
         f = SITE / want.lstrip("/")
         assert f.is_file() and f.stat().st_size > 1024, want
-    assert len({p["sample"] for p in presets}) == 15
+    assert len({p["sample"] for p in presets}) == 17
     assert "Supertonic" in doc["note"]
     assert all(p["voice"] in REAL_EDGE_TTS_VOICES for p in presets)
 
@@ -2080,6 +2083,7 @@ def test_finished_videos_are_kept_in_the_library_with_their_labels(service, tmp_
                                 {"script": "hello there", "anchor_label": "Dain front", "voice_label": "Dain"})
         assert status == 200
         assert _wait(srv.base, ans["id"])["status"] == "succeeded"
+        _lib_items(srv)  # the job is marked finished a moment before its library copy exists
         status, listing = _json_request(srv.base + "/library")
         assert status == 200 and listing["days"] == 30
         item = listing["items"][0]
