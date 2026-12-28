@@ -2193,6 +2193,16 @@ def test_voice_preview_is_made_once_per_voice_and_kept_apart_from_the_pruned_cac
         assert service.PREVIEW_SCRIPT == "안녕하세요. 오늘도 좋은 하루 보내세요."
 
 
+def test_result_shows_the_subtitles_as_a_list_that_follows_the_video(service):
+    for path in (KO, EN):
+        html = path.read_text(encoding="utf-8")
+        assert 'id="mtl-cues" hidden' in html and 'id="mtl-cuelist"' in html
+        assert "function cuesRender(srt)" in html and "addEventListener('timeupdate'" in html
+        assert "outSrt=c.srt||''; $('mtl-srtdl').hidden=!outSrt; cuesRender(outSrt);" in html     # kept list and 'recent' list
+        assert "outSrt=pair[1]; $('mtl-srtdl').hidden=!outSrt; cuesRender(outSrt);" in html        # a video just finished
+        assert "cuesRender('');" in html                                                            # cleared when a new job starts
+
+
 def test_subtitle_checkbox_is_on_by_default_and_announcers_point_to_their_own_voices(service):
     for path in (KO, EN):
         assert '<input type="checkbox" id="mtl-srt" checked>' in path.read_text(encoding="utf-8")
