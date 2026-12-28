@@ -114,6 +114,9 @@ LIBRARY_DAYS = float(os.environ.get("MUSETALK_LIBRARY_DAYS", "30"))   # finished
 # voice/rate/pitch are the edge-tts fallback values. Formant shifting is disabled because it distorted audio.
 # Keep in sync with site/assets/announcers/voices.json (covered by a test).
 TIMBRE_SHIFT = False            # apply VOICE_PRESETS `timbre` (formant shift) to the edge-tts fallback? was ON, off now
+# The sentence the voice cards speak for their preview button. The page sends exactly this text, so the result is kept
+# per voice (and per reference recording) in jobs_dir/voice_previews and every later click is answered from that file.
+PREVIEW_SCRIPT = "안녕하세요. 오늘도 좋은 하루 보내세요."
 VOICE_PRESETS = [
     {"id": "seoa", "voice": "ko-KR-SunHiNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F3", "timbre": 1.0, "clone_engine": "qwen3_tts"},
     {"id": "dain", "voice": "ko-KR-SunHiNeural", "rate": "-12%", "pitch": "+0Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F2", "timbre": 1.0, "clone_engine": "qwen3_tts"},
@@ -288,7 +291,8 @@ def _cosy_ensure_worker(log_dir, ffmpeg_dir):
     if ffmpeg_dir:
         env["PATH"] = str(ffmpeg_dir) + os.pathsep + env.get("PATH", "")
     log = open(Path(log_dir) / "cosyvoice_worker.log", "a", encoding="utf-8", errors="replace")
-    flags = (getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)) if os.name == "nt" else 0
+    # CREATE_NO_WINDOW alone: with DETACHED_PROCESS as well, the venv launcher's child python gets a new visible console.
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
     subprocess.Popen([str(_cosy_python()), str(COSY_WORKER_SCRIPT), "--repo", str(_cosy_repo()), "--model-dir", str(_cosy_model()),
                       "--voices-dir", str(_cosy_voices_dir()), "--port", str(COSY_PORT),
                       "--idle-seconds", os.environ.get("COSYVOICE_IDLE_SECONDS", "300")],
@@ -908,12 +912,25 @@ class MuseTalkWorker:
             raise ApiError(503, "Dain %s clone engine is not available on this PC (model, python or private reference missing)" % label
                            if voice == "dain" else
                            "The %s voice %s clone engine is not available on this PC (model, python or private reference missing)" % (voice, label))
+        preview = None
+        if script == PREVIEW_SCRIPT:
+            preview = self.jobs_dir / "voice_previews" / ("%s_%s.mp3" % (voice, self._clone_cache_key(backend, script, voice)[:16]))
+            if preview.is_file() and preview.stat().st_size >= MIN_MP3_BYTES:
+                return preview.read_bytes()
         cache = self.jobs_dir / "tts_cache"
         path = cache / (self._clone_cache_key(backend, script, voice) + ".mp3")
         if path.is_file() and path.stat().st_size >= MIN_MP3_BYTES:
             path.touch()
             return path.read_bytes()
         data = self._tts_cosy_clone(script, voice) if backend == "cosyvoice3" else self._tts_qwen_clone(script)
+        if preview is not None:
+            try:
+                preview.parent.mkdir(parents=True, exist_ok=True)
+                for old_preview in preview.parent.glob(voice + "_*.mp3"):   # a changed reference recording drops the old preview
+                    old_preview.unlink(missing_ok=True)
+                preview.write_bytes(data)
+            except OSError:
+                pass
         try:
             cache.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)

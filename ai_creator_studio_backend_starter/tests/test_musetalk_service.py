@@ -2162,6 +2162,37 @@ def test_other_clone_voices_use_their_own_reference_and_cache(service, tmp_path,
     assert status == 503 and "dana" in raw.decode("utf-8", "replace")
 
 
+def test_voice_preview_is_made_once_per_voice_and_kept_apart_from_the_pruned_cache(service, tmp_path, monkeypatch):
+    monkeypatch.delenv("DAIN_CLONE_BACKEND", raising=False)
+    monkeypatch.setenv("COSYVOICE_VOICES_DIR", str(tmp_path / "voices"))
+    d = tmp_path / "voices" / "dana"
+    d.mkdir(parents=True)
+    (d / "reference_cosy.wav").write_bytes(b"RIFF" + b"dana" * 8)
+    (d / "reference_cosy.txt").write_text("ref", encoding="utf-8")
+    monkeypatch.setattr(service, "cosy_available", lambda *a, **k: True)
+    w = _tts_worker(service, tmp_path, None)
+    calls = []
+    fake = b"\xff\xfb" + b"p" * 4096
+    monkeypatch.setattr(w, "_tts_cosy_clone", lambda script, voice="dain": calls.append((script, voice)) or fake)
+    with _Server(service, w) as srv:
+        for _ in range(2):
+            status, _h, raw = _post_tts(srv.base, {"script": service.PREVIEW_SCRIPT, "preset": "dana"})
+            assert status == 200 and raw == fake
+        assert calls == [(service.PREVIEW_SCRIPT, "dana")]          # the second click is answered from the saved preview
+        saved = list(w.jobs_dir.glob("voice_previews/dana_*.mp3"))
+        assert len(saved) == 1
+        for f in (w.jobs_dir / "tts_cache").glob("*.mp3"):          # the 40-file cache pruning never reaches the preview
+            f.unlink()
+        status, _h, raw = _post_tts(srv.base, {"script": service.PREVIEW_SCRIPT, "preset": "dana"})
+        assert status == 200 and raw == fake and len(calls) == 1
+        status, _h, raw = _post_tts(srv.base, {"script": "another sentence", "preset": "dana"})
+        assert status == 200 and len(calls) == 2                    # other sentences still go to the engine
+    for path in (KO, EN):
+        html = path.read_text(encoding="utf-8")
+        assert "fd.append('script','\\uC548\\uB155\\uD558\\uC138\\uC694. \\uC624\\uB298\\uB3C4 \\uC88B\\uC740 \\uD558\\uB8E8 \\uBCF4\\uB0B4\\uC138\\uC694.')" in html
+        assert service.PREVIEW_SCRIPT == "안녕하세요. 오늘도 좋은 하루 보내세요."
+
+
 def test_video_page_keeps_the_chosen_announcer_and_voice_after_another_menu(service):
     for path in (KO, EN):
         html = path.read_text(encoding="utf-8")
