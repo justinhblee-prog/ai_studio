@@ -1011,16 +1011,16 @@ def test_announcer_manifest_has_the_presets_and_real_light_assets(service):
     # frontal variants sit next to their originals as separate cards (originals unchanged)
     assert names["cg17_front"][0] == "다인 정면" and names["cg10_front"][0] == "유진 정면"
     assert names["cg12_front"][0] == "하연 정면" and names["cg13_front"][0] == "단아 정면" and names["cg14_front"][0] == "유림 정면"
-    # eleven loop-video cards (3D Seoa + five cg announcers + their five frontal variants); seoa / cg4 / doyun stay still photos
+    # twelve loop-video cards (3D Seoa + five cg announcers + their five frontal variants + the Doyun loop); seoa / cg4 stay still photos
     loops = [x["id"] for x in items if x.get("loop")]
-    assert loops == ["seoa_3d", "cg17", "cg17_front", "cg10", "cg10_front", "cg12", "cg12_front", "cg13", "cg13_front", "cg14", "cg14_front"]
+    assert loops == ["seoa_3d", "cg17", "cg17_front", "cg10", "cg10_front", "cg12", "cg12_front", "cg13", "cg13_front", "cg14", "cg14_front", "doyun"]
     loop = next(x for x in items if x["id"] == "seoa_3d")
     assert loop["loop"].endswith(".mp4") and loop["image"].endswith(".webp") and loop["fps"] == 24
     lp = SITE / loop["loop"]
     assert lp.is_file() and 10_000 < lp.stat().st_size < 2_000_000       # web-optimised loop (silent, CRF 25 -> ~260KB)
     assert lp.read_bytes()[4:8] == b"ftyp"                              # a real MP4 container
-    # the ten cg loops ship as base64 text (.mp4.b64, decoded in the browser by blobOf); each must
-    # decode to a real MP4 container of a sane size, at the loop's 24 fps
+    # the eleven base64 loops (the ten cg loops + the Doyun loop) ship as base64 text (.mp4.b64, decoded in the browser by blobOf);
+    # each must decode to a real MP4 container of a sane size, at the loop's 24 fps
     for x in items:
         if x["id"] == "seoa_3d" or not x.get("loop"):
             continue
@@ -1709,7 +1709,7 @@ HIDDEN_ANNOUNCERS = ["cg17", "cg10", "cg12", "cg13", "cg14", "cg4"]
 
 
 def test_announcer_manifest_hides_tilted_nonfrontal_cards():
-    """Only the straight-on frontal 5, the two frontal stills (seoa, doyun) and Seoa 3D stay in the default selector; the tilted /
+    """Only the straight-on frontal 5, the frontal still (seoa), the Doyun loop card and Seoa 3D stay in the default selector; the tilted /
     clapping non-frontal loop cards and the tilted still stay in the manifest with all their asset files and hidden: true."""
     items = _manifest()
     assert [x["id"] for x in items if x.get("hidden")] == HIDDEN_ANNOUNCERS
@@ -1717,10 +1717,10 @@ def test_announcer_manifest_hides_tilted_nonfrontal_cards():
     by_id = {x["id"]: x for x in items}
     assert all(by_id[cid]["hidden"] is True for cid in HIDDEN_ANNOUNCERS)
     assert all("hidden" not in by_id[cid] for cid in VISIBLE_ANNOUNCERS)
-    # the visible loop cards are exactly the five frontal ones + Seoa 3D; seoa and doyun stay still photos
+    # the visible loop cards are exactly the five frontal ones + Seoa 3D + the Doyun loop card; seoa stays a still photo
     assert [x["id"] for x in items if x.get("loop") and not x.get("hidden")] == [
-        "seoa_3d", "cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front"]
-    assert by_id["seoa"]["loop"] is None and by_id["doyun"]["loop"] is None
+        "seoa_3d", "cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front", "doyun"]
+    assert by_id["seoa"]["loop"] is None
     # hidden cards keep every asset they reference (nothing was deleted) and the manifest note documents the flag
     for x in items:
         if x.get("loop") and x["loop"].endswith(".b64"):
@@ -1823,6 +1823,58 @@ def test_front_loops_pingpong_the_calm_frames_without_blending():
             assert mad(frames[i % 48], frames[48 - (i % 48)]) < 1.5, (card["id"], "mirror", i)   # frame p == frame 48-p: forward, straight back
         assert mad(frames[0], frames[24]) > 0.3, card["id"]                               # still moves (breath / blink / head), not a frozen frame
         assert max(mad(frames[i], frames[(i + 1) % 48]) for i in range(48)) < 4.0, card["id"]   # small steps only, no jump cut
+
+
+def test_doyun_loop_breathes_and_blinks_from_his_exact_studio_still():
+    """The 8 s Doyun loop turns his still photo into a loop card without any generative video (the video model refuses a
+    realistic-person clip): 192 frames at 24 fps, 1280x720 yuv420p, built as a 96-frame (4.0 s) ping-pong cycle
+    (frame[q] == frame[96-q]) repeated 2x. Only the chest breathes (smooth upward warp: 3 px peak at 2.0 s, zero at the
+    neck/head and at the desk/hands) and both eyes blink closed once per cycle (t = 2.0 s and 6.0 s). The hands and the
+    studio background never move, so there is no ghosting between poses and the hands stay resting on the desk all loop."""
+    import shutil
+    import subprocess
+    import tempfile
+    ff, fp = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    if ff is None or fp is None:
+        pytest.skip("ffmpeg/ffprobe is not installed on this machine")
+    card = next(x for x in _manifest() if x["id"] == "doyun")
+    assert card["loop"] == "assets/announcers/doyun_studio_front_loop_8s.mp4.b64" and card["fps"] == 24
+    assert card["image"] == "assets/announcers/doyun_studio_closed_16x9.webp"      # the still stays as the poster
+    raw = base64.b64decode((SITE / card["loop"]).read_text(encoding="ascii"))
+    assert 100_000 < len(raw) < 2_000_000 and raw[4:8] == b"ftyp"
+    with tempfile.TemporaryDirectory() as td:
+        p = Path(td) / "doyun_loop.mp4"
+        p.write_bytes(raw)
+        probe = json.loads(subprocess.run(
+            [fp, "-v", "error", "-show_entries", "stream=width,height,r_frame_rate,nb_frames,pix_fmt", "-of", "json", str(p)],
+            capture_output=True, text=True, timeout=60).stdout)
+        st = probe["streams"][0]
+        assert (st["width"], st["height"], st["pix_fmt"]) == (1280, 720, "yuv420p")
+        assert st["r_frame_rate"] == "24/1" and int(st["nb_frames"]) == 192
+        W, H = 160, 90
+        y = subprocess.run([ff, "-v", "error", "-i", str(p), "-vf", "scale=%d:%d" % (W, H), "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+                           capture_output=True, timeout=120).stdout
+    frames = [y[i * W * H:(i + 1) * W * H] for i in range(len(y) // (W * H))]
+    assert len(frames) == 192
+    mad = lambda a, b: sum(abs(x - z) for x, z in zip(a, b)) / float(len(a))
+    band = lambda f, r0, r1, c0, c1: b"".join(f[row * W + c0:row * W + c1] for row in range(r0, r1))
+    for i in range(192):
+        assert mad(frames[i], frames[i % 96]) < 1.5, ("cycle", i)                    # 2 identical 96-frame cycles
+        assert mad(frames[i % 96], frames[96 - (i % 96)]) < 1.5, ("mirror", i)       # frame p == frame 96-p: ping-pong
+    # breathing: chest band (x 415..865, y 306..567 at 1280x720 = cols 52..108, rows 38..71) rises smoothly to the peak at 2.0 s
+    chest = lambda f: band(f, 40, 70, 53, 108)
+    assert mad(chest(frames[0]), chest(frames[48])) > 0.8                         # measured 1.55: the chest really breathes
+    assert max(mad(chest(frames[i]), chest(frames[i + 1])) for i in range(96)) < 0.6   # measured 0.24: smooth, no jump
+    # blink: eye band (x 560..720, y 160..240 = cols 69..91, rows 20..26) closes at 2.0 s / 6.0 s, open the rest of the cycle
+    eye = lambda f: band(f, 20, 26, 69, 91)
+    assert mad(eye(frames[0]), eye(frames[48])) > 2.0                             # measured 4.28
+    assert max(mad(eye(frames[0]), eye(frames[q])) for q in range(40)) < 0.5      # eyes open except the blink (measured 0.02)
+    # hands stay resting on the desk (x 512..768, y 568..688 = cols 64..96, rows 71..86) and the background never moves
+    hands = lambda f: band(f, 71, 86, 64, 96)
+    assert max(mad(hands(frames[i]), hands(frames[0])) for i in range(192)) < 3.0   # measured 0.22: coding noise only
+    assert max(mad(hands(frames[i]), hands(frames[i - 1])) for i in range(1, 192)) < 1.0
+    assert max(mad(band(frames[i], 0, 90, 0, 50), band(frames[0], 0, 90, 0, 50)) for i in range(192)) < 1.5     # studio background
+    assert max(mad(frames[i], frames[i - 1]) for i in range(1, 192)) < 4.0         # small steps only, no jump cut
 
 
 def test_seoa_3d_loop_pingpongs_the_calm_hands_on_desk_frames():
