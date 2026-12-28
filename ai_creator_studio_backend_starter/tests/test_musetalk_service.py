@@ -1704,23 +1704,27 @@ def test_mtl_script_is_identical_in_both_languages():
 
 # --- video studio polish (2026-12-27): top tabs, hidden tilted cards, opt-in fox guide, calm resting-hands frontal loops ----------
 
-VISIBLE_ANNOUNCERS = ["seoa_3d", "seoa", "cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front", "doyun"]
-HIDDEN_ANNOUNCERS = ["cg17", "cg10", "cg12", "cg13", "cg14", "cg4"]
+VISIBLE_ANNOUNCERS = ["seoa_3d", "cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front", "doyun"]
+HIDDEN_ANNOUNCERS = ["seoa", "cg17", "cg10", "cg12", "cg13", "cg14", "cg4"]
 
 
 def test_announcer_manifest_hides_tilted_nonfrontal_cards():
-    """Only the straight-on frontal 5, the frontal still (seoa), the Doyun loop card and Seoa 3D stay in the default selector; the tilted /
-    clapping non-frontal loop cards and the tilted still stay in the manifest with all their asset files and hidden: true."""
+    """Only the five straight-on frontal loop cards, the Doyun loop card and Seoa 3D stay in the default selector; the tilted /
+    clapping non-frontal loop cards, the tilted still (cg4) and the redundant static seoa photo card (seoa_3d is the real
+    animated 3D Seoa) stay in the manifest with all their asset files and hidden: true."""
     items = _manifest()
     assert [x["id"] for x in items if x.get("hidden")] == HIDDEN_ANNOUNCERS
     assert [x["id"] for x in items if not x.get("hidden")] == VISIBLE_ANNOUNCERS
     by_id = {x["id"]: x for x in items}
     assert all(by_id[cid]["hidden"] is True for cid in HIDDEN_ANNOUNCERS)
     assert all("hidden" not in by_id[cid] for cid in VISIBLE_ANNOUNCERS)
-    # the visible loop cards are exactly the five frontal ones + Seoa 3D + the Doyun loop card; seoa stays a still photo
+    # the visible loop cards are exactly the five frontal ones + Seoa 3D + the Doyun loop card
     assert [x["id"] for x in items if x.get("loop") and not x.get("hidden")] == [
         "seoa_3d", "cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front", "doyun"]
-    assert by_id["seoa"]["loop"] is None
+    # the static seoa photo stays in the manifest (file and still reference untouched) but is hidden, and stays a still photo
+    assert by_id["seoa"]["hidden"] is True and by_id["seoa"]["loop"] is None
+    assert by_id["seoa"]["image"] == "assets/announcers/seoa_studio_closed_mouth_16x9.webp"
+    assert (SITE / by_id["seoa"]["image"]).is_file()
     # hidden cards keep every asset they reference (nothing was deleted) and the manifest note documents the flag
     for x in items:
         if x.get("loop") and x["loop"].endswith(".b64"):
@@ -1789,12 +1793,13 @@ def test_vtabs_script_is_identical_in_both_languages():
 
 
 def test_front_loops_pingpong_the_calm_frames_without_blending():
-    """Each of the 5 frontal 8 s loops is a calm resting-hands segment played forward then backward, 192 frames at 24 fps:
-    a 48-frame (2 s) cycle x4 for cg17/cg13/cg14 (source frames 0..24); a 32-frame cycle x6 for cg10_front (source frames
-    0..16 - on the 0..24 cycle its blink f17..24 lands on the ping-pong reversal and turns into a 0.63 s stuttering blink
-    = 15 half/closed frames); a 24-frame cycle x8 for cg12_front (source frames 12..24 - on the 0..24 cycle its blink
-    f8..10 is mirrored by the ping-pong into a second blink f38..40, two blinks per 2 s). Frame i equals frame i+<cycle>
-    and frame p equals frame <cycle>-p, so no frame is a blend/ghost of two poses and the hand-raising frames are gone."""
+    """Each of the 5 frontal 8 s loops (720x960, 24 fps, 192 frames) is the calm resting-hands base footage
+    (cg17/cg13/cg14 base cycle 48 frames = 0..24, 23..1; cg10_front 32 frames = 0..16, 15..1; cg12_front
+    24 frames = 12..24, 23..13; no blending, no ghosting, no hand-raising) with two masked eye blinks added
+    at the turn frames t = 2.0 s (f48) and t = 6.0 s (f144). Each blink is 7 frames = 0.29 s (40% half -> half ->
+    closed -> closed -> closed -> half -> 40% half) made from half-closed and closed eyelid edits applied only
+    inside a tight feathered eye mask; outside the mask the base frames are unchanged (mouth/cheeks and hands
+    stay still) and, because 48/32/24 all divide 96, the finished 8 s loop is a 96-frame ping-pong cycle x2."""
     import shutil
     import subprocess
     import tempfile
@@ -1804,10 +1809,14 @@ def test_front_loops_pingpong_the_calm_frames_without_blending():
     cards = [x for x in _manifest() if x["id"].endswith("_front")]
     assert [c["id"] for c in cards] == ["cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front"]
     cycles = {"cg17_front": 48, "cg10_front": 32, "cg12_front": 24, "cg13_front": 48, "cg14_front": 48}
+    # gray 90x120 bands (1/8 scale): both eyes, lower face (nose/cheeks/mouth/chin), both hands on the desk
+    eye_bands = {"cg17_front": (21, 29, 31, 54), "cg10_front": (21, 29, 32, 53), "cg12_front": (21, 29, 31, 52),
+                 "cg13_front": (24, 32, 37, 58), "cg14_front": (29, 37, 38, 61)}
+    blink_frames = set(list(range(45, 52)) + list(range(141, 148)))
     W, H = 90, 120
     for card in cards:
         c = cycles[card["id"]]
-        assert 192 % c == 0, card["id"]
+        assert 192 % c == 0 and 96 % c == 0, card["id"]
         raw = base64.b64decode((SITE / card["loop"]).read_text(encoding="ascii"))
         assert 100_000 < len(raw) < 2_000_000 and raw[4:8] == b"ftyp", card["id"]
         with tempfile.TemporaryDirectory() as td:
@@ -1824,11 +1833,37 @@ def test_front_loops_pingpong_the_calm_frames_without_blending():
         frames = [y[i * W * H:(i + 1) * W * H] for i in range(len(y) // (W * H))]
         assert len(frames) == 192, card["id"]
         mad = lambda a, b: sum(abs(x - z) for x, z in zip(a, b)) / float(len(a))
+        band = lambda f, r0, r1, c0, c1: b"".join(f[row * W + c0:row * W + c1] for row in range(r0, r1))
+        eye = lambda f: band(f, *eye_bands[card["id"]])
+        mouth = lambda f: band(f, 34, 50, 28, 62)
+        hands = lambda f: band(f, 98, 112, 28, 64)
+        open_idx = lambda q: min(q % c, (c - q % c) % c)       # the same calm base pose, always an unblinked open frame
+        # the finished 8 s loop is a 96-frame (4 s) ping-pong cycle repeated 2x (blink included)
         for i in range(192):
-            assert mad(frames[i], frames[i % c]) < 1.5, (card["id"], "cycle", i)          # identical <cycle>-frame cycles (ping-pong, no new pose)
-            assert mad(frames[i % c], frames[c - (i % c)]) < 1.5, (card["id"], "mirror", i)   # frame p == frame cycle-p: forward, straight back
-        assert mad(frames[0], frames[c // 2]) > 0.3, card["id"]                               # still moves (breath / blink / head), not a frozen frame
-        assert max(mad(frames[i], frames[(i + 1) % 48]) for i in range(48)) < 4.0, card["id"]   # small steps only, no jump cut
+            assert mad(frames[i], frames[i % 96]) < 1.5, (card["id"], "cycle96", i)
+            assert mad(frames[i % 96], frames[96 - (i % 96)]) < 1.5, (card["id"], "mirror96", i)
+        # the calm base footage still moves slightly (breathing / head) and never jump-cuts
+        assert mad(frames[0], frames[c // 2]) > 0.3, card["id"]
+        assert max(mad(frames[i], frames[(i + 1) % 192]) for i in range(192)) < 4.0, card["id"]
+        # eyes stay open everywhere outside the two 7-frame blink windows (same as the calm base pose)
+        for i in range(192):
+            if i not in blink_frames:
+                assert mad(eye(frames[i]), eye(frames[open_idx(i)])) < 1.5, (card["id"], "eyes open", i)
+        # two crisp natural blinks: t = 2.0 s (f48) and t = 6.0 s (f144), 7 frames = 0.29 s each
+        for center in (48, 144):
+            opened = eye(frames[center - 4])                   # f44 / f140, fully open
+            vals = [mad(opened, eye(frames[q])) for q in range(center - 3, center + 4)]
+            assert vals[0] > 1.0 and vals[6] > 1.0, (card["id"], center, "partial", vals)      # 40% half
+            assert vals[1] > 3.0 and vals[5] > 3.0, (card["id"], center, "half", vals)         # half-closed edit
+            assert vals[2] > 8.0 and vals[3] > 8.0 and vals[4] > 8.0, (card["id"], center, "closed", vals)   # closed edit
+            assert vals[1] > vals[0] and vals[3] > vals[1], (card["id"], center, "closing", vals)
+            assert mad(opened, eye(frames[center + 4])) < 1.0, (card["id"], center, "open again")
+        # the eyelid edits stay inside the eye mask: mouth / cheeks do not change at any blink frame
+        for q in sorted(blink_frames):
+            assert mad(mouth(frames[q]), mouth(frames[open_idx(q)])) < 2.0, (card["id"], "mouth/cheeks", q)
+        # both hands stay resting on the desk for the whole loop (no lift, no wobble)
+        assert max(mad(hands(frames[i]), hands(frames[0])) for i in range(192)) < 3.0, card["id"]
+        assert max(mad(hands(frames[i]), hands(frames[i - 1])) for i in range(1, 192)) < 1.0, card["id"]
 
 
 def test_doyun_loop_breathes_and_blinks_from_his_exact_studio_still():
