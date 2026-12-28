@@ -598,7 +598,7 @@ function voicePane(){
     var b=document.createElement('div'); b.className='mtl-vc'; b.setAttribute('role','radio'); b.setAttribute('tabindex','0'); b.setAttribute('data-vid',v.id); b.setAttribute('aria-checked',v.id===voiceId?'true':'false');
     var nm=document.createElement('b'); var vn=document.createElement('span'); vn.className='mtl-vname'; vn.textContent=L(v.name); nm.appendChild(vn); var vt=document.createElement('span'); vt.className='mtl-vtone'; vt.textContent=L(v.tone); nm.appendChild(vt); var tag=document.createElement('i'); tag.className='mtl-vtag'; tag.textContent=vTag(v); nm.appendChild(tag); b.appendChild(nm); b.title=L(v.name)+' — '+L(v.tone)+' · '+L(v.desc);
     var d=document.createElement('span'); d.className='mtl-vdesc'; d.textContent=L(v.desc); b.appendChild(d);
-    var sm=document.createElement('small'); sm.textContent=(v.clone_engine==='qwen3_tts'?T('Qwen3-TTS · \uAD8C\uC218\uD604 \uCC38\uC870 \uC74C\uC131 \uBCF5\uC81C (\uB85C\uCEEC)','Qwen3-TTS · Kwon Soo-hyun voice clone (local)'):(v.engine==='supertonic'?('Supertonic '+v.style):v.voice))+' · '+v.rate+' · '+v.pitch; b.appendChild(sm);
+    var sm=document.createElement('small'); sm.textContent=(v.clone_engine==='qwen3_tts'?T('\uCC38\uC870 \uC74C\uC131 \uBCF5\uC81C \u00B7 \uB85C\uCEEC','Reference voice clone \u00B7 local'):((v.engine==='supertonic'?('Supertonic '+v.style):v.voice)+' · '+v.rate+' · '+v.pitch)); b.appendChild(sm);
     var pb=document.createElement('button'); pb.type='button'; pb.className='mtl-vplay'; pb.setAttribute('data-pvid',v.id); pb.setAttribute('aria-pressed','false'); pb.textContent=pvText(false); pb.title=T('이 목소리로 3~4초 샘플을 들어 봅니다','Play a 3–4 second sample of this voice');
     pb.onclick=function(ev){ ev.stopPropagation(); ev.preventDefault(); togglePreview(v); };
     b.appendChild(pb);
@@ -616,7 +616,7 @@ function voicePane(){
     add('span','vs-k',T('선택한 목소리','Selected voice'));
     add('b','vs-n',L(cur.name));
     add('span','vs-t',L(cur.tone));
-    add('span','vs-m',(cur.clone_engine==='qwen3_tts'?T('\uAD8C\uC218\uD604 \uCC38\uC870 \uC74C\uC131 \uBCF5\uC81C · \uB85C\uCEEC','Kwon Soo-hyun voice clone · local'):(cur.engine==='supertonic'?('Supertonic '+cur.style):cur.voice))+' · '+cur.rate+' · '+cur.pitch);
+    add('span','vs-m',(cur.clone_engine==='qwen3_tts'?T('\uCC38\uC870 \uC74C\uC131 \uBCF5\uC81C \u00B7 \uB85C\uCEEC','Reference voice clone \u00B7 local'):((cur.engine==='supertonic'?('Supertonic '+cur.style):cur.voice)+' · '+cur.rate+' · '+cur.pitch)));
   }
 }
 /* voice sample preview: static /assets/announcers/samples/<id>.mp3 from voices.json "sample" (no PC worker, no edge-tts) */
@@ -637,7 +637,7 @@ function previewFail(){ if(pvId!==null){ pvId=null; syncPreview(); } mmsg(T('샘
 function togglePreview(v){
   var a=$('mtl-pv-audio'); if(!a) return;
   if(v.clone_engine==='qwen3_tts'){
-    if(!LIVE){ mmsg(T('\uAD8C\uC218\uD604 \uCC38\uC870 \uC74C\uC131\uC740 \uB85C\uCEEC PC\uC5D0\uC11C\uB9CC \uBBF8\uB9AC \uB4E4\uC744 \uC218 \uC788\uC2B5\uB2C8\uB2E4.','The Kwon Soo-hyun voice clone is available only in the local PC studio.')); return; }
+    if(!LIVE){ mmsg(T('\uCC38\uC870 \uC74C\uC131\uC740 \uB85C\uCEEC PC\uC5D0\uC11C\uB9CC \uBBF8\uB9AC \uB4E4\uC744 \uC218 \uC788\uC2B5\uB2C8\uB2E4.','The reference voice clone is available only in the local PC studio.')); return; }
     pvId=v.id; syncPreview(); mmsg('');
     var fd=new FormData(); fd.append('script','\uC548\uB155\uD558\uC138\uC694. \uB2E4\uC778\uC785\uB2C8\uB2E4. \uC624\uB298\uB3C4 \uC88B\uC740 \uD558\uB8E8 \uBCF4\uB0B4\uC138\uC694.'); fd.append('preset',v.id);
     ttsFetchBlob('/__musetalk/tts',{method:'POST',headers:{'X-Ais-Demo':'1'},body:fd})
@@ -682,7 +682,7 @@ function ttsKey(){ var v=curVoice(); return (($('mtl-script').value||'').trim())
 function ttsFail(err){
   $('mtl-tts-state').textContent=T('실패','Failed');
   var d=(err&&(err.detail||err.message))||'';
-  if(err&&err.status===503 && /Qwen3-TTS/i.test(d)) return mmsg(T('\uB2E4\uC778 \uAD8C\uC218\uD604 \uC74C\uC131 \uC5D4\uC9C4\uC774 \uC900\uBE44\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uB85C\uCEEC Qwen3-TTS \uBAA8\uB378\uACFC \uCC38\uC870 \uC74C\uC131 \uD30C\uC77C\uC744 \uD655\uC778\uD574 \uC8FC\uC138\uC694.','Dain’s Kwon Soo-hyun voice engine is not ready. Check the local Qwen3-TTS model and private reference audio.'));
+  if(err&&err.status===503 && /Qwen3-TTS/i.test(d)) return mmsg(T('\uB2E4\uC778 \uC74C\uC131 \uC5D4\uC9C4\uC774 \uC900\uBE44\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uB85C\uCEEC Qwen3-TTS \uBAA8\uB378\uACFC \uCC38\uC870 \uC74C\uC131 \uD30C\uC77C\uC744 \uD655\uC778\uD574 \uC8FC\uC138\uC694.','Dain’s voice engine is not ready. Check the local Qwen3-TTS model and private reference audio.'));
   if(err&&err.status===503 && /edge[-_ ]?tts/i.test(d)) return mmsg(T('이 PC에는 음성 합성(edge-tts)이 설치되어 있지 않습니다. 집 PC에서 pip install edge-tts 한 줄을 실행한 뒤 다시 시도해 주세요.','edge-tts is not installed on this PC. Run pip install edge-tts once on the PC, then try again.'));
   if(err&&err.status===503) return mmsg(T('MuseTalk 워커(포트 8902)가 꺼져 있습니다. 집 PC에서 musetalk_service.py를 실행해 주세요.','The MuseTalk worker (port 8902) is not running. Start musetalk_service.py on the PC.'));
   if(err&&err.status===422) return mmsg(T('대본이나 목소리 입력이 올바르지 않습니다: ','Invalid script or voice: ')+d);
