@@ -389,6 +389,15 @@ function fit(){var on=grid.getClientRects().length>0;document.body.classList.tog
 var top=grid.getBoundingClientRect().top+window.scrollY,h=Math.max(560,window.innerHeight-top-86);
 if(grid.style.getPropertyValue('--mtl-h')!==h+'px')grid.style.setProperty('--mtl-h',h+'px')}
 window.addEventListener('resize',fit);window.addEventListener('load',fit);window.addEventListener('hashchange',function(){setTimeout(fit,50)});document.addEventListener('click',function(){setTimeout(fit,50)});setInterval(fit,1000);fit()})();</script>
+<script id="mtl-reload-reset">(function(){/* A reload (not a visit from another menu) starts the video studio from a clean page: no old script, choices or result. A video or voice still being made is kept. */
+try{
+var n=(performance.getEntriesByType&&performance.getEntriesByType('navigation')||[])[0],rl=n?n.type==='reload':!!(performance.navigation&&performance.navigation.type===1);
+if(!rl)return;
+function live(k,ms){try{var j=JSON.parse(localStorage.getItem(k)||'null');return !!(j&&(j.id||j.t)&&Date.now()-j.t<ms)}catch(e){return false}}
+if(live('ais_vid_job_v1',3600000)||live('ais_vid_run_v1',600000))return;
+localStorage.removeItem('ais_lipsync_draft');sessionStorage.removeItem('ais_vid_sel_v1');sessionStorage.removeItem('ais_vid_script_v1');
+window.__aisFresh=true;
+}catch(e){}})();</script>
 <script id="mtl-draft-js">(function(){/* keep the script, voice, announcer and settings when the person visits another menu */
 var KEY='ais_lipsync_draft',$=function(i){return document.getElementById(i)},d={};
 try{d=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
@@ -631,7 +640,7 @@ function voicePane(){
     var b=document.createElement('div'); b.className='mtl-vc'; b.setAttribute('role','radio'); b.setAttribute('tabindex','0'); b.setAttribute('data-vid',v.id); b.setAttribute('aria-checked',v.id===voiceId?'true':'false');
     var nm=document.createElement('b'); var vn=document.createElement('span'); vn.className='mtl-vname'; vn.textContent=L(v.name); nm.appendChild(vn); var vt=document.createElement('span'); vt.className='mtl-vtone'; vt.textContent=L(v.tone); nm.appendChild(vt); var tag=document.createElement('i'); tag.className='mtl-vtag'; tag.textContent=vTag(v); nm.appendChild(tag); b.appendChild(nm); b.title=L(v.name)+' — '+L(v.tone)+' · '+L(v.desc);
     var d=document.createElement('span'); d.className='mtl-vdesc'; d.textContent=L(v.desc); b.appendChild(d);
-    var sm=document.createElement('small'); sm.textContent=(v.clone_engine==='qwen3_tts'?T('\uCC38\uC870 \uC74C\uC131 \uBCF5\uC81C \u00B7 \uB85C\uCEEC','Reference voice clone \u00B7 local'):((v.engine==='supertonic'?('Supertonic '+v.style):v.voice)+' · '+v.rate+' · '+v.pitch)); b.appendChild(sm);
+    var sm=document.createElement('small'); sm.textContent=(v.clone_engine==='qwen3_tts'?'':((v.engine==='supertonic'?('Supertonic '+v.style):v.voice)+' · '+v.rate+' · '+v.pitch)); b.appendChild(sm);
     var pb=document.createElement('button'); pb.type='button'; pb.className='mtl-vplay'; pb.setAttribute('data-pvid',v.id); pb.setAttribute('aria-pressed','false'); pb.textContent=pvText(false); pb.title=T('이 목소리로 3~4초 샘플을 들어 봅니다','Play a 3–4 second sample of this voice');
     pb.onclick=function(ev){ ev.stopPropagation(); ev.preventDefault(); togglePreview(v); };
     b.appendChild(pb);
@@ -649,7 +658,7 @@ function voicePane(){
     add('span','vs-k',T('선택한 목소리','Selected voice'));
     add('b','vs-n',L(cur.name));
     add('span','vs-t',L(cur.tone));
-    add('span','vs-m',(cur.clone_engine==='qwen3_tts'?T('\uCC38\uC870 \uC74C\uC131 \uBCF5\uC81C \u00B7 \uB85C\uCEEC','Reference voice clone \u00B7 local'):((cur.engine==='supertonic'?('Supertonic '+cur.style):cur.voice)+' · '+cur.rate+' · '+cur.pitch)));
+    add('span','vs-m',(cur.clone_engine==='qwen3_tts'?'':((cur.engine==='supertonic'?('Supertonic '+cur.style):cur.voice)+' · '+cur.rate+' · '+cur.pitch)));
   }
 }
 /* voice sample preview: static /assets/announcers/samples/<id>.mp3 from voices.json "sample" (no PC worker, no edge-tts) */
@@ -909,6 +918,7 @@ function histLoad(){
       var b=document.createElement('button'); b.type='button'; b.className='btn btn-ghost sm'; b.style.cssText='display:block;width:100%;text-align:left;margin:0 0 4px;white-space:normal';
       var tm=new Date(it.finished*1000), hm=('0'+tm.getHours()).slice(-2)+':'+('0'+tm.getMinutes()).slice(-2);
       b.textContent=[hm,it.anchor,it.voice,(it.script||'').slice(0,40),it.srt?'SRT':'',fmtSize(it.bytes||0)].filter(Boolean).join(' · ');
+      var lb=document.createElement('span'); lb.textContent=T('불러오기','Load'); lb.style.cssText='float:right;margin-left:10px;font-weight:700'; b.insertBefore(lb,b.firstChild);
       b.onclick=function(){
         if(busy) return;
         mmsg(T('불러오는 중…','Loading…'));
@@ -989,7 +999,7 @@ window.addEventListener('ais-lib-changed',function(){ if(!busy) libPane(); });
 /* a lip-sync that is being made keeps running on the PC when you open another menu: pick it up again, and keep the script that was typed */
 try{var _sc=$('mtl-script'),_sv=sessionStorage.getItem(VSK);if(_sc&&_sv&&!_sc.value)_sc.value=_sv;if(_sc)_sc.addEventListener('input',function(){try{sessionStorage.setItem(VSK,_sc.value)}catch(_e){}})}catch(_e){}
 if(LIVE){var _vj=vjGet();if(_vj){$('mtl-out').hidden=true;$('mtl-actions').hidden=true;mmsg(T('만드던 영상을 이어서 기다리고 있어요. 끝나면 여기에 나타납니다.','Still waiting for the video you started. It will appear here when it is done.'));startPoll(_vj)}}
-try{if(!vjGet()&&!busy){clipAll().then(function(l){if(l.length&&!busy&&!vjGet())clipPick(l)})}}catch(_e){}
+try{if(!window.__aisFresh&&!vjGet()&&!busy){clipAll().then(function(l){if(l.length&&!busy&&!vjGet())clipPick(l)})}}catch(_e){}
 try{if(LIVE&&!vjGet()){var _rr=JSON.parse(localStorage.getItem(RUNK)||'null');if(_rr&&Date.now()-_rr.t<10*60*1000){var _n=0,_iv=setInterval(function(){_n++;if(sel&&curVoice()&&!busy&&($('mtl-script').value||'').trim()){clearInterval(_iv);runClr();mmsg(T('음성을 만들던 중 페이지를 벗어나 처음부터 이어서 진행합니다.','You left while the voice was being made. Resuming from the start.'));$('mtl-go').onclick()}else if(_n>40){clearInterval(_iv);runClr();mmsg(T('음성을 만들던 중 페이지를 벗어나 중단됐어요. 아나운서를 고르고 다시 눌러 주세요.','Making the voice was interrupted when you left. Pick an announcer and press Create again.'))}},250)}else if(_rr){runClr()}}}catch(_e){}
 })();
 </script></body>

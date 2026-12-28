@@ -2099,7 +2099,7 @@ def test_library_drops_videos_older_than_the_keep_period(service, tmp_path, monk
     with _Server(service, worker) as srv:
         status, ans = _post_job(srv.base, [("image", "a.webp", "image/webp", _image()), ("audio", "v.wav", "audio/wav", b"RIFF" + b"\x00" * 512)])
         assert _wait(srv.base, ans["id"])["status"] == "succeeded"
-        assert len(_json_request(srv.base + "/library")[1]["items"]) == 1
+        assert len(_lib_items(srv)) == 1
         meta = tmp_path / "jobs" / "library" / (ans["id"] + ".json")
         info = json.loads(meta.read_text(encoding="utf-8"))
         info["finished"] = time.time() - 31 * 86400
@@ -2193,6 +2193,20 @@ def test_voice_preview_is_made_once_per_voice_and_kept_apart_from_the_pruned_cac
         assert service.PREVIEW_SCRIPT == "안녕하세요. 오늘도 좋은 하루 보내세요."
 
 
+def test_video_page_starts_clean_after_a_reload_but_keeps_what_another_menu_visit_keeps(service):
+    for path in (KO, EN):
+        html = path.read_text(encoding="utf-8")
+        reset = html.index('id="mtl-reload-reset"')
+        assert reset < html.index('id="mtl-draft-js"')                      # runs before anything restores the draft
+        block = html[reset:html.index("</script>", reset)]
+        assert "n.type==='reload'" in block                                  # only a reload, never a visit from another menu
+        for key in ("ais_lipsync_draft", "ais_vid_sel_v1", "ais_vid_script_v1"):
+            assert "removeItem('%s')" % key in block
+        assert "live('ais_vid_job_v1',3600000)||live('ais_vid_run_v1',600000)" in block   # a video still being made is kept
+        assert "if(!window.__aisFresh&&!vjGet()&&!busy){clipAll()" in html   # the old result is not put back after a reload
+        assert "lb.textContent=T('불러오기','Load')" in html                  # each kept video has a visible Load label
+
+
 def test_video_page_keeps_the_chosen_announcer_and_voice_after_another_menu(service):
     for path in (KO, EN):
         html = path.read_text(encoding="utf-8")
@@ -2246,7 +2260,7 @@ def _lib_items(srv):
     deadline = time.time() + 5
     items = []
     while time.time() < deadline:
-        items = _json_request(srv.base + "/library")[1]["items"]
+        items = _json_request(srv.base + "/library")[1].get("items", [])
         if items:
             break
         time.sleep(0.02)
