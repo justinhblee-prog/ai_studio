@@ -1792,14 +1792,16 @@ def test_vtabs_script_is_identical_in_both_languages():
             "vtop", "vtabs", "vt-lip", "vt-slide", "vslide", "lipsync"]
 
 
-def test_front_loops_pingpong_the_calm_frames_without_blending():
-    """Each of the 5 frontal 8 s loops (720x960, 24 fps, 192 frames) is the calm resting-hands base footage
-    (cg17/cg13/cg14 base cycle 48 frames = 0..24, 23..1; cg10_front 32 frames = 0..16, 15..1; cg12_front
-    24 frames = 12..24, 23..13; no blending, no ghosting, no hand-raising) with two masked eye blinks added
-    at the turn frames t = 2.0 s (f48) and t = 6.0 s (f144). Each blink is 7 frames = 0.29 s (40% half -> half ->
-    closed -> closed -> closed -> half -> 40% half) made from half-closed and closed eyelid edits applied only
-    inside a tight feathered eye mask; outside the mask the base frames are unchanged (mouth/cheeks and hands
-    stay still) and, because 48/32/24 all divide 96, the finished 8 s loop is a 96-frame ping-pong cycle x2."""
+def test_front_loops_full_studio_16x9_breathe_blink_with_steady_head_and_hands():
+    """Each of the 5 straight-on frontal 8 s loops (1280x720, 24 fps, 192 frames) is a high-contrast 16:9 full-studio
+    broadcast shot like Seoa 3D / Doyun, built from one images --edit studio still of that announcer (same face, closed-
+    mouth smile, hair, outfit and calm hands on the curved anchor desk, in a studio chosen for figure-ground contrast).
+    ZERO left-right head sway: the head/hair band stays still for the whole loop; only a subtle vertical chest-breathing
+    warp (3 px peak, zero at the head/neck and zero on the desk/hands, so the hands stay resting on the desk). Two masked
+    eye blinks at the turn frames t = 2.0 s (f48) and t = 6.0 s (f144): 7 frames = 0.29 s each (40% half -> half ->
+    closed -> closed -> closed -> half -> 40% half) made from half-closed and closed eyelid edits applied only inside a
+    tight feathered eye mask; outside the mask the mouth/cheeks stay the still's pixels. The finished 8 s loop is a
+    96-frame (4 s) ping-pong cycle (0..48, 47..1) repeated 2x."""
     import shutil
     import subprocess
     import tempfile
@@ -1808,15 +1810,18 @@ def test_front_loops_pingpong_the_calm_frames_without_blending():
         pytest.skip("ffmpeg/ffprobe is not installed on this machine")
     cards = [x for x in _manifest() if x["id"].endswith("_front")]
     assert [c["id"] for c in cards] == ["cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front"]
-    cycles = {"cg17_front": 48, "cg10_front": 32, "cg12_front": 24, "cg13_front": 48, "cg14_front": 48}
-    # gray 90x120 bands (1/8 scale): both eyes, lower face (nose/cheeks/mouth/chin), both hands on the desk
-    eye_bands = {"cg17_front": (21, 29, 31, 54), "cg10_front": (21, 29, 32, 53), "cg12_front": (21, 29, 31, 52),
-                 "cg13_front": (24, 32, 37, 58), "cg14_front": (29, 37, 38, 61)}
+    # gray 160x90 bands (1/8 scale of 1280x720): both eyes, hair crown (head), chest, lower face (nose/cheeks/mouth/chin), both hands
+    bands = {
+        "cg17_front": dict(eye=(22, 27, 72, 87), head=(10, 18, 68, 88), chest=(52, 64, 68, 92), mouth=(30, 34, 74, 86), hands=(77, 85, 71, 91)),
+        "cg10_front": dict(eye=(16, 22, 71, 87), head=(5, 13, 70, 88), chest=(45, 60, 68, 92), mouth=(26, 30, 75, 85), hands=(77, 86, 61, 95)),
+        "cg12_front": dict(eye=(22, 27, 72, 87), head=(9, 18, 70, 92), chest=(52, 64, 72, 92), mouth=(29, 33, 74, 87), hands=(79, 86, 67, 87)),
+        "cg13_front": dict(eye=(21, 27, 74, 90), head=(9, 17, 70, 92), chest=(45, 60, 68, 92), mouth=(32, 35, 75, 86), hands=(76, 86, 67, 95)),
+        "cg14_front": dict(eye=(23, 28, 75, 92), head=(7, 17, 76, 94), chest=(48, 60, 68, 92), mouth=(35, 39, 77, 89), hands=(74, 81, 67, 107)),
+    }
     blink_frames = set(list(range(45, 52)) + list(range(141, 148)))
-    W, H = 90, 120
+    W, H = 160, 90
     for card in cards:
-        c = cycles[card["id"]]
-        assert 192 % c == 0 and 96 % c == 0, card["id"]
+        b = bands[card["id"]]
         raw = base64.b64decode((SITE / card["loop"]).read_text(encoding="ascii"))
         assert 100_000 < len(raw) < 2_000_000 and raw[4:8] == b"ftyp", card["id"]
         with tempfile.TemporaryDirectory() as td:
@@ -1826,29 +1831,33 @@ def test_front_loops_pingpong_the_calm_frames_without_blending():
                 [fp, "-v", "error", "-show_entries", "stream=width,height,r_frame_rate,nb_frames,pix_fmt", "-of", "json", str(p)],
                 capture_output=True, text=True, timeout=60).stdout)
             st = probe["streams"][0]
-            assert (st["width"], st["height"], st["pix_fmt"]) == (720, 960, "yuv420p"), card["id"]
+            assert (st["width"], st["height"], st["pix_fmt"]) == (1280, 720, "yuv420p"), card["id"]
             assert st["r_frame_rate"] == "24/1" and int(st["nb_frames"]) == 192, card["id"]
             y = subprocess.run([ff, "-v", "error", "-i", str(p), "-vf", "scale=%d:%d" % (W, H), "-f", "rawvideo", "-pix_fmt", "gray", "-"],
                                capture_output=True, timeout=120).stdout
         frames = [y[i * W * H:(i + 1) * W * H] for i in range(len(y) // (W * H))]
         assert len(frames) == 192, card["id"]
-        mad = lambda a, b: sum(abs(x - z) for x, z in zip(a, b)) / float(len(a))
-        band = lambda f, r0, r1, c0, c1: b"".join(f[row * W + c0:row * W + c1] for row in range(r0, r1))
-        eye = lambda f: band(f, *eye_bands[card["id"]])
-        mouth = lambda f: band(f, 34, 50, 28, 62)
-        hands = lambda f: band(f, 98, 112, 28, 64)
-        open_idx = lambda q: min(q % c, (c - q % c) % c)       # the same calm base pose, always an unblinked open frame
+        mad = lambda a, b2: sum(abs(x - z) for x, z in zip(a, b2)) / float(len(a))
+        band = lambda f, box: b"".join(f[row * W + box[2]:row * W + box[3]] for row in range(box[0], box[1]))
+        eye = lambda f: band(f, b["eye"])
+        head = lambda f: band(f, b["head"])
+        chest = lambda f: band(f, b["chest"])
+        mouth = lambda f: band(f, b["mouth"])
+        hands = lambda f: band(f, b["hands"])
+        bg = lambda f: b"".join(f[row * W:row * W + 40] for row in range(H))
         # the finished 8 s loop is a 96-frame (4 s) ping-pong cycle repeated 2x (blink included)
         for i in range(192):
             assert mad(frames[i], frames[i % 96]) < 1.5, (card["id"], "cycle96", i)
             assert mad(frames[i % 96], frames[96 - (i % 96)]) < 1.5, (card["id"], "mirror96", i)
-        # the calm base footage still moves slightly (breathing / head) and never jump-cuts
-        assert mad(frames[0], frames[c // 2]) > 0.3, card["id"]
-        assert max(mad(frames[i], frames[(i + 1) % 192]) for i in range(192)) < 4.0, card["id"]
-        # eyes stay open everywhere outside the two 7-frame blink windows (same as the calm base pose)
-        for i in range(192):
-            if i not in blink_frames:
-                assert mad(eye(frames[i]), eye(frames[open_idx(i)])) < 1.5, (card["id"], "eyes open", i)
+        # only the chest breathes: it rises smoothly to the peak at t = 2.0 s (f48) and relaxes; small steps, no jump cut
+        assert mad(chest(frames[0]), chest(frames[48])) > 0.8, card["id"]
+        assert max(mad(chest(frames[i]), chest(frames[i + 1])) for i in range(95)) < 0.8, card["id"]
+        # ZERO head sway: the hair-crown band of the head (no eyes) never moves across the whole loop
+        assert max(mad(head(frames[i]), head(frames[0])) for i in range(192)) < 0.8, card["id"]
+        assert max(mad(frames[i], frames[i - 1]) for i in range(1, 192)) < 4.0, card["id"]
+        # eyes stay open everywhere outside the two 7-frame blink windows
+        for i in list(range(0, 44)) + list(range(53, 96)):
+            assert mad(eye(frames[i]), eye(frames[0])) < 1.5, (card["id"], "eyes open", i)
         # two crisp natural blinks: t = 2.0 s (f48) and t = 6.0 s (f144), 7 frames = 0.29 s each
         for center in (48, 144):
             opened = eye(frames[center - 4])                   # f44 / f140, fully open
@@ -1860,10 +1869,11 @@ def test_front_loops_pingpong_the_calm_frames_without_blending():
             assert mad(opened, eye(frames[center + 4])) < 1.0, (card["id"], center, "open again")
         # the eyelid edits stay inside the eye mask: mouth / cheeks do not change at any blink frame
         for q in sorted(blink_frames):
-            assert mad(mouth(frames[q]), mouth(frames[open_idx(q)])) < 2.0, (card["id"], "mouth/cheeks", q)
-        # both hands stay resting on the desk for the whole loop (no lift, no wobble)
+            assert mad(mouth(frames[q]), mouth(frames[44])) < 2.0, (card["id"], "mouth/cheeks", q)
+        # both hands stay resting on the desk for the whole loop (no lift, no wobble) and the studio background stays still
         assert max(mad(hands(frames[i]), hands(frames[0])) for i in range(192)) < 3.0, card["id"]
         assert max(mad(hands(frames[i]), hands(frames[i - 1])) for i in range(1, 192)) < 1.0, card["id"]
+        assert max(mad(bg(frames[i]), bg(frames[0])) for i in range(192)) < 1.5, card["id"]
 
 
 def test_doyun_loop_breathes_and_blinks_from_his_exact_studio_still():
