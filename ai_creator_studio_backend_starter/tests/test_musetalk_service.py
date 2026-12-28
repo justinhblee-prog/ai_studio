@@ -1825,6 +1825,44 @@ def test_front_loops_pingpong_the_calm_frames_without_blending():
         assert max(mad(frames[i], frames[(i + 1) % 48]) for i in range(48)) < 4.0, card["id"]   # small steps only, no jump cut
 
 
+def test_seoa_3d_loop_pingpongs_the_calm_hands_on_desk_frames():
+    """The 6 s Seoa 3D loop is frames 119..143 of the original 144-frame clip (the settled both-hands-on-desk segment after
+    the right-hand gesture ended) played forward then backward: a 48-frame (2 s) cycle repeated 3x to 144 frames at 24 fps,
+    1280x720. Frame i equals frame i+48 and frame p equals frame 48-p, so no frame is a blend/ghost of two poses, and the
+    band around both hands on the desk (right hand on the tablet) barely changes over the whole loop - the old loop's
+    right-hand lift (~1.25-4.0 s) is gone."""
+    import shutil
+    import subprocess
+    ff, fp = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    if ff is None or fp is None:
+        pytest.skip("ffmpeg/ffprobe is not installed on this machine")
+    card = next(x for x in _manifest() if x["id"] == "seoa_3d")
+    p = SITE / card["loop"]
+    assert p.name == "seoa_3d_base_loop_6s.mp4" and p.is_file()
+    assert p.read_bytes()[4:8] == b"ftyp"
+    probe = json.loads(subprocess.run(
+        [fp, "-v", "error", "-show_entries", "stream=width,height,r_frame_rate,nb_frames,pix_fmt", "-of", "json", str(p)],
+        capture_output=True, text=True, timeout=60).stdout)
+    st = probe["streams"][0]
+    assert (st["width"], st["height"], st["pix_fmt"]) == (1280, 720, "yuv420p")
+    assert st["r_frame_rate"] == "24/1" and int(st["nb_frames"]) == 144
+    W, H = 160, 90
+    raw = subprocess.run([ff, "-v", "error", "-i", str(p), "-vf", "scale=%d:%d" % (W, H), "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+                         capture_output=True, timeout=120).stdout
+    frames = [raw[i * W * H:(i + 1) * W * H] for i in range(len(raw) // (W * H))]
+    assert len(frames) == 144
+    mad = lambda a, b: sum(abs(x - z) for x, z in zip(a, b)) / float(len(a))
+    for i in range(144):
+        assert mad(frames[i], frames[i % 48]) < 1.5, ("cycle", i)                           # 3 identical 48-frame cycles (ping-pong, no new pose)
+        assert mad(frames[i % 48], frames[48 - (i % 48)]) < 1.5, ("mirror", i)              # frame p == frame 48-p: forward, straight back
+    assert mad(frames[0], frames[24]) > 0.3                                               # still moves (subtle nod), not a frozen frame
+    assert max(mad(frames[i], frames[(i + 1) % 48]) for i in range(48)) < 4.0             # small steps only, no jump cut
+    # both hands stay on the desk: x 520..960, y 560..664 at 1280x720 = cols 65..119, rows 70..82 here
+    hands = lambda f: b"".join(f[row * W + 65:row * W + 120] for row in range(70, 83))
+    assert max(mad(hands(frames[i]), hands(frames[0])) for i in range(144)) < 3.0          # the old loop's right-hand lift reached ~22.8
+    assert max(mad(hands(frames[i]), hands(frames[i - 1])) for i in range(1, 144)) < 1.0  # hands stay still from frame to frame
+
+
 # --- video studio cleanup (2026-12-27): the legacy full-body try-on picker folded under the announcer cards ----------------------
 
 FOLD_OPEN = '<details class="mtl-lib-fold">'
