@@ -1883,12 +1883,14 @@ def test_doyun_loop_breathes_and_blinks_from_his_exact_studio_still():
     assert max(mad(frames[i], frames[i - 1]) for i in range(1, 192)) < 4.0         # small steps only, no jump cut
 
 
-def test_seoa_3d_loop_pingpongs_the_calm_hands_on_desk_frames():
-    """The 6 s Seoa 3D loop is frames 119..143 of the original 144-frame clip (the settled both-hands-on-desk segment after
-    the right-hand gesture ended) played forward then backward: a 48-frame (2 s) cycle repeated 3x to 144 frames at 24 fps,
-    1280x720. Frame i equals frame i+48 and frame p equals frame 48-p, so no frame is a blend/ghost of two poses, and the
-    band around both hands on the desk (right hand on the tablet) barely changes over the whole loop - the old loop's
-    right-hand lift (~1.25-4.0 s) is gone."""
+def test_seoa_3d_loop_keeps_calm_hands_and_blinks_twice():
+    """The 6 s Seoa 3D loop keeps PR #331's calm base - frames 119..143 of the original 144-frame clip (the settled
+    both-hands-on-desk segment after the right-hand gesture ended) played forward then backward as a 48-frame (2 s)
+    ping-pong cycle repeated 3x to 144 frames at 24 fps, 1280x720 - so the band around both hands on the desk (right
+    hand on the tablet) barely changes over the whole loop (the old loop's right-hand lift ~1.25-4.0 s is gone).
+    On top of that base two natural blinks are restored inside the eye sockets only: frames 40..45 (~1.7 s) and
+    112..117 (~4.7 s) go narrow -> half -> closed x3 -> half -> open (three eyelid-state edits of the calm frame pasted
+    through a feathered eye-socket mask), while the mouth and the rest of the face keep the base loop's own pixels."""
     import shutil
     import subprocess
     ff, fp = shutil.which("ffmpeg"), shutil.which("ffprobe")
@@ -1910,15 +1912,30 @@ def test_seoa_3d_loop_pingpongs_the_calm_hands_on_desk_frames():
     frames = [raw[i * W * H:(i + 1) * W * H] for i in range(len(raw) // (W * H))]
     assert len(frames) == 144
     mad = lambda a, b: sum(abs(x - z) for x, z in zip(a, b)) / float(len(a))
-    for i in range(144):
-        assert mad(frames[i], frames[i % 48]) < 1.5, ("cycle", i)                           # 3 identical 48-frame cycles (ping-pong, no new pose)
-        assert mad(frames[i % 48], frames[48 - (i % 48)]) < 1.5, ("mirror", i)              # frame p == frame 48-p: forward, straight back
     assert mad(frames[0], frames[24]) > 0.3                                               # still moves (subtle nod), not a frozen frame
-    assert max(mad(frames[i], frames[(i + 1) % 48]) for i in range(48)) < 4.0             # small steps only, no jump cut
+    assert max(mad(frames[i], frames[i - 1]) for i in range(1, 144)) < 4.0                # small steps only, no jump cut
+    assert mad(frames[143], frames[0]) < 1.5                                              # seamless 6 s loop seam
     # both hands stay on the desk: x 520..960, y 560..664 at 1280x720 = cols 65..119, rows 70..82 here
     hands = lambda f: b"".join(f[row * W + 65:row * W + 120] for row in range(70, 83))
     assert max(mad(hands(frames[i]), hands(frames[0])) for i in range(144)) < 3.0          # the old loop's right-hand lift reached ~22.8
     assert max(mad(hands(frames[i]), hands(frames[i - 1])) for i in range(1, 144)) < 1.0  # hands stay still from frame to frame
+    # two blinks inside the eye sockets only: x 566..716, y 197..240 at 1280x720 = cols 71..89, rows 25..29 here
+    eye = lambda f: b"".join(f[row * W + 71:row * W + 90] for row in range(25, 30))
+    ed = [mad(eye(frames[i]), eye(frames[0])) for i in range(144)]
+    assert [i for i in range(144) if ed[i] > 20.0] == [42, 43, 44, 114, 115, 116]         # 2 blinks x 3 fully closed frames, 72 f (3.0 s) apart
+    for a in (40, 112):                                                                   # narrow: lids just starting down
+        assert 5.0 < ed[a] < 11.0, (a, ed[a])
+    for a in (41, 45, 113, 117):                                                          # half: lids over the middle of the iris
+        assert 11.0 < ed[a] < 18.0, (a, ed[a])
+    for a in (39, 46, 111, 118):                                                          # open right before / after each blink
+        assert ed[a] < 4.0, (a, ed[a])
+    assert max(ed[i] for i in range(144) if not any(abs(i - c) <= 3 for c in (43, 115))) < 4.0   # eyes stay open elsewhere
+    assert mad(eye(frames[41]), eye(frames[42])) > 10.0 and mad(eye(frames[44]), eye(frames[45])) > 10.0   # crisp close / reopen
+    assert mad(eye(frames[42]), eye(frames[43])) < 1.0 and mad(eye(frames[43]), eye(frames[44])) < 1.0     # still while closed
+    # the blink is confined to the eye sockets: the mouth band barely moves while the eyes close (base nod noise only)
+    mouth = lambda f: b"".join(f[row * W + 75:row * W + 85] for row in range(32, 37))
+    assert max(mad(mouth(frames[i]), mouth(frames[39])) for i in (40, 41, 42, 43, 44, 45)) < 2.0
+    assert max(mad(mouth(frames[i]), mouth(frames[111])) for i in (112, 113, 114, 115, 116, 117)) < 2.0
 
 
 # --- video studio cleanup (2026-12-27): the legacy full-body try-on picker folded under the announcer cards ----------------------
