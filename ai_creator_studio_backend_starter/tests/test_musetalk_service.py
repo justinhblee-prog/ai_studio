@@ -833,6 +833,7 @@ def test_dain_preset_uses_private_qwen_clone_runner(service, tmp_path):
 
 def test_dain_clone_does_not_fall_back_to_generic_voice_when_unconfigured(service, tmp_path, monkeypatch):
     monkeypatch.setattr(service, "qwen_tts_available", lambda: False)
+    monkeypatch.setenv("DAIN_CLONE_BACKEND", "qwen3_tts")
     worker = _tts_worker(service, tmp_path, None)
     with _Server(service, worker) as srv:
         status, _headers, raw = _post_tts(srv.base, {
@@ -2050,3 +2051,16 @@ def test_library_fold_markup_and_css_match_in_both_languages():
         s = path.read_text(encoding="utf-8")
         return s[s.index('<style id="mtl-css">'):s.index("</style>", s.index('<style id="mtl-css">'))]
     assert css(KO) == css(EN)
+
+
+def test_dain_cosyvoice_clone_is_503_when_unconfigured_and_never_falls_back(service, tmp_path, monkeypatch):
+    monkeypatch.delenv("DAIN_CLONE_BACKEND", raising=False)
+    monkeypatch.setattr(service, "cosy_available", lambda: False)
+    monkeypatch.setattr(service, "qwen_tts_available", lambda: True)
+    worker = _tts_worker(service, tmp_path, None)
+    with _Server(service, worker) as srv:
+        status, _headers, raw = _post_tts(srv.base, {
+            "script": "\uC548\uB155\uD558\uC138\uC694. \uB2E4\uC778\uC785\uB2C8\uB2E4.", "preset": "dain"
+        })
+    assert status == 503
+    assert "CosyVoice 3 clone engine" in raw.decode("utf-8", "replace")

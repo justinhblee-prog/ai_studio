@@ -55,6 +55,7 @@ trained on CelebAMask-HQ (non-commercial research only) - see TMElyralab/MuseTal
 commercial use.
 """
 import argparse
+import hashlib
 import hmac
 import http.server
 import importlib.util
@@ -214,6 +215,91 @@ def qwen_tts_available():
         return all(p.exists() for p in (_qwen_tts_python(), QWEN_TTS_SCRIPT, _qwen_tts_model(), _qwen_tts_reference()))
     except Exception:
         return False
+
+
+# ---- Dain: local CosyVoice 3 reference clone (resident worker, GPU freed when idle) -----------------------------------
+COSY_WORKER_SCRIPT = Path(os.environ.get("COSYVOICE_WORKER_SCRIPT") or (_REPO_ROOT / "tools" / "local_cosyvoice_tts" / "worker.py"))
+COSY_PORT = int(os.environ.get("COSYVOICE_PORT", "8903"))
+
+
+def _clone_backend():
+    """Which engine speaks the Dain clone: cosyvoice3 (default) or qwen3_tts (DAIN_CLONE_BACKEND=qwen3_tts)."""
+    return (os.environ.get("DAIN_CLONE_BACKEND") or "cosyvoice3").strip().lower()
+
+
+def _cosy_python():
+    return Path(os.environ.get("COSYVOICE_PY") or r"C:\dev\ais_local\cosy\venv\Scripts\python.exe")
+
+
+def _cosy_repo():
+    return Path(os.environ.get("COSYVOICE_REPO") or r"C:\dev\ais_local\cosy\repo")
+
+
+def _cosy_model():
+    return Path(os.environ.get("COSYVOICE_MODEL") or (_cosy_repo() / "pretrained_models" / "Fun-CosyVoice3-0.5B"))
+
+
+def _cosy_reference():
+    """The private reference recording and its transcript (git-ignored): COSYVOICE_REFERENCE (+ .txt) or voices/dain*/reference_cosy.wav."""
+    env = os.environ.get("COSYVOICE_REFERENCE")
+    if env:
+        return Path(env)
+    base = _REPO_ROOT / "ai_creator_studio_backend_starter" / "private_assets" / "voices"
+    found = sorted(base.glob("dain*/reference_cosy.wav")) if base.is_dir() else []
+    return found[0] if found else base / "dain" / "reference_cosy.wav"
+
+
+def cosy_available():
+    """True when the CosyVoice python, worker script, model folder and private reference (+ transcript) exist. Never raises."""
+    try:
+        ref = _cosy_reference()
+        return all(p.exists() for p in (_cosy_python(), COSY_WORKER_SCRIPT, _cosy_model(), ref, ref.with_suffix(".txt")))
+    except Exception:
+        return False
+
+
+def _cosy_call(method, path, body=None, timeout=10.0):
+    import urllib.request
+    req = urllib.request.Request("http://127.0.0.1:%d%s" % (COSY_PORT, path), data=body, method=method,
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read()
+
+
+def _cosy_ensure_worker(log_dir, ffmpeg_dir):
+    """Start the resident worker when it is not answering, then wait until it is."""
+    try:
+        _cosy_call("GET", "/health", timeout=2.0)
+        return
+    except Exception:
+        pass
+    ref = _cosy_reference()
+    env = dict(os.environ)
+    env["PYTHONIOENCODING"] = "utf-8"
+    if ffmpeg_dir:
+        env["PATH"] = str(ffmpeg_dir) + os.pathsep + env.get("PATH", "")
+    log = open(Path(log_dir) / "cosyvoice_worker.log", "a", encoding="utf-8", errors="replace")
+    flags = (getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "DETACHED_PROCESS", 0)) if os.name == "nt" else 0
+    subprocess.Popen([str(_cosy_python()), str(COSY_WORKER_SCRIPT), "--repo", str(_cosy_repo()), "--model-dir", str(_cosy_model()),
+                      "--reference", str(ref), "--reference-text-file", str(ref.with_suffix(".txt")), "--port", str(COSY_PORT),
+                      "--idle-seconds", os.environ.get("COSYVOICE_IDLE_SECONDS", "300")],
+                     stdout=log, stderr=log, env=env, creationflags=flags, close_fds=True)
+    deadline = time.time() + 180
+    while time.time() < deadline:
+        try:
+            _cosy_call("GET", "/health", timeout=2.0)
+            return
+        except Exception:
+            time.sleep(1.0)
+    raise RuntimeError("cosyvoice worker did not start")
+
+
+def cosy_release():
+    """Free the GPU memory the resident worker holds (best effort; no worker running is fine)."""
+    try:
+        _cosy_call("POST", "/release", body=b"{}", timeout=5.0)
+    except Exception:
+        pass
 
 
 class ApiError(Exception):
@@ -673,7 +759,7 @@ class MuseTalkWorker:
                 raise ApiError(422, "preset must be one of: %s" % ", ".join(sorted(PRESET_BY_ID)))
             voice, rate, pitch = spec["voice"], spec["rate"], spec["pitch"]
             if spec.get("clone_engine") == "qwen3_tts":
-                return self._tts_qwen_clone(script)
+                return self._tts_clone(script)
         voice = (voice or "").strip() or DEFAULT_VOICE
         if voice not in VOICE_IDS:
             raise ApiError(422, "voice must be a real edge-tts voice: %s" % ", ".join(sorted(VOICE_IDS)))
@@ -703,6 +789,62 @@ class MuseTalkWorker:
                 raise
             except Exception:
                 raise ApiError(502, "tts synthesis failed (check the network connection on the PC)")
+            if not out.is_file() or out.stat().st_size < MIN_MP3_BYTES:
+                raise ApiError(502, "tts produced no audio")
+            return out.read_bytes()
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+    def _clone_cache_key(self, backend, script):
+        ref = _cosy_reference() if backend == "cosyvoice3" else _qwen_tts_reference()
+        st = ref.stat()
+        return hashlib.sha256(("%s|%s|%d|%d|%s" % (backend, ref.name, st.st_size, int(st.st_mtime), script)).encode("utf-8")).hexdigest()
+
+    def _tts_clone(self, script):
+        """Dain clone: pick the engine (DAIN_CLONE_BACKEND), reuse an identical earlier result, return MP3 bytes."""
+        if self.qwen_clone_runner is not None:       # test hook: no engine, no cache
+            return self._tts_qwen_clone(script)
+        backend = _clone_backend()
+        if backend not in ("cosyvoice3", "qwen3_tts"):
+            raise ApiError(503, "DAIN_CLONE_BACKEND must be cosyvoice3 or qwen3_tts")
+        avail = cosy_available() if backend == "cosyvoice3" else qwen_tts_available()
+        if not avail:
+            label = "CosyVoice 3" if backend == "cosyvoice3" else "Qwen3-TTS"
+            raise ApiError(503, "Dain %s clone engine is not available on this PC (model, python or private reference missing)" % label)
+        cache = self.jobs_dir / "tts_cache"
+        path = cache / (self._clone_cache_key(backend, script) + ".mp3")
+        if path.is_file() and path.stat().st_size >= MIN_MP3_BYTES:
+            path.touch()
+            return path.read_bytes()
+        data = self._tts_cosy_clone(script) if backend == "cosyvoice3" else self._tts_qwen_clone(script)
+        try:
+            cache.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            old = sorted(cache.glob("*.mp3"), key=lambda p: p.stat().st_mtime, reverse=True)[40:]
+            for p in old:
+                p.unlink(missing_ok=True)
+        except OSError:
+            pass
+        return data
+
+    def _tts_cosy_clone(self, script):
+        """Dain via the resident CosyVoice 3 worker; the worker frees the GPU itself after it has been idle."""
+        work = self.jobs_dir / "tts" / secrets.token_hex(8)
+        work.mkdir(parents=True, exist_ok=True)
+        out = work / "voice.mp3"
+        try:
+            try:
+                ff = self._ffmpeg_exe()
+                _cosy_ensure_worker(self.jobs_dir, ff.parent if ff else None)
+                wav_bytes = _cosy_call("POST", "/tts", body=json.dumps({"text": script}).encode("utf-8"),
+                                       timeout=float(os.environ.get("MUSETALK_COSY_TTS_TIMEOUT", "300")))
+                wav = work / "voice.wav"
+                wav.write_bytes(wav_bytes)
+                self._ffmpeg_convert(wav, out, None)
+            except ApiError:
+                raise
+            except Exception:
+                raise ApiError(502, "Dain CosyVoice 3 clone synthesis failed")
             if not out.is_file() or out.stat().st_size < MIN_MP3_BYTES:
                 raise ApiError(502, "tts produced no audio")
             return out.read_bytes()
@@ -782,6 +924,8 @@ class MuseTalkWorker:
     def _run_job(self, job_id, spec):
         work = self.jobs_dir / job_id
         self._set(job_id, status="running", stage="prepare", progress=3, started=time.time())
+        if self.runner is None and self.qwen_clone_runner is None:
+            cosy_release()      # lip-sync needs the GPU: the resident voice worker lets go of it first
         try:
             runner = self.runner or self._run_muse
             out = Path(runner(job_id, work, spec, lambda stage, pct: self._progress(job_id, stage, pct)))
