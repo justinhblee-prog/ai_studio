@@ -140,36 +140,23 @@ body.mtl-fit #aisCmd .cm-ex{display:none}
 .vtabs-wrap .fox-toggle[aria-pressed="true"]{right:150px}
 @media(max-width:1199px){.vtabs-wrap .fox-toggle{bottom:96px}}
 @media(min-width:1200px) and (max-height:940px){#lipsync #mtl-c2:has(#mtl-tts-audio:not([hidden])) #mtl-script{height:52px;min-height:52px}}
-/* layout tidy: announcer title row, voice list always shown, settings + make button in column 3 */
-#lipsync #mtl-c1 .mtl-picked{display:none!important}
+/* layout tidy: announcer title row (name + clear link), original voice collapse, settings + make button at the bottom of column 2 */
+#lipsync #mtl-c1 .mtl-picked-meta{display:none}
 #lipsync #mtl-c1 h3.mtl-h1{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px}
 #lipsync #mtl-h1n{color:var(--violet);font-weight:800}
 #lipsync #mtl-h1n:not(:empty)::before{content:" ("}
 #lipsync #mtl-h1n:not(:empty)::after{content:")"}
 #lipsync #mtl-clear2{min-height:28px;padding:0 10px;font-size:12px;flex:none}
-#lipsync #mtl-vchange{display:none}
 #lipsync #mtl-cnt{margin-left:auto;font-size:11.5px;color:var(--muted);white-space:nowrap}
-#lipsync #mtl-c2 .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-#lipsync #mtl-c3 .mtl-opts{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:8px;margin-bottom:4px}
-#lipsync #mtl-c3 .mtl-opts label{display:flex;flex-direction:column;align-items:stretch;gap:2px}
-#lipsync #mtl-c3 .mtl-opts select{width:100%;min-width:0;font-size:12.5px}
-#lipsync #mtl-c3 p.fine{margin:2px 0 8px;font-size:11.5px}
-#lipsync #mtl-c3 .mtl-mk{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin:0 0 8px}
-#lipsync #mtl-c3 #mtl-go{width:100%;min-height:46px;font-size:15px;font-weight:800;justify-content:center;text-align:center}
-#lipsync #mtl-c3 #mtl-state{align-self:center}
-#lipsync #mtl-c3 .mtl-subh{margin:10px 0 6px}
-@media(max-width:480px){#lipsync #mtl-c3 .mtl-opts{grid-template-columns:minmax(0,1fr)}}
-@media(min-width:1200px){
-#lipsync #mtl-c2 #mtl-vlist{flex:1 1 0;min-height:210px;max-height:none;margin-bottom:6px}
-#lipsync #mtl-c2 #mtl-vfilt,#lipsync #mtl-c2 .mtl-vsel{flex:none}
-#lipsync #mtl-c3 #mtl-out{max-height:calc(var(--mtl-h,700px) - 330px)}
-#lipsync .mtl-grid>.mtl-card{height:auto;min-height:var(--mtl-h,700px);overflow:visible}
-#lipsync #mtl-c2 #mtl-vlist{flex:none;height:332px;max-height:332px;min-height:0}
-#lipsync #mtl-c3 #mtl-out{max-height:none}
-#lipsync #mtl-c2 .mtl-tabs #mtl-atab-tts,#lipsync #mtl-c2 .mtl-tabs #mtl-atab-file{flex-direction:row;gap:6px;padding:6px 14px}
-#lipsync #mtl-c2 .mtl-tabs .at-s{opacity:.75;font-weight:600}
-#lipsync #mtl-c2 #mtl-script{height:110px}
-}
+#lipsync #mtl-c2 .mtl-tabs #mtl-atab-tts,#lipsync #mtl-c2 .mtl-tabs #mtl-atab-file{padding:7px 22px}
+#lipsync #mtl-c2 .mtl-opts{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:8px;margin-bottom:4px}
+#lipsync #mtl-c2 .mtl-opts label{display:flex;flex-direction:column;align-items:stretch;gap:2px}
+#lipsync #mtl-c2 .mtl-opts select{width:100%;min-width:0;font-size:12.5px}
+#lipsync #mtl-c2 .mtl-mk{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin:auto 0 6px;padding-top:8px}
+#lipsync #mtl-c2 #mtl-go{width:100%;min-height:46px;font-size:15px;font-weight:800;justify-content:center;text-align:center}
+#lipsync #mtl-c2 #mtl-state{align-self:center}
+@media(max-width:480px){#lipsync #mtl-c2 .mtl-opts{grid-template-columns:minmax(0,1fr)}}
+#lipsync #mtl-ttspane:not(.vopen)>#mtl-vfilt,#lipsync #mtl-ttspane:not(.vopen)>#mtl-vlist{display:none}
 </style>
 <body data-app="1"><script>/*v149 깜빡임 방지*/try{if(localStorage.getItem('ais_session'))document.body.classList.add('wide','fs','fs-pending')}catch(e){}setTimeout(function(){document.body.classList.remove('fs-pending')},2500);</script>
 <a class="skip" href="#main">본문으로 건너뛰기</a>
@@ -279,9 +266,7 @@ body.mtl-fit #aisCmd .cm-ex{display:none}
     </div>
     <p class="fine">말소리 길이에 맞춰 입을 움직입니다. <b>.wav</b> 또는 <b>.mp3</b> · 10~30초 권장 · 40MB까지</p>
    </div>
-     </div>
-   <div class="mtl-card" id="mtl-c3">
-    <h3>3 · 영상 생성</h3>
+     <h3>3 · 설정</h3>
    <div class="mtl-opts">
     <label class="fld">정지 사진 FPS <select id="mtl-fps"><option value="25" selected>25 (권장)</option><option value="30">30</option><option value="24">24</option></select></label>
     <label class="fld">영상 화질 <select id="mtl-bitrate"><option value="" selected>자동 (원본 품질)</option><option value="6M">고화질 · 6 Mbps</option><option value="4M">표준 · 4 Mbps</option><option value="2M">가벼움 · 2 Mbps</option></select></label>
@@ -290,7 +275,9 @@ body.mtl-fit #aisCmd .cm-ex{display:none}
    <div class="mtl-mk"><button class="btn btn-primary" id="mtl-go" type="button" style="color:var(--violet-ink)">립싱크 영상 만들기</button><span class="pill" id="mtl-state">대기</span></div>
    <div class="mtl-prog" id="mtl-progwrap" hidden><div class="mtl-bar"><i id="mtl-bar"></i></div><span class="fine" id="mtl-progtxt">0%</span></div>
    <p class="msg" id="mtl-msg" role="status"></p>
-<h4 class="mtl-subh">생성 결과</h4>
+  </div>
+   <div class="mtl-card" id="mtl-c3">
+    <h3>생성 결과</h3>
     <video id="mtl-out" controls playsinline hidden style="max-width:100%;border-radius:14px;background:#000"></video>
     <div class="mtl-empty">만든 영상이 여기에 표시됩니다</div>
    <div class="row" id="mtl-actions" hidden><button class="btn btn-primary sm" id="mtl-dl" type="button" style="color:var(--violet-ink)">MP4 내려받기</button><button class="btn btn-ghost sm" id="mtl-save" type="button">라이브러리 작업 결과에 저장</button></div>
@@ -386,7 +373,7 @@ function voices(o){pane.classList.toggle('vopen',o);vb.setAttribute('aria-expand
 vb.onclick=function(){voices(!pane.classList.contains('vopen'))};
 $('mtl-vlist').addEventListener('click',function(e){if(e.detail&&!e.target.closest('.mtl-vplay'))voices(false)});
 var h1n=$('mtl-h1n'),pk=$('mtl-picked'),nm=$('mtl-name'),c2b=$('mtl-clear2'),pvb=$('mtl-pv');
-function syncPick(){var on=!pk.hidden;c2b.hidden=!on;h1n.textContent=on?(nm.textContent||''):'';Array.prototype.forEach.call(pvb.querySelectorAll('video'),function(v){try{v.pause()}catch(e){}})}
+function syncPick(){var on=!pk.hidden;c2b.hidden=!on;h1n.textContent=on?(nm.textContent||''):'';}
 c2b.onclick=function(){$('mtl-clear').click()};
 if(window.MutationObserver){var mo=new MutationObserver(syncPick);mo.observe(pk,{attributes:true,attributeFilter:['hidden']});mo.observe(nm,{childList:true,characterData:true,subtree:true});mo.observe(pvb,{childList:true})}syncPick();
 var sc=$('mtl-script'),cnt=$('mtl-cnt');
