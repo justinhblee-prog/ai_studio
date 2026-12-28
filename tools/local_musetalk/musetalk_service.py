@@ -46,6 +46,8 @@ API
   GET  /jobs/{id}/output       -> the finished MP4 (video/mp4; 409 while the job is not finished)
 GET  /library                -> {"days": 30, "items": [...]} finished videos kept for MUSETALK_LIBRARY_DAYS (newest first)
 GET  /library/{id}           -> one kept MP4 (video/mp4)
+GET  /jobs/{id}/subtitles    -> the SRT that belongs to the finished video (only when the job was made with srt=1)
+GET  /library/{id}/subtitles -> the kept SRT of a kept video (video and SRT are kept, listed and dropped as one pair)
 
 A still photo makes the mouth move only: head, blink and hands stay frozen. A 5-10 second loop video with natural
 blink / head / hand motion keeps that motion and only the mouth is re-drawn (MuseTalk reads video natively: the
@@ -459,6 +461,61 @@ def split_sentences(script):
     return [m.group(0).strip() for m in _SENTENCE.finditer(script or "") if m.group(0).strip()]
 
 
+SRT_MAX_CUE_CHARS = 40     # one subtitle holds at most this many characters (two lines of about 20)
+SRT_LINE_CHARS = 22        # a cue longer than this is wrapped onto two lines
+
+
+def _srt_time(seconds):
+    ms = int(round(max(0.0, float(seconds)) * 1000))
+    h, ms = divmod(ms, 3600000)
+    m, ms = divmod(ms, 60000)
+    sec, ms = divmod(ms, 1000)
+    return "%02d:%02d:%02d,%03d" % (h, m, sec, ms)
+
+
+def _cue_chunks(sentence):
+    """One sentence -> subtitle texts of at most SRT_MAX_CUE_CHARS, cut at a comma (preferred) or a space near the middle."""
+    queue, out = [re.sub(r"\s+", " ", sentence).strip()], []
+    while queue:
+        part = queue.pop(0)
+        if not part:
+            continue
+        if len(part) <= SRT_MAX_CUE_CHARS:
+            out.append(part)
+            continue
+        mid = len(part) // 2
+        cuts = [(abs(m.end() - mid) - (6 if part[m.start()] in ",;:" else 0), m.end()) for m in re.finditer(r"[,;:]\s*|\s+", part)
+                if 0 < m.end() < len(part)]
+        cut = min(cuts)[1] if cuts else mid
+        queue[:0] = [part[:cut].strip(), part[cut:].strip()]
+    return out
+
+
+def _wrap_cue(text):
+    if len(text) <= SRT_LINE_CHARS or " " not in text:
+        return text
+    mid = len(text) // 2
+    cut = min((abs(i - mid), i) for i, ch in enumerate(text) if ch == " " and 0 < i < len(text) - 1)[1]
+    return text[:cut].strip() + "\n" + text[cut:].strip()
+
+
+def build_srt(script, duration):
+    """Script + audio length -> SRT text. Cues follow the sentences, each sharing the length by its character count, with no
+    gap and no overlap, the first starting at 0 and the last ending exactly at `duration`. Empty text when nothing can be timed."""
+    duration = float(duration or 0)
+    chunks = [c for sentence in split_sentences(script) for c in _cue_chunks(sentence)]
+    if not chunks or duration <= 0:
+        return ""
+    weights = [max(2, len(re.sub(r"\s+", "", c))) for c in chunks]
+    total, done, lines = float(sum(weights)), 0.0, []
+    for i, (text, w) in enumerate(zip(chunks, weights), 1):
+        start = duration * done / total
+        done += w
+        end = duration if i == len(chunks) else duration * done / total
+        lines.append("%d\n%s --> %s\n%s\n" % (i, _srt_time(start), _srt_time(end), _wrap_cue(text)))
+    return "\n".join(lines)
+
+
 def _sentence_weights(sentences):
     """Sentence length without whitespace (min 4) - the share each sentence gets of the audio duration."""
     return [max(4, len(re.sub(r"\s+", "", s))) for s in sentences]
@@ -644,13 +701,33 @@ class MuseTalkWorker:
         start = job.get("started") or job.get("created")
         end = job.get("finished") or now
         return {"id": job_id, "status": job["status"], "stage": job["stage"], "progress": job["progress"], "kind": job["kind"],
-                "error": job.get("error"), "elapsed": round(max(0.0, end - start), 1) if start else 0.0, "bytes": job.get("bytes") or 0}
+                "error": job.get("error"), "elapsed": round(max(0.0, end - start), 1) if start else 0.0, "bytes": job.get("bytes") or 0,
+                "srt": bool(job.get("srt"))}
 
     def output_path(self, job_id):
         with self.lock:
             job = self.jobs.get(job_id)
             out = job.get("output") if job and job.get("status") == "succeeded" else None
         return Path(out) if out else None
+
+    def srt_path(self, job_id):
+        with self.lock:
+            job = self.jobs.get(job_id)
+            out = job.get("srt_path") if job and job.get("status") == "succeeded" else None
+        return Path(out) if out else None
+
+    def _media_seconds(self, path):
+        """Length of a finished video in seconds (read from ffmpeg's banner); 0.0 when it cannot be read."""
+        ff = self._ffmpeg_exe()
+        if ff is None:
+            return 0.0
+        try:
+            res = subprocess.run([str(ff), "-hide_banner", "-i", str(path)], capture_output=True, text=True, timeout=30,
+                                 encoding="utf-8", errors="replace")
+        except Exception:
+            return 0.0
+        m = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", res.stderr or "")
+        return int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3)) if m else 0.0
 
     def health(self):
         with self.lock:
@@ -734,12 +811,14 @@ class MuseTalkWorker:
         (work / audio_file).write_bytes(adata)
         for filename, gdata in gesture_files.values():
             (work / filename).write_bytes(gdata)
+        want_srt = bool(script) and str(fields.get("srt") or "").strip().lower() in ("1", "true", "on", "yes")
         spec = {"kind": kind, "media": media_file, "audio": audio_file, "fps": fps, "bitrate": bitrate, "batch_size": batch,
-                "script": script, "gestures": {name: filename for name, (filename, _d) in gesture_files.items()},
+                "script": script, "srt": want_srt, "gestures": {name: filename for name, (filename, _d) in gesture_files.items()},
                 "meta": {"anchor": _label_field(fields, "anchor_label"), "voice": _label_field(fields, "voice_label")}}
         with self.lock:
             self.jobs[job_id] = {"status": "queued", "stage": "queued", "progress": 0, "kind": kind, "error": None,
-                                 "created": time.time(), "started": None, "finished": None, "output": None, "bytes": 0}
+                                 "created": time.time(), "started": None, "finished": None, "output": None, "bytes": 0,
+                                 "srt": want_srt, "srt_path": None}
         try:
             self.queue.put_nowait((job_id, spec))
         except queue.Full:
@@ -947,9 +1026,17 @@ class MuseTalkWorker:
             out = Path(runner(job_id, work, spec, lambda stage, pct: self._progress(job_id, stage, pct)))
             if not out.is_file() or out.stat().st_size < MIN_MP4_BYTES:
                 raise RuntimeError("no output video produced")
-            self._set(job_id, status="succeeded", stage="done", progress=100, output=str(out), finished=time.time(), bytes=out.stat().st_size)
+            srt_text, srt_file = "", None
+            if spec.get("srt"):     # the SRT is half of a pair: when it cannot be built the job fails instead of finishing with one file
+                srt_text = build_srt(spec.get("script") or "", self._media_seconds(out))
+                if not srt_text:
+                    raise RuntimeError("subtitles could not be built")
+                srt_file = work / "subtitles.srt"
+                srt_file.write_bytes(srt_text.encode("utf-8"))      # bytes: the same LF text on every OS
+            self._set(job_id, status="succeeded", stage="done", progress=100, output=str(out), finished=time.time(), bytes=out.stat().st_size,
+                      srt_path=str(srt_file) if srt_file else None)
             try:
-                self._library_add(job_id, spec, out)
+                self._library_add(job_id, spec, out, srt_text)
             except Exception:   # keeping a copy must never fail a finished video
                 pass
         except Exception as exc:   # the type name only: no details are sent to the browser
@@ -961,14 +1048,30 @@ class MuseTalkWorker:
     def _library_dir(self):
         return self.jobs_dir / "library"
 
-    def _library_add(self, job_id, spec, out):
+    def _library_add(self, job_id, spec, out, srt_text=""):
+        """Keep the video (and its SRT) as one pair: every file is written under a .part name first and the .json record
+        goes in last, so a half-written pair is never listed; a failure removes whatever was written."""
         lib = self._library_dir()
         lib.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(out, lib / (job_id + ".mp4"))
-        meta = spec.get("meta") or {}
-        info = {"id": job_id, "finished": time.time(), "bytes": Path(out).stat().st_size, "kind": spec.get("kind"),
-                "script": (spec.get("script") or "")[:80], "anchor": meta.get("anchor", ""), "voice": meta.get("voice", "")}
-        (lib / (job_id + ".json")).write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+        written = []
+        try:
+            if srt_text:
+                (lib / (job_id + ".srt.part")).write_bytes(srt_text.encode("utf-8"))
+                (lib / (job_id + ".srt.part")).replace(lib / (job_id + ".srt"))
+                written.append(lib / (job_id + ".srt"))
+            shutil.copyfile(out, lib / (job_id + ".mp4.part"))
+            (lib / (job_id + ".mp4.part")).replace(lib / (job_id + ".mp4"))
+            written.append(lib / (job_id + ".mp4"))
+            meta = spec.get("meta") or {}
+            info = {"id": job_id, "finished": time.time(), "bytes": Path(out).stat().st_size, "kind": spec.get("kind"),
+                    "script": (spec.get("script") or "")[:80], "anchor": meta.get("anchor", ""), "voice": meta.get("voice", ""),
+                    "srt": bool(srt_text)}
+            (lib / (job_id + ".json.part")).write_text(json.dumps(info, ensure_ascii=False), encoding="utf-8")
+            (lib / (job_id + ".json.part")).replace(lib / (job_id + ".json"))
+        except Exception:
+            for f in written + [lib / (job_id + ext) for ext in (".srt.part", ".mp4.part", ".json.part")]:
+                f.unlink(missing_ok=True)
+            raise
         self._library_prune()
 
     def _library_prune(self):
@@ -982,8 +1085,11 @@ class MuseTalkWorker:
             except Exception:
                 finished = meta_file.stat().st_mtime
             if finished < cutoff:
-                meta_file.unlink(missing_ok=True)
-                (lib / (meta_file.stem + ".mp4")).unlink(missing_ok=True)
+                for ext in (".json", ".mp4", ".srt"):     # a pair goes together
+                    (lib / (meta_file.stem + ext)).unlink(missing_ok=True)
+        for f in lib.iterdir():      # leftovers without a record (a write that was cut off) are dropped after an hour
+            if f.is_file() and not (lib / (f.name.split(".")[0] + ".json")).is_file() and time.time() - f.stat().st_mtime > 3600:
+                f.unlink(missing_ok=True)
 
     def library_list(self):
         lib = self._library_dir()
@@ -994,8 +1100,12 @@ class MuseTalkWorker:
                 info = json.loads(meta_file.read_text(encoding="utf-8"))
             except Exception:
                 continue
-            if re.fullmatch(r"[0-9a-f]{32}", str(info.get("id", ""))) and (lib / (info["id"] + ".mp4")).is_file():
-                items.append({k: info.get(k) for k in ("id", "finished", "bytes", "script", "anchor", "voice", "kind")})
+            if not re.fullmatch(r"[0-9a-f]{32}", str(info.get("id", ""))) or not (lib / (info["id"] + ".mp4")).is_file():
+                continue
+            if info.get("srt") and not (lib / (info["id"] + ".srt")).is_file():
+                continue        # the pair is incomplete: not listed
+            items.append({"id": info.get("id"), "finished": info.get("finished"), "bytes": info.get("bytes"), "script": info.get("script"),
+                          "anchor": info.get("anchor"), "voice": info.get("voice"), "kind": info.get("kind"), "srt": bool(info.get("srt"))})
         return sorted(items, key=lambda i: i.get("finished") or 0, reverse=True)
 
     def library_path(self, job_id):
@@ -1003,6 +1113,12 @@ class MuseTalkWorker:
             return None
         p = self._library_dir() / (job_id + ".mp4")
         return p if p.is_file() else None
+
+    def library_srt_path(self, job_id):
+        if not re.fullmatch(r"[0-9a-f]{32}", job_id or ""):
+            return None
+        p = self._library_dir() / (job_id + ".srt")
+        return p if p.is_file() and self.library_path(job_id) is not None else None
 
     def _evict(self):
         drop = []
@@ -1179,10 +1295,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def _json(self, code, obj):
         self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"))
 
-    def _send_file(self, path, filename):
+    def _send_file(self, path, filename, ctype="video/mp4"):
         size = path.stat().st_size
         self.send_response(200)
-        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(size))
         self.send_header("Content-Disposition", 'inline; filename="%s"' % filename)
         self.send_header("Cache-Control", "no-store")
@@ -1209,16 +1325,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
             path = self.path.split("?", 1)[0]
             if path == "/health":
                 return self._json(200, self.worker.health())
-            if path == "/library" or re.fullmatch(r"/library/[0-9a-f]{32}", path):
+            if path == "/library" or re.fullmatch(r"/library/[0-9a-f]{32}(/subtitles)?", path):
                 if not self._authorized():
                     return self._json(401, {"detail": "token required"})
                 if path == "/library":
                     return self._json(200, {"days": LIBRARY_DAYS, "items": self.worker.library_list()})
+                if path.endswith("/subtitles"):
+                    kept_id = path.split("/")[2]
+                    srt = self.worker.library_srt_path(kept_id)
+                    if srt is None:
+                        return self._json(404, {"detail": "not found"})
+                    return self._send_file(srt, "musetalk_%s.srt" % kept_id[:8], "text/plain; charset=utf-8")
                 kept = self.worker.library_path(path.rsplit("/", 1)[1])
                 if kept is None:
                     return self._json(404, {"detail": "not found"})
                 return self._send_file(kept, "musetalk_%s.mp4" % path.rsplit("/", 1)[1][:8])
-            m = re.fullmatch(r"/jobs/([0-9a-f]{32})(/output)?", path)
+            m = re.fullmatch(r"/jobs/([0-9a-f]{32})(/output|/subtitles)?", path)
             if not m:
                 return self._json(404, {"detail": "not found"})
             if not self._authorized():
@@ -1230,6 +1352,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self._json(200, job)
             if job["status"] != "succeeded":
                 return self._json(409, {"detail": "not ready", "status": job["status"]})
+            if m.group(2) == "/subtitles":
+                srt = self.worker.srt_path(m.group(1))
+                if srt is None or not srt.is_file():
+                    return self._json(404, {"detail": "no subtitles for this job"})
+                return self._send_file(srt, "musetalk_%s.srt" % m.group(1)[:8], "text/plain; charset=utf-8")
             out = self.worker.output_path(m.group(1))
             if out is None or not out.is_file():
                 return self._json(404, {"detail": "output missing"})

@@ -272,7 +272,7 @@ body.mtl-fit #aisCmd .cm-ex{display:none}
      <h3>3 · 설정</h3>
    <div class="mtl-opts">
     <label class="fld">정지 사진 FPS <select id="mtl-fps"><option value="25" selected>25 (권장)</option><option value="30">30</option><option value="24">24</option></select></label>
-    <label class="fld">영상 화질 <select id="mtl-bitrate"><option value="" selected>자동 (원본 품질)</option><option value="6M">고화질 · 6 Mbps</option><option value="4M">표준 · 4 Mbps</option><option value="2M">가벼움 · 2 Mbps</option></select></label>
+    <label class="fld">영상 화질 <select id="mtl-bitrate"><option value="" selected>자동 (원본 품질)</option><option value="6M">고화질 · 6 Mbps</option><option value="4M">표준 · 4 Mbps</option><option value="2M">가벼움 · 2 Mbps</option></select></label><label class="fld"><span><input type="checkbox" id="mtl-srt"> 자막 파일(SRT)도 만들기</span><small class="fine">영상은 자막 없이 그대로 두고, 자막 파일을 짝으로 저장합니다 (대본으로 만든 음성일 때)</small></label>
    </div>
    <p class="fine">루프 영상을 넣으면 영상 원본의 FPS를 그대로 씁니다.</p>
    <div class="mtl-mk"><button class="btn btn-primary" id="mtl-go" type="button" style="color:var(--violet-ink)">립싱크 영상 만들기</button><span class="pill" id="mtl-state">대기</span></div>
@@ -283,7 +283,7 @@ body.mtl-fit #aisCmd .cm-ex{display:none}
     <h3>생성 결과</h3>
     <video id="mtl-out" controls playsinline hidden style="max-width:100%;border-radius:14px;background:#000"></video>
     <div class="mtl-empty">만든 영상이 여기에 표시됩니다</div>
-   <div class="row" id="mtl-actions" hidden><button class="btn btn-primary sm" id="mtl-dl" type="button" style="color:var(--violet-ink)">MP4 내려받기</button><button class="btn btn-ghost sm" id="mtl-save" type="button">라이브러리 작업 결과에 저장</button></div>
+   <div class="row" id="mtl-actions" hidden><button class="btn btn-primary sm" id="mtl-dl" type="button" style="color:var(--violet-ink)">MP4 내려받기</button><button class="btn btn-ghost sm" id="mtl-srtdl" type="button" hidden>자막(SRT) 내려받기</button><button class="btn btn-ghost sm" id="mtl-save" type="button">라이브러리 작업 결과에 저장</button></div>
    <div id="mtl-hist" hidden style="margin-top:14px"><h4 class="mtl-subh">최근 만든 영상 <span class="fine">(30일 동안 이 PC에 보관됩니다)</span></h4><div id="mtl-histlist"></div></div>
   </div>
  </div>
@@ -460,7 +460,7 @@ function L(o){return (o&&(o[KO?'ko':'en']||o.ko||o.en))||''}
 var LIVE=!!window.AIS_LIVE_CONFIG;
 if(!LIVE){ var off=$('mtl-off'); if(off) off.hidden=false; }
 
-var sel=null, audio=null, audioFrom='', audioKey='', ttsUrl=null, poll=null, jobId=null, jobT0=0, outUrl=null, outBlob=null, lastKind='image', busy=false, curFilter='model';
+var sel=null, audio=null, audioFrom='', audioKey='', ttsUrl=null, poll=null, jobId=null, jobT0=0, outUrl=null, outBlob=null, outSrt='', lastKind='image', busy=false, curFilter='model';
 var ANNS=[], VOICES=[], voiceId='seoa', vFilter='all', annErr='', rightsAuto=false;
 var EXT={'image/png':'.png','image/jpeg':'.jpg','image/webp':'.webp','image/bmp':'.bmp','video/mp4':'.mp4','video/quicktime':'.mov','video/webm':'.webm'};
 function extOf(name,type){var m=/\.([a-z0-9]+)$/i.exec(name||''); if(m) return '.'+m[1].toLowerCase(); return EXT[(type||'').toLowerCase()]||''}
@@ -613,6 +613,7 @@ function aTab(which){
   $('mtl-atab-file').setAttribute('aria-pressed',tts?'false':'true');
   $('mtl-ttspane').hidden=!tts;
   $('mtl-filepane').hidden=tts;
+  var _s=$('mtl-srt'); if(_s) _s.disabled=!tts;
 }
 $('mtl-atab-tts').onclick=function(){aTab('tts')};
 $('mtl-atab-file').onclick=function(){aTab('file')};
@@ -829,6 +830,7 @@ function postJob(){
   if($('mtl-bitrate').value) fd.append('bitrate',$('mtl-bitrate').value);
   fd.append('anchor_label',(sel.label||'').slice(0,60));
   fd.append('voice_label',$('mtl-filepane').hidden?(curVoice()?L(curVoice().name):''):T('올린 음성','Uploaded audio'));
+  var _sr=$('mtl-srt'), _tx=(($('mtl-script')||{}).value||'').trim(); if(_sr&&_sr.checked&&!_sr.disabled&&_tx){ fd.append('srt','1'); if(!g) fd.append('script',_tx); }
   if(g){ fd.append('script',g.script); g.parts.forEach(function(part){ fd.append('gesture_'+part[0],part[1],sel.presetId+'_'+part[0]+'.mp4'); }); }
   return fetch('/__musetalk/jobs',{method:'POST',headers:{'X-Ais-Demo':'1'},body:fd}).then(function(r){
     return r.json().catch(function(){return {}}).then(function(j){
@@ -846,7 +848,7 @@ function startPoll(j){
       if(!o.ok){ if(o.code===404) return fail(T('작업을 찾을 수 없습니다. 워커가 다시 시작되었을 수 있습니다.','Job not found — the worker may have restarted.')); return fail(T('상태를 확인하지 못했습니다 (HTTP ','Could not read status (HTTP ')+o.code+')'); }
       var s=o.s||{}, secs=Math.round((Date.now()-jobT0)/1000);
       prog(s.stage||'queued',s.progress||0,secs);
-      if(s.status==='succeeded'){ stopPoll(); return finish(jobId,secs); }
+      if(s.status==='succeeded'){ stopPoll(); return finish(jobId,secs,!!s.srt); }
       if(s.status==='failed'){ return fail(T('립싱크에 실패했습니다 (','Lip-sync failed (')+(s.error||'error')+'). '+T('집 PC의 워커 창과 GPU 메모리를 확인해 주세요.','Check the worker window and GPU memory on the PC.')); }
       poll=setTimeout(check,1500);
     }).catch(function(){ if(poll) poll=setTimeout(check,2000); });
@@ -856,10 +858,10 @@ function startPoll(j){
 var CLIPDB='ais_vid_done_v1',CLIPS='clips',CLIPMAX=5;
 function clipDb(){return new Promise(function(res,rej){try{var r=indexedDB.open(CLIPDB,1);r.onupgradeneeded=function(){r.result.createObjectStore(CLIPS,{keyPath:'id'})};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}}catch(e){rej(e)}})}
 function clipAll(){return clipDb().then(function(db){return new Promise(function(res){var q=db.transaction(CLIPS,'readonly').objectStore(CLIPS).getAll();q.onsuccess=function(){res((q.result||[]).sort(function(a,b){return b.t-a.t}))};q.onerror=function(){res([])}})}).catch(function(){return[]})}
-function clipPut(id,bl){return clipDb().then(function(db){return new Promise(function(res){var tx=db.transaction(CLIPS,'readwrite');tx.objectStore(CLIPS).put({id:id,t:Date.now(),blob:bl});tx.oncomplete=function(){clipAll().then(function(l){if(l.length<=CLIPMAX)return res();var tx2=db.transaction(CLIPS,'readwrite'),s=tx2.objectStore(CLIPS);l.slice(CLIPMAX).forEach(function(c){s.delete(c.id)});tx2.oncomplete=function(){res()};tx2.onerror=function(){res()}})};tx.onerror=function(){res()}})}).catch(function(){})}
+function clipPut(id,bl,srt){return clipDb().then(function(db){return new Promise(function(res){var tx=db.transaction(CLIPS,'readwrite');tx.objectStore(CLIPS).put({id:id,t:Date.now(),blob:bl,srt:srt||''});tx.oncomplete=function(){clipAll().then(function(l){if(l.length<=CLIPMAX)return res();var tx2=db.transaction(CLIPS,'readwrite'),s=tx2.objectStore(CLIPS);l.slice(CLIPMAX).forEach(function(c){s.delete(c.id)});tx2.oncomplete=function(){res()};tx2.onerror=function(){res()}})};tx.onerror=function(){res()}})}).catch(function(){})}
 function clipShow(c,note){
   if(outUrl){ try{URL.revokeObjectURL(outUrl)}catch(_e){} }
-  outBlob=c.blob; outUrl=URL.createObjectURL(c.blob);
+  outBlob=c.blob; outUrl=URL.createObjectURL(c.blob); outSrt=c.srt||''; $('mtl-srtdl').hidden=!outSrt;
   var v=$('mtl-out'); v.src=outUrl; v.hidden=false; v.preload='auto'; v.onloadedmetadata=function(){try{v.currentTime=0.05}catch(_e){}}; try{v.load()}catch(_e){}
   $('mtl-actions').hidden=false; setState(T('완료','Done'));
   if(note) mmsg(note+' ('+new Date(c.t).toLocaleString()+', '+fmtSize(c.blob.size)+')');
@@ -874,12 +876,16 @@ function clipPick(list){
   }
   clipShow(list[0],T('최근에 완성한 영상이에요. 다른 메뉴에 다녀와도 남아 있습니다','Your latest finished video. It stays here when you visit other menus'));
 }
-function finish(id,secs){
+function finish(id,secs,withSrt){
   vjClr();
   setState(T('결과 받는 중…','Fetching result…'));
   fetch('/__musetalk/jobs/'+id+'/output').then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.blob(); }).then(function(bl){
+    if(!withSrt) return [bl,''];
+    return fetch('/__musetalk/jobs/'+id+'/subtitles').then(function(r){ if(!r.ok) throw new Error('SRT HTTP '+r.status); return r.text(); }).then(function(tx){ return [bl,tx]; });
+  }).then(function(pair){
+    var bl=pair[0]; outSrt=pair[1]; $('mtl-srtdl').hidden=!outSrt;
     if(outUrl){ try{URL.revokeObjectURL(outUrl)}catch(_e){} }
-    outBlob=bl; outUrl=URL.createObjectURL(bl); clipPut(id,bl);
+    outBlob=bl; outUrl=URL.createObjectURL(bl); clipPut(id,bl,outSrt);
     var v=$('mtl-out'); v.src=outUrl; v.hidden=false; v.preload='auto'; v.onloadedmetadata=function(){try{v.currentTime=0.05}catch(_e){}}; try{v.load()}catch(_e){}
     $('mtl-actions').hidden=false; busy=false; $('mtl-go').disabled=false;
     setState(T('완료','Done')); prog('done',100,secs);
@@ -902,12 +908,15 @@ function histLoad(){
       if(dd!==day){ day=dd; var h=document.createElement('div'); h.className='fine'; h.style.cssText='margin:10px 0 4px;font-weight:700'; h.textContent=dd; box.appendChild(h); }
       var b=document.createElement('button'); b.type='button'; b.className='btn btn-ghost sm'; b.style.cssText='display:block;width:100%;text-align:left;margin:0 0 4px;white-space:normal';
       var tm=new Date(it.finished*1000), hm=('0'+tm.getHours()).slice(-2)+':'+('0'+tm.getMinutes()).slice(-2);
-      b.textContent=[hm,it.anchor,it.voice,(it.script||'').slice(0,40),fmtSize(it.bytes||0)].filter(Boolean).join(' · ');
+      b.textContent=[hm,it.anchor,it.voice,(it.script||'').slice(0,40),it.srt?'SRT':'',fmtSize(it.bytes||0)].filter(Boolean).join(' · ');
       b.onclick=function(){
         if(busy) return;
         mmsg(T('불러오는 중…','Loading…'));
         fetch('/__musetalk/library/'+it.id).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.blob(); }).then(function(bl){
-          clipShow({blob:bl,t:it.finished*1000},T('보관함에서 불러온 영상입니다','A video loaded from the kept list'));
+          if(!it.srt) return [bl,''];
+          return fetch('/__musetalk/library/'+it.id+'/subtitles').then(function(r){ if(!r.ok) throw new Error('SRT HTTP '+r.status); return r.text(); }).then(function(tx){ return [bl,tx]; });
+        }).then(function(pair){
+          clipShow({blob:pair[0],t:it.finished*1000,srt:pair[1]},T('보관함에서 불러온 영상입니다','A video loaded from the kept list'));
         }).catch(function(e){ mmsg(T('영상을 불러오지 못했습니다: ','Could not load the video: ')+((e&&e.message)||'error')); });
       };
       box.appendChild(b);
@@ -951,6 +960,12 @@ $('mtl-dl').onclick=function(){
   var name='lipsync_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'.mp4';
   if(window.AIS&&AIS.download) AIS.download(outUrl,name);
   else { var a=document.createElement('a'); a.href=outUrl; a.download=name; document.body.appendChild(a); a.click(); a.remove(); }
+};
+$('mtl-srtdl').onclick=function(){
+  if(!outSrt) return;
+  var d=new Date(), p=function(n){return (n<10?'0':'')+n};
+  var name='lipsync_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'.srt';
+  var u=URL.createObjectURL(new Blob([outSrt],{type:'text/plain;charset=utf-8'})); var a=document.createElement('a'); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(u)},4000);
 };
 $('mtl-save').onclick=function(){
   if(!outUrl||!outBlob) return mmsg(T('먼저 립싱크 영상을 만들어 주세요.','Create a lip-sync video first.'));

@@ -336,7 +336,7 @@ class H(http.server.SimpleHTTPRequestHandler):
         """
         tail = self.path.split("?")[0][len("/__musetalk"):]
         if not (tail == "/health" or tail == "/jobs" or tail == "/tts" or tail == "/library"
-                or re.fullmatch(r"/(jobs|library)/[0-9a-f]{32}(/output)?", tail) and not (tail.startswith("/library/") and tail.endswith("/output"))):
+                or re.fullmatch(r"/(jobs|library)/[0-9a-f]{32}(/output|/subtitles)?", tail) and not (tail.startswith("/library/") and tail.endswith("/output"))):
             return self._json(404, {"detail": "not found"})
         if method == "GET" and tail == "/tts":
             return self._json(404, {"detail": "not found"})

@@ -184,7 +184,7 @@ def test_image_job_runs_and_output_is_served(service, tmp_path):
     assert data == FAKE_MP4
     spec = calls[0]["spec"]
     assert spec == {"kind": "image", "media": "upload.webp", "audio": "audio.wav", "fps": 25, "bitrate": "", "batch_size": 8,
-                    "script": "", "gestures": {}, "meta": {"anchor": "", "voice": ""}}
+                    "script": "", "srt": False, "gestures": {}, "meta": {"anchor": "", "voice": ""}}
     # the uploads are stored under ASCII-only names inside the job folder (OpenCV on Windows cannot read Korean paths)
     assert {"upload.webp", "audio.wav"} <= set(calls[0]["files"])
 
@@ -2178,3 +2178,119 @@ def test_video_page_choices_stay_open_while_a_video_is_being_made(service):
         assert "function pickLib(x){\n  if(busy) return;" not in html
         assert "function busyNote()" in html and "busyNote();" in html
         assert "$('mtl-go').disabled=true; setState(" in html     # the make button itself stays locked while a job runs
+
+
+# --- subtitles: a video and its SRT are made, kept, listed and dropped as one pair ------------------------------------------
+def _srt_cues(text):
+    cues = []
+    for block in text.strip().split("\n\n"):
+        lines = block.split("\n")
+        a, b = lines[1].split(" --> ")
+        def sec(t):
+            h, m, rest = t.split(":")
+            sec_, ms = rest.split(",")
+            return int(h) * 3600 + int(m) * 60 + int(sec_) + int(ms) / 1000.0
+        cues.append((int(lines[0]), sec(a), sec(b), "\n".join(lines[2:])))
+    return cues
+
+
+def test_build_srt_times_the_sentences_without_gaps_or_overlap(service):
+    script = "안녕하세요. 오늘은 새로운 소식을 차분하게 전해 드리겠습니다, 끝까지 함께해 주세요, 그리고 이어서 둘째 소식도 살펴보겠습니다. 감사합니다."
+    cues = _srt_cues(service.build_srt(script, 12.5))
+    assert len(cues) >= 4 and [c[0] for c in cues] == list(range(1, len(cues) + 1))
+    assert cues[0][1] == 0.0 and abs(cues[-1][2] - 12.5) < 0.002
+    for prev, nxt in zip(cues, cues[1:]):
+        assert abs(prev[2] - nxt[1]) < 0.002 and prev[1] < prev[2]
+    assert all(len(c[3].replace("\n", " ")) <= service.SRT_MAX_CUE_CHARS for c in cues)
+    assert "안녕하세요." in cues[0][3]
+    assert service.build_srt("", 5) == "" and service.build_srt("안녕하세요.", 0) == ""
+
+
+def _lib_items(srv):
+    """The library list once the finished job has been copied into it (the job is marked finished a moment before)."""
+    deadline = time.time() + 5
+    items = []
+    while time.time() < deadline:
+        items = _json_request(srv.base + "/library")[1]["items"]
+        if items:
+            break
+        time.sleep(0.02)
+    return items
+
+
+def _srt_job(srv, fields):
+    return _post_job(srv.base, [("image", "a.webp", "image/webp", _image()), ("audio", "v.wav", "audio/wav", b"RIFF" + b"\x00" * 512)], fields)
+
+
+def test_job_with_srt_keeps_video_and_subtitles_as_a_pair(service, tmp_path):
+    worker = _worker(service, tmp_path, _fake_runner([]))
+    worker._media_seconds = lambda path: 7.0
+    with _Server(service, worker) as srv:
+        status, ans = _srt_job(srv, {"script": "안녕하세요. 오늘의 소식입니다.", "srt": "1"})
+        assert status == 200
+        job = _wait(srv.base, ans["id"])
+        assert job["status"] == "succeeded" and job["srt"] is True
+        status, headers, raw = _request(srv.base + "/jobs/" + ans["id"] + "/subtitles")
+        assert status == 200 and headers.get("Content-Type", "").startswith("text/plain")
+        cues = _srt_cues(raw.decode("utf-8"))
+        assert abs(cues[-1][2] - 7.0) < 0.002
+        item = _lib_items(srv)[0]
+        assert item["id"] == ans["id"] and item["srt"] is True
+        status, _h, kept = _request(srv.base + "/library/" + ans["id"] + "/subtitles")
+        assert status == 200 and kept == raw
+        lib = tmp_path / "jobs" / "library"
+        assert (lib / (ans["id"] + ".mp4")).is_file() and (lib / (ans["id"] + ".srt")).is_file() and (lib / (ans["id"] + ".json")).is_file()
+        # one half of the pair gone -> the item is not listed (never a video that claims a subtitle file it does not have)
+        (lib / (ans["id"] + ".srt")).unlink()
+        assert _json_request(srv.base + "/library")[1]["items"] == []
+        assert _request(srv.base + "/library/" + ans["id"] + "/subtitles")[0] == 404
+
+
+def test_pair_leaves_the_library_together_and_orphans_are_cleaned(service, tmp_path):
+    worker = _worker(service, tmp_path, _fake_runner([]))
+    worker._media_seconds = lambda path: 7.0
+    with _Server(service, worker) as srv:
+        status, ans = _srt_job(srv, {"script": "안녕하세요. 오늘의 소식입니다.", "srt": "1"})
+        assert _wait(srv.base, ans["id"])["status"] == "succeeded"
+        _lib_items(srv)
+        lib = tmp_path / "jobs" / "library"
+        stray = lib / ("f" * 32 + ".mp4.part")
+        stray.write_bytes(b"x")
+        old = time.time() - 7200
+        os.utime(stray, (old, old))
+        meta = lib / (ans["id"] + ".json")
+        info = json.loads(meta.read_text(encoding="utf-8"))
+        info["finished"] = time.time() - 31 * 86400
+        meta.write_text(json.dumps(info), encoding="utf-8")
+        assert _json_request(srv.base + "/library")[1]["items"] == []
+        assert list(lib.iterdir()) == []      # video, subtitles, record and the stray half-written file are all gone
+
+
+def test_srt_that_cannot_be_timed_fails_the_job_instead_of_leaving_half_a_pair(service, tmp_path):
+    worker = _worker(service, tmp_path, _fake_runner([]))
+    worker._media_seconds = lambda path: 0.0
+    with _Server(service, worker) as srv:
+        status, ans = _srt_job(srv, {"script": "안녕하세요.", "srt": "1"})
+        job = _wait(srv.base, ans["id"])
+        assert job["status"] == "failed"
+        assert _json_request(srv.base + "/library")[1]["items"] == []
+
+
+def test_job_without_srt_has_no_subtitles(service, tmp_path):
+    worker = _worker(service, tmp_path, _fake_runner([]))
+    with _Server(service, worker) as srv:
+        status, ans = _srt_job(srv, {"script": "안녕하세요."})
+        job = _wait(srv.base, ans["id"])
+        assert job["status"] == "succeeded" and job["srt"] is False
+        assert _request(srv.base + "/jobs/" + ans["id"] + "/subtitles")[0] == 404
+        assert _lib_items(srv)[0]["srt"] is False
+        # an SRT needs a script: audio-only requests silently make no subtitles
+        status, ans2 = _srt_job(srv, {"srt": "1"})
+        assert _wait(srv.base, ans2["id"])["srt"] is False
+
+
+@pytest.mark.parametrize("path", [KO, EN], ids=["ko", "en"])
+def test_video_page_offers_the_subtitle_pair(path):
+    html = path.read_text(encoding="utf-8")
+    for marker in ('id="mtl-srt"', 'id="mtl-srtdl"', "fd.append('srt','1')", "/subtitles'", "withSrt", "clipPut(id,bl,outSrt)", "srt:pair[1]", "_s.disabled=!tts"):
+        assert marker in html, marker
