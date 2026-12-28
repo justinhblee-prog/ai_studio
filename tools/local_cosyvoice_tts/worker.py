@@ -28,6 +28,32 @@ MAX_BODY = 64 * 1024
 MAX_TEXT = 2000
 
 
+def _use_cached_wetext():
+    """Use the text-normalisation files already on this PC instead of asking modelscope.cn on every start.
+
+    wetext calls snapshot_download("pengzhendong/wetext") each time the model loads, which lists and re-fetches the
+    whole repo (some requests are refused and retried, so a start took minutes). When the English and Chinese
+    files it really uses are already cached, hand back that folder and make no network call. Otherwise nothing
+    changes and the normal download runs once.
+    """
+    base = Path.home() / ".cache" / "modelscope" / "hub" / "pengzhendong" / "wetext"
+    need = [base / lang / "tn" / name for lang in ("en", "zh") for name in ("tagger.fst", "verbalizer.fst")]
+    if not all(f.is_file() and f.stat().st_size > 0 for f in need):
+        return False
+    import modelscope
+    import modelscope.hub.snapshot_download as sd
+    original = sd.snapshot_download
+
+    def cached(model_id, *args, **kwargs):
+        if model_id == "pengzhendong/wetext":
+            return str(base)
+        return original(model_id, *args, **kwargs)
+
+    sd.snapshot_download = cached
+    modelscope.snapshot_download = cached
+    return True
+
+
 class Engine:
     def __init__(self, repo: Path, model_dir: Path, voices_dir: Path, seed: int):
         self.repo, self.model_dir, self.voices_dir = repo, model_dir, voices_dir
@@ -39,6 +65,7 @@ class Engine:
     def _load(self):
         sys.path[:0] = [str(self.repo), str(self.repo / "third_party" / "Matcha-TTS")]
         os.chdir(self.repo)
+        _use_cached_wetext()
         from cosyvoice.cli.cosyvoice import AutoModel
         self.model = AutoModel(model_dir=str(self.model_dir), fp16=True)
 
