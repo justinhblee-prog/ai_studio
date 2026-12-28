@@ -1,7 +1,7 @@
 {
   "version": 1,
   "updated": "2026-12-28",
-  "note": "Dain uses the standard Supertonic 3 F2 voice style, directed by vocal qualities only: slow, unhurried delivery, crisp diction, natural pauses, warm and trustworthy tone, with restrained intonation. No named voice reference or voice cloning is used. The same preset is used by the local worker and hosted TTS compatibility endpoint.",
+  "note": "Dain: slow, unhurried, calm presenter tone (Supertonic 3 F2, -12% speed) on the hosted endpoint. The local PC worker speaks Dain with a private Qwen3-TTS reference clone (clone_engine=qwen3_tts); the reference audio is git-ignored and the hosted endpoint never exposes it.",
   "presets": [
     {
       "id": "seoa",
@@ -48,6 +48,7 @@
       "pitch": "+0Hz",
       "sample": "/assets/announcers/samples/dain.mp3.b64",
       "engine": "supertonic",
+      "clone_engine": "qwen3_tts",
       "style": "F2",
       "timbre": 1.0
     },
