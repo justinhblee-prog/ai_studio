@@ -2193,6 +2193,19 @@ def test_voice_preview_is_made_once_per_voice_and_kept_apart_from_the_pruned_cac
         assert service.PREVIEW_SCRIPT == "안녕하세요. 오늘도 좋은 하루 보내세요."
 
 
+def test_subtitle_checkbox_is_on_by_default_and_announcers_point_to_their_own_voices(service):
+    for path in (KO, EN):
+        assert '<input type="checkbox" id="mtl-srt" checked>' in path.read_text(encoding="utf-8")
+    root = KO.parent.parent / "assets" / "announcers"
+    ann = json.loads((root / "announcers.json").read_text(encoding="utf-8"))["items"]
+    voices = {p["id"] for p in json.loads((root / "voices.json").read_text(encoding="utf-8"))["presets"]}
+    by_id = {a["id"]: a for a in ann}
+    for aid, vid in (("cg12", "hayeon"), ("cg12_front", "hayeon"), ("cg14", "yurim"), ("cg14_front", "yurim"),
+                     ("cg13_front", "dana"), ("cg17_front", "dain"), ("cg10_front", "yujin"), ("seoa_3d", "seoa"), ("doyun", "doyun")):
+        assert by_id[aid]["voice"] == vid
+    assert all(a["voice"] in voices for a in ann if a.get("voice"))
+
+
 def test_video_page_starts_clean_after_a_reload_but_keeps_what_another_menu_visit_keeps(service):
     for path in (KO, EN):
         html = path.read_text(encoding="utf-8")
