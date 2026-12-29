@@ -11,7 +11,11 @@ The Korean female presets (seoa/dain/yujin/dana/yurim/hayeon/seorin) use the fiv
 styles F1-F5 (free, offline, CPU; seorin shares F3 at a slower -4% rate with a -1Hz edge fallback) because
 edge-tts offers only one Korean female voice. When Supertonic is
 missing, fails or is too slow, they are spoken by plain edge-tts with their rate/pitch only: no formant
-(timbre) shift, which distorted the voice. The X-TTS-Engine header says which path made the audio.
+(timbre) shift, which distorted the voice. On a small host (Render 512 MB) loading the ~400 MB Supertonic
+model exhausts memory and kills the worker before the 90 s fallback can run, so the env guard
+TTS_DISABLE_SUPERTONIC=1 (truthy: 1/true/yes/on) skips Supertonic entirely (never imported or loaded) and
+sends these presets straight to their edge-tts voice/rate/pitch. The X-TTS-Engine header says which path
+made the audio and X-TTS-Voice names the voice actually synthesized (the preset's voice when a preset is given).
 
 Safety: same bearer token as the other /v1 routes (an open TTS proxy would be abused), a voice
 allowlist (the announcer presets in site/assets/announcers/voices.json), clamped rate/pitch,
@@ -45,6 +49,8 @@ MIN_MP3_BYTES = 512
 TTS_TIMEOUT_SECONDS = 60
 # Past this, a Supertonic request (e.g. a stuck model download) is answered by edge-tts instead.
 SUPERTONIC_TIMEOUT_SECONDS = 90
+# TTS_DISABLE_SUPERTONIC truthy values: skip Supertonic 3 (no import, no ~400 MB allocation) and use edge-tts.
+_TRUTHY = {"1", "true", "yes", "on"}
 # Keep in sync with VOICE_PRESETS in tools/local_musetalk/musetalk_service.py / voices.json.
 VOICE_IDS = {
     "ko-KR-SunHiNeural", "ko-KR-InJoonNeural", "ko-KR-HyunsuMultilingualNeural",
@@ -131,7 +137,14 @@ async def _synthesize(script: str, voice: str, rate: str, pitch: str) -> bytes:
     return b"".join(chunks)
 
 
+def _supertonic_disabled() -> bool:
+    """True when TTS_DISABLE_SUPERTONIC is truthy (1/true/yes/on). Never imports or loads Supertonic."""
+    return os.getenv("TTS_DISABLE_SUPERTONIC", "").strip().lower() in _TRUTHY
+
+
 def _supertonic_available() -> bool:
+    if _supertonic_disabled():
+        return False
     import importlib.util
 
     return importlib.util.find_spec("supertonic") is not None
@@ -191,9 +204,10 @@ async def _synthesize_preset(script: str, preset: str) -> tuple[bytes, str]:
 def tts_health(user_id: str = Depends(current_user)):
     import importlib.util
 
+    disabled = _supertonic_disabled()
     return {"ok": True, "tts_ready": importlib.util.find_spec("edge_tts") is not None,
-            "supertonic_ready": _supertonic_available(), "presets": sorted(PRESETS),
-            "voices": sorted(VOICE_IDS), "max_script_chars": MAX_SCRIPT_CHARS}
+            "supertonic_ready": _supertonic_available(), "supertonic_disabled": disabled,
+            "presets": sorted(PRESETS), "voices": sorted(VOICE_IDS), "max_script_chars": MAX_SCRIPT_CHARS}
 
 
 @router.post("")
@@ -229,6 +243,7 @@ async def create_tts(body: TtsRequest, user_id: str = Depends(current_user)):
                                                       "message": "voice synthesis failed (check the server network)"})
     if len(audio) < MIN_MP3_BYTES:
         raise HTTPException(status_code=502, detail={"code": "TTS_FAILED", "message": "voice synthesis produced no audio"})
+    used_voice = PRESETS[preset][0] if preset else body.voice
     return Response(content=audio, media_type="audio/mpeg",
-                    headers={"Cache-Control": "no-store", "X-TTS-Voice": body.voice,
+                    headers={"Cache-Control": "no-store", "X-TTS-Voice": used_voice,
                              "X-TTS-Preset": preset, "X-TTS-Engine": engine})

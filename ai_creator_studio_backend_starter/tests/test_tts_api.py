@@ -14,6 +14,7 @@ MP3 = b"\xff\xfb" + b"\x00" * 2048
 @pytest.fixture(autouse=True)
 def fresh(monkeypatch):
     tts._recent.clear()
+    monkeypatch.delenv("TTS_DISABLE_SUPERTONIC", raising=False)
     calls = []
 
     async def fake(script, voice, rate, pitch):
@@ -203,3 +204,117 @@ def test_both_engines_failing_is_a_502(env, monkeypatch):
     monkeypatch.setattr(tts, "_synthesize", down)
     r = post({"script": "안녕", "preset": "seoa"})
     assert r.status_code == 502 and r.json()["detail"]["code"] == "TTS_FAILED"
+
+
+# --- TTS_DISABLE_SUPERTONIC: Render 512 MB OOM guard (Supertonic 3 ~400 MB is skipped) -----------------------
+SUPERTONIC_PRESETS = ["seoa", "dain", "yujin", "dana", "yurim", "hayeon", "seorin"]
+
+
+@pytest.fixture
+def supertonic_find_spec(monkeypatch):
+    """Simulate the Supertonic package being installed and record which modules are looked up."""
+    import importlib.util
+
+    real = importlib.util.find_spec
+    seen = []
+
+    def fake(name, *args, **kwargs):
+        seen.append(name)
+        if name == "supertonic":
+            return object()
+        return real(name, *args, **kwargs)
+
+    monkeypatch.setattr(importlib.util, "find_spec", fake)
+    yield seen
+
+
+@pytest.mark.parametrize("value", ["1", "true", "TRUE", "Yes", "on", " 1 "])
+def test_disable_supertonic_flag_truthy_values(monkeypatch, value):
+    monkeypatch.setenv("TTS_DISABLE_SUPERTONIC", value)
+    assert tts._supertonic_disabled() is True
+
+
+@pytest.mark.parametrize("value", ["", "0", "false", "no", "off", "disabled"])
+def test_disable_supertonic_flag_falsy_values(monkeypatch, value):
+    monkeypatch.setenv("TTS_DISABLE_SUPERTONIC", value)
+    assert tts._supertonic_disabled() is False
+
+
+def test_disable_supertonic_flag_unset_means_supertonic_allowed(monkeypatch):
+    monkeypatch.delenv("TTS_DISABLE_SUPERTONIC", raising=False)
+    assert tts._supertonic_disabled() is False
+
+
+@pytest.mark.parametrize("preset", SUPERTONIC_PRESETS)
+def test_disable_supertonic_bypasses_supertonic_for_korean_female_presets(env, fresh, monkeypatch, supertonic_find_spec, preset):
+    """TTS_DISABLE_SUPERTONIC=1 never touches Supertonic and speaks the preset with its edge fallback."""
+    monkeypatch.setenv("TTS_DISABLE_SUPERTONIC", "1")
+
+    def must_not_load(*a, **k):
+        raise AssertionError("Supertonic must not be loaded when TTS_DISABLE_SUPERTONIC=1")
+
+    monkeypatch.setattr(tts, "_synthesize_supertonic_sync", must_not_load)
+    r = post({"script": "안녕하세요", "preset": preset})
+    assert r.status_code == 200, r.text
+    assert r.content == MP3
+    assert r.headers["x-tts-engine"] == "edge" and r.headers["x-tts-preset"] == preset
+    voice, rate, pitch = tts.PRESETS[preset][:3]
+    assert r.headers["x-tts-voice"] == voice
+    assert fresh == [("안녕하세요", voice, rate, pitch)]
+    assert "supertonic" not in supertonic_find_spec
+
+
+@pytest.mark.parametrize("preset", ["doyun", "siu", "minjae", "hyunsu", "jenny", "aria"])
+def test_disable_supertonic_keeps_edge_presets_on_edge(env, fresh, monkeypatch, preset):
+    monkeypatch.setenv("TTS_DISABLE_SUPERTONIC", "1")
+    r = post({"script": "안녕하세요", "preset": preset})
+    assert r.status_code == 200, r.text
+    assert r.headers["x-tts-engine"] == "edge"
+    assert fresh == [("안녕하세요", *tts.PRESETS[preset][:3])]
+
+
+def test_unset_disable_flag_keeps_supertonic_path(env, monkeypatch, supertonic_find_spec):
+    """Without the flag, an installed Supertonic is still used exactly as before."""
+    monkeypatch.delenv("TTS_DISABLE_SUPERTONIC", raising=False)
+    calls = []
+
+    def synth(script, style, rate):
+        calls.append((script, style, rate))
+        return MP3
+
+    monkeypatch.setattr(tts, "_synthesize_supertonic_sync", synth)
+    r = post({"script": "안녕하세요", "preset": "seorin"})
+    assert r.status_code == 200, r.text
+    assert r.headers["x-tts-engine"] == "supertonic"
+    assert calls == [("안녕하세요", "F3", "-4%")]
+    assert "supertonic" in supertonic_find_spec
+
+
+def test_health_reports_supertonic_disabled_honestly(env, monkeypatch, supertonic_find_spec):
+    monkeypatch.setenv("TTS_DISABLE_SUPERTONIC", "1")
+    r = client.get("/v1/tts/health", headers=auth("a"))
+    assert r.status_code == 200
+    body = r.json()
+    assert body["supertonic_ready"] is False
+    assert body["supertonic_disabled"] is True
+    assert body["tts_ready"] is True
+    assert {"seorin", "seoa"} <= set(body["presets"])
+
+
+def test_health_reports_supertonic_ready_when_not_disabled(env, monkeypatch, supertonic_find_spec):
+    monkeypatch.delenv("TTS_DISABLE_SUPERTONIC", raising=False)
+    body = client.get("/v1/tts/health", headers=auth("a")).json()
+    assert body["supertonic_ready"] is True
+    assert body["supertonic_disabled"] is False
+
+
+def test_voice_header_is_the_synthesized_voice_not_the_request_default(env, fresh, monkeypatch):
+    """A preset request reports the preset's own edge voice (not the ignored body.voice); plain requests echo theirs."""
+    monkeypatch.setenv("TTS_DISABLE_SUPERTONIC", "1")
+    r = post({"script": "안녕하세요", "preset": "seorin", "voice": "ko-KR-InJoonNeural"})
+    assert r.status_code == 200, r.text
+    assert r.headers["x-tts-voice"] == "ko-KR-SunHiNeural"
+    assert fresh[-1] == ("안녕하세요", "ko-KR-SunHiNeural", "-4%", "-1Hz")
+    r = post({"script": "hello", "voice": "en-US-JennyNeural", "rate": "+5%", "pitch": "-1Hz"})
+    assert r.status_code == 200, r.text
+    assert r.headers["x-tts-voice"] == "en-US-JennyNeural" and r.headers["x-tts-preset"] == ""

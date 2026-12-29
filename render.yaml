@@ -38,6 +38,8 @@ services:
         value: "1"
       - key: RENDER3D_ENABLED
         value: "0"                # the 3D render engine needs Blender/bpy: off on this host
+      - key: TTS_DISABLE_SUPERTONIC
+        value: "1"                # skip Supertonic 3 (~400 MB): a 512 MB instance OOMs loading it and /v1/tts presets use their edge-tts voice instead
       - key: LEGAL_REQUIRE_ACCEPTANCE
         value: "0"
     disk:
