@@ -165,11 +165,25 @@ body.mtl-fit #aisCmd .cm-ex{display:none}
 @media(min-width:1200px){#lipsync #mtl-c2 #mtl-vlist,#lipsync #mtl-c2 #mtl-vfilt,#lipsync #mtl-c2 .mtl-vsel{flex:none}#lipsync #mtl-c2 #mtl-ttspane{flex:1 0 auto}}
 #lipsync #mtl-c2 #mtl-script{flex:1 1 auto;height:auto;min-height:110px}
 @media(min-width:1200px) and (max-width:1439px){#lipsync .mtl-grid{grid-template-columns:minmax(0,.95fr) minmax(0,1.4fr) minmax(0,.75fr)}}
-/* 16:9 selected-announcer preview shown in the result panel until a generated video replaces it */
+/* 16:9 selected-announcer preview, and the two-pill toggle between it and the generated video */
+#lipsync .mtl-view{display:flex;align-items:center;gap:4px;padding:4px;margin:10px 0;border:1px solid var(--line);border-radius:999px;background:var(--paper);width:fit-content;max-width:100%}
+#lipsync .mtl-view-pill{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:34px;padding:0 14px;border:1px solid transparent;border-radius:999px;background:transparent;color:var(--ink);font:700 13px/1.2 var(--f-body);cursor:pointer;white-space:nowrap;transition:background .15s,color .15s,border-color .15s,box-shadow .15s}
+#lipsync .mtl-view-pill:hover:not(:disabled):not([aria-pressed="true"]){background:var(--chip);border-color:var(--line)}
+#lipsync .mtl-view-pill[aria-pressed="true"]{background:var(--violet);border-color:var(--violet);color:var(--violet-ink);box-shadow:0 6px 16px color-mix(in srgb,var(--violet) 28%,transparent)}
+#lipsync .mtl-view-pill:focus-visible{outline:2px solid var(--violet);outline-offset:2px}
+#lipsync .mtl-view-pill:disabled{opacity:.45;cursor:not-allowed}
+#lipsync .mtl-view-badge{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--violet);color:#fff;font-size:10.5px;font-weight:800;line-height:1}
+#lipsync .mtl-view-pill[aria-pressed="true"] .mtl-view-badge{background:#fff;color:var(--violet)}
+#lipsync .mtl-view-badge[hidden]{display:none}
 #lipsync #mtl-anpv{display:flex;flex-direction:column;gap:8px;min-height:0}
 #lipsync #mtl-anpv[hidden]{display:none}
-#lipsync #mtl-out:not([hidden])~#mtl-anpv{display:none!important}
-#lipsync #mtl-anpv:not([hidden])~.mtl-empty{display:none}
+#lipsync #mtl-c3[data-view="model"] #mtl-out,
+#lipsync #mtl-c3[data-view="model"] #mtl-cap,
+#lipsync #mtl-c3[data-view="model"] #mtl-actions,
+#lipsync #mtl-c3[data-view="model"] #mtl-cues{display:none!important}
+#lipsync #mtl-c3[data-view="video"] #mtl-anpv{display:none!important}
+#lipsync #mtl-c3[data-view="model"] #mtl-anpv:not([hidden])~.mtl-empty{display:none}
+#lipsync #mtl-c3[data-view="video"] #mtl-out:not([hidden])~.mtl-empty{display:none}
 #lipsync .mtl-anpv-box{position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#0d0b1a;box-shadow:0 14px 34px rgba(30,20,80,.22)}
 #lipsync .mtl-anpv-box video,#lipsync .mtl-anpv-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 #lipsync .mtl-anpv-box video[hidden],#lipsync .mtl-anpv-box img[hidden]{display:none}
@@ -299,8 +313,12 @@ body.mtl-fit #aisCmd .cm-ex{display:none}
    <div class="mtl-prog" id="mtl-progwrap" hidden><div class="mtl-bar"><i id="mtl-bar"></i></div><span class="fine" id="mtl-progtxt">0%</span></div>
    <p class="msg" id="mtl-msg" role="status"></p>
   </div>
-   <div class="mtl-card" id="mtl-c3">
+   <div class="mtl-card" id="mtl-c3" data-view="model">
     <h3 style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px"><span>Result</span><button class="btn btn-ghost sm" id="mtl-histbtn" type="button">Load</button></h3>
+   <div id="mtl-view" class="mtl-view" role="group" aria-label="Switch result preview">
+    <button type="button" class="mtl-view-pill" id="mtl-view-model" aria-pressed="true" aria-controls="mtl-anpv">Model preview</button>
+    <button type="button" class="mtl-view-pill" id="mtl-view-video" aria-pressed="false" aria-controls="mtl-out" disabled>Generated video<span class="mtl-view-badge" id="mtl-view-badge" aria-label="1 loaded video" hidden>1</span></button>
+   </div>
    <div id="mtl-hist" hidden style="margin-top:14px"><h4 class="mtl-subh">Recent videos <span class="fine">(kept on this PC for 30 days)</span></h4><div id="mtl-histlist"></div></div>
     <video id="mtl-out" controls playsinline hidden style="max-width:100%;border-radius:14px;background:#000"></video>
     <div id="mtl-cap" hidden aria-hidden="true" style="margin-top:8px;padding:8px 12px;border-radius:10px;background:#000;color:#fff;text-align:center;font-weight:700;min-height:2.6em;line-height:1.4"></div>
@@ -522,6 +540,7 @@ var LIVE=!!window.AIS_LIVE_CONFIG;
 if(!LIVE){ var off=$('mtl-off'); if(off) off.hidden=false; }
 
 var sel=null, audio=null, audioFrom='', audioKey='', ttsUrl=null, poll=null, jobId=null, jobT0=0, outUrl=null, outBlob=null, outSrt='', lastKind='image', busy=false, curFilter='model';
+var resView='model';
 var ANNS=[], VOICES=[], voiceId='seoa', vFilter='all', annErr='', rightsAuto=false;
 var EXT={'image/png':'.png','image/jpeg':'.jpg','image/webp':'.webp','image/bmp':'.bmp','video/mp4':'.mp4','video/quicktime':'.mov','video/webm':'.webm'};
 function extOf(name,type){var m=/\.([a-z0-9]+)$/i.exec(name||''); if(m) return '.'+m[1].toLowerCase(); return EXT[(type||'').toLowerCase()]||''}
@@ -538,6 +557,22 @@ function vjSave(id,t){runClr();try{localStorage.setItem(VJK,JSON.stringify({id:i
 function vjClr(){runClr();try{localStorage.removeItem(VJK)}catch(_e){}}
 function vjGet(){try{var j=JSON.parse(localStorage.getItem(VJK)||'null');return j&&j.id&&Date.now()-j.t<60*60*1000?j:null}catch(_e){return null}}
 function setState(s){$('mtl-state').textContent=s||''}
+/* result panel: 모델 미리보기 | 완성 영상. The generated video is never cleared by the toggle — it is only
+   hidden and paused, so one press on 완성 영상 brings it back exactly as it was. */
+function hasOut(){ return !!(outUrl&&outBlob); }
+function showView(v){ resView=(v==='video'&&hasOut())?'video':'model'; syncView(); }
+function syncView(){
+  var c3=$('mtl-c3'); if(!c3) return;
+  var has=hasOut(); if(!has) resView='model';
+  c3.setAttribute('data-view',resView==='video'?'video':'model');
+  var bm=$('mtl-view-model'), bv=$('mtl-view-video'), bd=$('mtl-view-badge');
+  if(bm) bm.setAttribute('aria-pressed',resView==='video'?'false':'true');
+  if(bv){ bv.disabled=!has; bv.setAttribute('aria-pressed',resView==='video'?'true':'false'); }
+  if(bd) bd.hidden=!has;
+  var ov=$('mtl-out'), av=$('mtl-anpv-v');
+  if(resView==='video'){ if(av){ try{av.pause()}catch(_e){} } }
+  else { if(ov){ try{ov.pause()}catch(_e){} } if(av&&!av.hidden&&av.getAttribute('src')){ try{var pr=av.play(); if(pr&&pr.catch) pr.catch(function(){});}catch(_e){} } }
+}
 function fmtSize(n){return n>1048576?(n/1048576).toFixed(1)+'MB':Math.max(1,Math.round(n/1024))+'KB'}
 function stopPoll(){if(poll){clearTimeout(poll); poll=null}}
 function fail(m){vjClr(); stopPoll(); busy=false; $('mtl-go').disabled=false; setState(T('실패','Failed')); mmsg(m)}
@@ -630,6 +665,8 @@ function annPane(){
 function blobOf(url,wantType){return fetch(assetUrl(url)).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status); if(/\.b64$/.test(url)){return r.text().then(function(t){var bin=atob(t.replace(/\s+/g,''));var bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new Blob([bytes],{type:wantType})})} return r.blob()}).then(function(bl){return (bl.type||'').split(';')[0]===wantType?bl:new Blob([bl],{type:wantType})})}
 function pickAnn(it,restore){
   mmsg('');
+  /* a clicked announcer card always shows its own 16:9 preview right away; a playing generated video is paused, not cleared */
+  showView('model');
   var useLoop=!!it.loop;
   var first=useLoop?blobOf(it.loop,'video/mp4'):blobOf(it.image,'image/webp');
   first.then(function(bl){ setSel(bl,it.id+(useLoop?'.mp4':'.webp'),useLoop?'video':'image',L(it.name),'',it); })
@@ -696,6 +733,7 @@ function setSel(blob,name,kind,label,libId,preset){
     if(kind==='video'){ ai.hidden=true; ai.removeAttribute('src'); av.hidden=false; av.src=u; try{av.currentTime=0; var pr=av.play(); if(pr&&pr.catch) pr.catch(function(){});}catch(_e){} }
     else { try{av.pause()}catch(_e){} av.hidden=true; av.removeAttribute('src'); ai.hidden=false; ai.src=u; }
     ap.hidden=false; }
+  showView('model');
   $('mtl-picked').hidden=false;
   $('mtl-fps').disabled=(kind==='video');
   if(preset){ $('mtl-rights').checked=true; rightsAuto=true; }
@@ -705,7 +743,7 @@ function setSel(blob,name,kind,label,libId,preset){
   selSave({ann:(preset&&preset.id)||''});
   libPane(); annSel(); busyNote();
 }
-$('mtl-clear').onclick=function(){ sel=null; selSave({ann:''}); $('mtl-picked').hidden=true; $('mtl-pv').innerHTML=''; $('mtl-fps').disabled=false; var ap=$('mtl-anpv'); if(ap){ ap.hidden=true; var av=$('mtl-anpv-v'), ai=$('mtl-anpv-i'); if(av){ try{av.pause()}catch(_e){} av.removeAttribute('src'); av.hidden=true; } if(ai){ ai.hidden=true; ai.removeAttribute('src'); } } if(rightsAuto){$('mtl-rights').checked=false; rightsAuto=false;} syncNeed(); libPane(); annSel(); };
+$('mtl-clear').onclick=function(){ sel=null; selSave({ann:''}); $('mtl-picked').hidden=true; $('mtl-pv').innerHTML=''; $('mtl-fps').disabled=false; var ap=$('mtl-anpv'); if(ap){ ap.hidden=true; var av=$('mtl-anpv-v'), ai=$('mtl-anpv-i'); if(av){ try{av.pause()}catch(_e){} av.removeAttribute('src'); av.hidden=true; } if(ai){ ai.hidden=true; ai.removeAttribute('src'); } } if(rightsAuto){$('mtl-rights').checked=false; rightsAuto=false;} syncNeed(); libPane(); annSel(); showView(hasOut()?'video':'model'); };
 $('mtl-pick').onclick=function(){ if(!$('mtl-rights').checked){ syncNeed(); return mmsg(T('먼저 사진·영상 사용 허락 칸에 체크해 주세요.','Please check the permission box first.')); } $('mtl-file').click(); };
 $('mtl-file').onchange=function(){
   var f=this.files&&this.files[0]; this.value=''; if(!f) return;
@@ -1007,6 +1045,7 @@ function clipShow(c,note){
   outBlob=c.blob; outUrl=URL.createObjectURL(c.blob); outSrt=c.srt||''; $('mtl-srtdl').hidden=!outSrt; cuesRender(outSrt);
   var v=$('mtl-out'); v.src=outUrl; v.hidden=false; v.preload='auto'; v.onloadedmetadata=function(){try{v.currentTime=0.05}catch(_e){}}; try{v.load()}catch(_e){}
   $('mtl-actions').hidden=false; setState(T('완료','Done'));
+  showView('video');
   if(note) mmsg(note+' ('+new Date(c.t).toLocaleString()+', '+fmtSize(c.blob.size)+')');
 }
 function clipPick(list){
@@ -1031,6 +1070,7 @@ function finish(id,secs,withSrt){
     outBlob=bl; outUrl=URL.createObjectURL(bl); clipPut(id,bl,outSrt);
     var v=$('mtl-out'); v.src=outUrl; v.hidden=false; v.preload='auto'; v.onloadedmetadata=function(){try{v.currentTime=0.05}catch(_e){}}; try{v.load()}catch(_e){}
     $('mtl-actions').hidden=false; busy=false; $('mtl-go').disabled=false;
+    showView('video');
     setState(T('완료','Done')); prog('done',100,secs);
     mmsg(T('립싱크 영상이 완성되었습니다 (','Lip-sync video is ready (')+fmtSize(bl.size)+T('). 미리보기로 재생하거나 MP4로 내려받으세요.','). Preview it or download the MP4.'));
     histLoad();
@@ -1068,7 +1108,7 @@ function histLoad(){
   }).catch(function(){});
 }
 function startJob(){
-  busy=true; mmsg(''); $('mtl-go').disabled=true; $('mtl-out').hidden=true; $('mtl-actions').hidden=true; cuesRender('');
+  busy=true; mmsg(''); $('mtl-go').disabled=true; showView('model'); cuesRender('');
   lastKind=sel.kind;
   setState(T('엔진 준비 중…','Preparing engine…')); prog('queued',2,0);
   ensureEngine().then(function(){ setState(T('요청 전송 중…','Sending request…')); prog('queued',4); return postJob(); }).then(function(j){ startPoll(j); }).catch(function(err){
@@ -1089,7 +1129,7 @@ $('mtl-go').onclick=function(){
   var script=($('mtl-script').value||'').trim();
   var needTTS=!fileTab && !!script && (audioFrom!=='tts' || audioKey!==ttsKey());
   if(needTTS){
-    busy=true; mmsg(''); $('mtl-go').disabled=true; $('mtl-out').hidden=true; $('mtl-actions').hidden=true;
+    busy=true; mmsg(''); $('mtl-go').disabled=true; showView('model');
     setState(T('음성 만드는 중…','Making voice…')); prog('queued',1,0);
     runSave();
     makeTTS().then(function(){ busy=false; $('mtl-go').disabled=false; startJob(); }).catch(function(err){ if(_unl) return; runClr(); busy=false; $('mtl-go').disabled=false; if(!(err&&err.handled)) ttsFail(err); });
@@ -1126,6 +1166,8 @@ $('mtl-save').onclick=function(){
   if(v.readyState>=2) save(); else { v.addEventListener('loadeddata',save,{once:true}); try{v.load()}catch(_e){} }
 };
 tab('lib'); aTab('tts'); syncNeed();
+(function(){ var bm=$('mtl-view-model'), bv=$('mtl-view-video'); if(bm) bm.onclick=function(){ showView('model'); }; if(bv) bv.onclick=function(){ if(!bv.disabled) showView('video'); }; })();
+syncView();
 histLoad();
 loadLib(); voicePane();
 if(window.AISLIB&&AISLIB.all) libPane(); else $('mtl-libempty').hidden=false;

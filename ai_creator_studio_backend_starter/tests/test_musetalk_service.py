@@ -2698,9 +2698,60 @@ def test_pages_show_a_16_by_9_selected_announcer_preview_until_a_generated_video
     cap = "선택된 아나운서 미리보기 · 영상 생성 시 여기에 표시됩니다" if lang == "ko" else "Selected announcer preview · the generated video will appear here"
     assert cap in section
     assert "#lipsync .mtl-anpv-box{position:relative;width:100%;aspect-ratio:16/9;" in css
-    assert "#lipsync #mtl-out:not([hidden])~#mtl-anpv{display:none!important}" in css
-    assert "#lipsync #mtl-anpv:not([hidden])~.mtl-empty{display:none}" in css
+    # a shown generated video no longer hides the preview by itself: the result card's data-view attribute decides
+    assert "#lipsync #mtl-out:not([hidden])~#mtl-anpv" not in css
+    assert '#lipsync #mtl-c3[data-view="model"] #mtl-out,' in css and '#lipsync #mtl-c3[data-view="video"] #mtl-anpv{display:none!important}' in css
+    assert '#lipsync #mtl-c3[data-view="model"] #mtl-anpv:not([hidden])~.mtl-empty{display:none}' in css
+    assert '#lipsync #mtl-c3[data-view="video"] #mtl-out:not([hidden])~.mtl-empty{display:none}' in css
     # setSel feeds the preview the same blob URL (loop video or still), names it and shows the block; clear hides it again
     assert "$('mtl-anpv-name').textContent=label||name;" in script
     assert "av.src=u; try{av.currentTime=0;" in script and "ai.src=u;" in script and "ap.hidden=false;" in script
     assert "if(ap){ ap.hidden=true;" in script
+
+
+@pytest.mark.parametrize("path,lang", [(KO, "ko"), (EN, "en")], ids=["ko", "en"])
+def test_pages_switch_between_model_preview_and_generated_video_with_two_pills_keeping_the_video(path, lang):
+    s = path.read_text(encoding="utf-8")
+    section = s[s.index('<section id="lipsync"'):s.index("</section>", s.index('<section id="lipsync"'))]
+    css = s[s.index('<style id="mtl-3col">'):s.index("</style>", s.index('<style id="mtl-3col">'))]
+    script = s[s.index('<script id="mtl-js">'):s.index("</script>", s.index('<script id="mtl-js">'))]
+    # the 2-pill toggle sits at the top of the right-side result area, right after its heading and above the list/video
+    assert 'id="mtl-c3" data-view="model"' in section
+    assert section.index('id="mtl-histbtn"') < section.index('id="mtl-view"') < section.index('id="mtl-hist"') < section.index('id="mtl-out"')
+    assert 'id="mtl-view" class="mtl-view" role="group"' in section
+    assert 'id="mtl-view-model"' in section and 'aria-pressed="true"' in section and 'aria-controls="mtl-anpv"' in section
+    assert 'id="mtl-view-video"' in section and 'aria-controls="mtl-out" disabled' in section
+    model_lab = "모델 미리보기" if lang == "ko" else "Model preview"
+    video_lab = "완성 영상" if lang == "ko" else "Generated video"
+    assert '>%s</button>' % model_lab in section and '>%s<span class="mtl-view-badge"' % video_lab in section
+    # the generated-video pill starts disabled with a hidden badge; JS enables and badges it once a video is loaded
+    assert 'id="mtl-view-badge"' in section and 'hidden>1</span>' in section
+    assert '#lipsync .mtl-view-pill[aria-pressed="true"]{background:var(--violet);' in css
+    assert '#lipsync .mtl-view-pill:disabled{opacity:.45;cursor:not-allowed}' in css
+    assert '#lipsync .mtl-view-badge[hidden]{display:none}' in css
+    assert '#lipsync #mtl-c3[data-view="model"] #mtl-actions,' in css and '#lipsync #mtl-c3[data-view="model"] #mtl-cues{display:none!important}' in css
+    # a generated video is loaded (finished job or history/library): switch to 완성 영상
+    assert "function hasOut(){ return !!(outUrl&&outBlob); }" in script
+    assert "function showView(v){ resView=(v==='video'&&hasOut())?'video':'model'; syncView(); }" in script
+    assert "$('mtl-actions').hidden=false; setState(T('완료','Done'));\n  showView('video');" in script          # clipShow
+    assert "$('mtl-actions').hidden=false; busy=false; $('mtl-go').disabled=false;\n    showView('video');" in script   # finish
+    # clicking any announcer card switches to 모델 미리보기 at once and pauses the video without clearing it
+    assert "showView('model');\n  var useLoop=!!it.loop;" in script                                            # pickAnn
+    assert "ap.hidden=false; }\n  showView('model');" in script                                             # setSel (also covers library / upload)
+    assert "if(bm) bm.onclick=function(){ showView('model'); };" in script
+    assert "if(bv) bv.onclick=function(){ if(!bv.disabled) showView('video'); };" in script
+    # the toggle only pauses/hides: it never clears v.src, v.hidden or outUrl, so one click brings the video back intact
+    assert "if(resView==='video'){ if(av){ try{av.pause()}catch(_e){} } }" in script
+    assert "else { if(ov){ try{ov.pause()}catch(_e){} }" in script
+    assert "if(bv){ bv.disabled=!has; bv.setAttribute('aria-pressed',resView==='video'?'true':'false'); }" in script
+    assert "if(bd) bd.hidden=!has;" in script
+    sync_body = script[script.index("function syncView(){"):script.index("function fmtSize")]
+    for untouched in ("outUrl=", "outBlob=", ".hidden=true", ".hidden=false", "removeAttribute('src')", ".load()"):
+        assert untouched not in sync_body, untouched
+    # while a new job is being made the earlier result stays loaded (only the view moves to the preview)
+    assert "function startJob(){\n  busy=true; mmsg(''); $('mtl-go').disabled=true; showView('model'); cuesRender('');" in script
+    assert "busy=true; mmsg(''); $('mtl-go').disabled=true; showView('model');\n    setState(T('음성 만드는 중…','Making voice…'));" in script
+    # clearing the picked announcer shows the loaded video if there is one, otherwise the empty placeholder
+    assert "showView(hasOut()?'video':'model');" in script
+    # the initial sync runs with the page wiring, so the video pill/badge state is right before the first click
+    assert "syncView();\nhistLoad();" in script

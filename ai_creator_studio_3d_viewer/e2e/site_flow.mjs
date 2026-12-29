@@ -217,6 +217,91 @@ try {
     await checkEnginePanel(page, ORIGIN);
   });
 
+  // ---------- video studio (ko/studio-video.html): the clicked model's 16:9 preview and a generated video share the result panel ----------
+  await run('video studio: clicking a model shows its 16:9 preview and the 완성 영상 pill brings the loaded video back intact', async () => {
+    // the MuseTalk worker is stubbed in the page (no server on a static host): engine ok, one kept video, and its output is a real short WebM
+    await page.addInitScript(() => {
+      try { window.AIS_LIVE_CONFIG = { base: '', token: '' }; } catch (e) {}
+      const json = o => new Response(JSON.stringify(o), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      const keptId = 'e2e-kept-1';
+      const orig = window.fetch;
+      window.fetch = function (input, init) {
+        const url = typeof input === 'string' ? input : (input && input.url) || '';
+        if (url === '/__engine/musetalk') return Promise.resolve(json({ ok: true }));
+        if (url === '/__musetalk/jobs' && init && String(init.method || '').toUpperCase() === 'POST') return Promise.resolve(json({ id: 'e2e-job-1', t: Date.now() }));
+        if (url === '/__musetalk/jobs/e2e-job-1') return Promise.resolve(json({ status: 'succeeded', stage: 'done', progress: 100 }));
+        if (url === '/__musetalk/jobs/e2e-job-1/output') return Promise.resolve(new Response(window.__e2eVideo, { status: 200, headers: { 'Content-Type': 'video/webm' } }));
+        if (url === '/__musetalk/library') return Promise.resolve(json({ items: [{ id: keptId, finished: Math.floor(Date.now() / 1000), anchor: '서린 OTS', voice: '서린', script: 'e2e kept video', srt: false, bytes: 1024 }] }));
+        if (url === '/__musetalk/library/' + keptId) return Promise.resolve(new Response(window.__e2eVideo, { status: 200, headers: { 'Content-Type': 'video/webm' } }));
+        return orig.apply(this, arguments);
+      };
+    });
+    await page.goto(`${ORIGIN}/ko/studio-video.html`);
+    await page.waitForFunction(() => document.querySelectorAll('#mtl-ann .mtl-annc').length > 0, null, { timeout: 30000 });
+    // a real short WebM recorded in the browser stands in for the worker's output (plain bytes only if MediaRecorder is missing)
+    await page.evaluate(async () => {
+      try {
+        const c = document.createElement('canvas'); c.width = 320; c.height = 180;
+        const x = c.getContext('2d'); x.fillStyle = '#4f3fd9'; x.fillRect(0, 0, 320, 180);
+        const rec = new MediaRecorder(c.captureStream(15), { mimeType: MediaRecorder.isTypeSupported('video/webm;codecs=vp8') ? 'video/webm;codecs=vp8' : 'video/webm' });
+        const parts = [];
+        rec.ondataavailable = e => { if (e.data && e.data.size) parts.push(e.data); };
+        const stopped = new Promise(r => { rec.onstop = r; });
+        rec.start(); await new Promise(r => setTimeout(r, 400)); rec.stop(); await stopped;
+        window.__e2eVideo = new Blob(parts, { type: 'video/webm' });
+      } catch (e) {
+        window.__e2eVideo = new Blob([new Uint8Array([26, 69, 223, 163])], { type: 'video/webm' });
+      }
+    });
+    const look = () => page.evaluate(() => {
+      const vis = el => { if (!el) return false; const s = getComputedStyle(el); const r = el.getBoundingClientRect(); return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0; };
+      const out = document.getElementById('mtl-out'), anpv = document.getElementById('mtl-anpv');
+      const bm = document.getElementById('mtl-view-model'), bv = document.getElementById('mtl-view-video'), bd = document.getElementById('mtl-view-badge');
+      return { view: document.getElementById('mtl-c3').getAttribute('data-view'), outVisible: vis(out), outSrc: out.src, outPaused: out.paused, outTime: out.currentTime,
+        anpvVisible: vis(anpv), anpvName: document.getElementById('mtl-anpv-name').textContent, anpvHidden: anpv.hidden,
+        modelPressed: bm.getAttribute('aria-pressed'), videoPressed: bv.getAttribute('aria-pressed'), videoDisabled: bv.disabled, badgeShown: vis(bd) };
+    });
+    // 1) pick an announcer model: its 16:9 preview shows in the result panel; the 완성 영상 pill waits disabled
+    await page.locator('#mtl-ann .mtl-annc[data-id="seorin_ots"]').evaluate(e => e.click());
+    await page.waitForFunction(() => document.getElementById('mtl-anpv-name').textContent.includes('서린 OTS') && !document.getElementById('mtl-anpv').hidden, null, { timeout: 20000 });
+    let st = await look();
+    assert.equal(st.view, 'model'); assert.equal(st.anpvVisible, true); assert.equal(st.modelPressed, 'true');
+    assert.equal(st.videoDisabled, true); assert.equal(st.badgeShown, false);
+    // 2) load a generated video from the kept list: it switches to 완성 영상
+    await page.locator('#mtl-histbtn').evaluate(e => e.click());
+    await page.waitForFunction(() => document.querySelectorAll('#mtl-histlist button').length > 0, null, { timeout: 10000 });
+    await page.locator('#mtl-histlist button').first().evaluate(e => e.click());
+    await page.waitForFunction(() => !document.getElementById('mtl-out').hidden && document.getElementById('mtl-out').src.startsWith('blob:'), null, { timeout: 15000 });
+    await page.waitForFunction(() => document.getElementById('mtl-c3').getAttribute('data-view') === 'video', null, { timeout: 5000 });
+    await page.evaluate(() => { const v = document.getElementById('mtl-out'); v.muted = true; return v.play().catch(() => {}); });
+    await page.waitForTimeout(500);
+    st = await look();
+    assert.equal(st.outVisible, true, 'the generated video is visible right after loading');
+    assert.equal(st.modelPressed, 'false'); assert.equal(st.videoPressed, 'true'); assert.equal(st.videoDisabled, false);
+    assert.equal(st.badgeShown, true, 'the generated-video pill is badged once a video is loaded');
+    // 3) click ANOTHER announcer card: the right panel follows the click to 모델 미리보기; the video is paused, not cleared
+    const keptSrc = st.outSrc, keptTime = st.outTime;
+    await page.locator('#mtl-ann .mtl-annc[data-id="seorin_full"]').evaluate(e => e.click());
+    await page.waitForFunction(() => document.getElementById('mtl-anpv-name').textContent.includes('서린 전신') && document.getElementById('mtl-c3').getAttribute('data-view') === 'model', null, { timeout: 20000 });
+    await page.waitForTimeout(300);
+    st = await look();
+    assert.equal(st.view, 'model'); assert.equal(st.anpvVisible, true, 'the new model preview is visible');
+    assert.equal(st.outVisible, false, 'the old video no longer covers the preview');
+    assert.equal(st.modelPressed, 'true'); assert.equal(st.videoPressed, 'false');
+    assert.equal(st.outPaused, true, 'the generated video is paused, not playing behind the preview');
+    assert.equal(st.outSrc, keptSrc, 'the generated video is still the same loaded video');
+    assert.ok(st.outTime >= keptTime - 0.05, 'the video position is preserved');
+    assert.equal(st.videoDisabled, false); assert.equal(st.badgeShown, true, 'the 완성 영상 pill stays enabled and badged with the video intact');
+    // 4) one press on 완성 영상 brings the very same video back
+    await page.locator('#mtl-view-video').evaluate(e => e.click());
+    await page.waitForTimeout(200);
+    st = await look();
+    assert.equal(st.view, 'video'); assert.equal(st.outVisible, true, 'the generated video is back'); assert.equal(st.anpvVisible, false);
+    assert.equal(st.outSrc, keptSrc); assert.ok(st.outTime >= keptTime - 0.05, 'the video resumes where it was paused');
+    assert.equal(st.videoPressed, 'true'); assert.equal(st.modelPressed, 'false');
+    console.log('      video studio: loaded video kept across model preview -> 완성 영상');
+  });
+
   await run('nothing left this machine, and no script error on either screen', async () => {
     assert.deepEqual(pageErrors, [], 'script errors: ' + pageErrors.join(' | '));
     console.log(`      blocked outside requests: ${external.length}`);
