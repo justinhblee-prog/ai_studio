@@ -1003,17 +1003,19 @@ def _manifest():
 
 def test_announcer_manifest_has_the_presets_and_real_light_assets(service):
     items = _manifest()
-    assert [x["id"] for x in items] == ["seoa_3d", "seoa", "cg17", "cg17_front", "cg10", "cg10_front", "cg12", "cg12_front", "cg13", "cg13_front", "cg14", "cg14_front", "cg4", "doyun"]
+    assert [x["id"] for x in items] == ["seoa_3d", "seoa", "cg17", "cg17_front", "cg10", "cg10_front", "cg12", "cg12_front", "cg13", "cg13_front", "cg14", "cg14_front", "cg4", "doyun", "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand"]
     names = {x["id"]: (x["name"]["ko"], x["name"]["en"]) for x in items}
     assert names["seoa_3d"] == ("서아 3D", "Seoa 3D") and names["seoa"] == ("서아", "Seoa")
     assert names["cg17"][0] == "다인" and names["cg10"][0] == "유진" and names["cg12"][0] == "하연"
     assert names["cg13"][0] == "단아" and names["cg14"][0] == "유림" and names["cg4"][0] == "지수" and names["doyun"][0] == "도윤"
     # frontal variants sit next to their originals as separate cards (originals unchanged)
     assert names["cg17_front"][0] == "다인 정면" and names["cg10_front"][0] == "유진 정면"
+    assert names["cg10_ots"] == ("유진 OTS", "Yujin OTS") and names["seorin_ots"] == ("서린 OTS", "Seorin OTS")
+    assert names["cg10_stand"] == ("유진 스탠딩", "Yujin Standing") and names["seorin_stand"] == ("서린 스탠딩", "Seorin Standing")
     assert names["cg12_front"][0] == "하연 정면" and names["cg13_front"][0] == "단아 정면" and names["cg14_front"][0] == "유림 정면"
-    # twelve loop-video cards (3D Seoa + five cg announcers + their five frontal variants + the Doyun loop); seoa / cg4 stay still photos
+    # sixteen loop-video cards (3D Seoa + five cg announcers + their five frontal variants + the Doyun loop + 4 OTS/standing loops); seoa / cg4 stay still photos
     loops = [x["id"] for x in items if x.get("loop")]
-    assert loops == ["seoa_3d", "cg17", "cg17_front", "cg10", "cg10_front", "cg12", "cg12_front", "cg13", "cg13_front", "cg14", "cg14_front", "doyun"]
+    assert loops == ["seoa_3d", "cg17", "cg17_front", "cg10", "cg10_front", "cg12", "cg12_front", "cg13", "cg13_front", "cg14", "cg14_front", "doyun", "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand"]
     loop = next(x for x in items if x["id"] == "seoa_3d")
     assert loop["loop"].endswith(".mp4") and loop["image"].endswith(".webp") and loop["fps"] == 24
     lp = SITE / loop["loop"]
@@ -1050,7 +1052,7 @@ def test_announcer_manifest_has_the_presets_and_real_light_assets(service):
     # the cg cards reuse the site's existing /_blob images as their still (no duplicate copies);
     # the original cards also keep their /_blob thumb, while each frontal card shows its own
     # frontal thumb (a .webp.b64 frame from its frontal loop), never the original card photo
-    cg = [x for x in items if x["id"].startswith("cg")]
+    cg = [x for x in items if x["id"].startswith("cg") and not x["id"].endswith(("_ots", "_stand"))]
     assert len(cg) == 11 and all(x["image"].startswith("/_blob/") and x["model"] == x["id"].removesuffix("_front") for x in cg)
     assert all(_blob_file(x["image"]) for x in cg)
     by_id = {x["id"]: x for x in items}
@@ -1691,7 +1693,7 @@ def test_mtl_script_is_identical_in_both_languages():
 
 # --- video studio polish (2026-12-27): top tabs, hidden tilted cards, opt-in fox guide, calm resting-hands frontal loops ----------
 
-VISIBLE_ANNOUNCERS = ["seoa_3d", "cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front", "doyun"]
+VISIBLE_ANNOUNCERS = ["seoa_3d", "cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front", "doyun", "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand"]
 HIDDEN_ANNOUNCERS = ["seoa", "cg17", "cg10", "cg12", "cg13", "cg14", "cg4"]
 
 
@@ -1705,9 +1707,10 @@ def test_announcer_manifest_hides_tilted_nonfrontal_cards():
     by_id = {x["id"]: x for x in items}
     assert all(by_id[cid]["hidden"] is True for cid in HIDDEN_ANNOUNCERS)
     assert all("hidden" not in by_id[cid] for cid in VISIBLE_ANNOUNCERS)
-    # the visible loop cards are exactly the five frontal ones + Seoa 3D + the Doyun loop card
+    # the visible loop cards are exactly the five frontal ones + Seoa 3D + the Doyun loop card + the 4 OTS/standing loop cards
     assert [x["id"] for x in items if x.get("loop") and not x.get("hidden")] == [
-        "seoa_3d", "cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front", "doyun"]
+        "seoa_3d", "cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front", "doyun",
+        "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand"]
     # the static seoa photo stays in the manifest (file and still reference untouched) but is hidden, and stays a still photo
     assert by_id["seoa"]["hidden"] is True and by_id["seoa"]["loop"] is None
     assert by_id["seoa"]["image"] == "assets/announcers/seoa_studio_closed_mouth_16x9.webp"
@@ -1913,6 +1916,95 @@ def test_doyun_loop_breathes_and_blinks_from_his_exact_studio_still():
     assert max(mad(hands(frames[i]), hands(frames[i - 1])) for i in range(1, 192)) < 1.0
     assert max(mad(band(frames[i], 0, 90, 0, 50), band(frames[0], 0, 90, 0, 50)) for i in range(192)) < 1.5     # studio background
     assert max(mad(frames[i], frames[i - 1]) for i in range(1, 192)) < 4.0         # small steps only, no jump cut
+
+
+def test_ots_and_standing_loops_breathe_and_blink_from_their_exact_stills(service):
+    """The four 16:9 OTS / standing cards (cg10_ots, seorin_ots, cg10_stand, seorin_stand) keep Justin's exact ChatGPT
+    portraits (only cropped/resized to 1280x720) and animate them without generative video: 192 frames at 24 fps, 1280x720
+    yuv420p, a 96-frame (4.0 s) ping-pong cycle (frame[q] == frame[96-q]) repeated 2x. Only the central chest breathes
+    (smooth upward warp, 3 px peak at 2.0 s, zero at the head/neck and zero on the hands/desk/background) and both eyes
+    blink twice (t = 2.0 s / f48 and t = 6.0 s / f144), 7 frames = 0.29 s each: 40% half -> half (images --edit) ->
+    closed (images --edit) x3 -> half -> 40% half, applied only inside a feathered eye-socket mask, so the mouth/cheeks,
+    head, hands and studio background stay the still's pixels. Thumbs are 720x540 (4:3) WebP taken from frame 0."""
+    import io
+    import shutil
+    import subprocess
+    import tempfile
+    from PIL import Image
+    ff, fp = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    if ff is None or fp is None:
+        pytest.skip("ffmpeg/ffprobe is not installed on this machine")
+    # gray 160x90 bands (1/8 scale of 1280x720): (col0, col1, row0, row1) -> both eyes, hair crown/head, chest, lower face, hands, right studio bg
+    bands = {
+        "cg10_ots": dict(eye=(38, 52, 15, 23), head=(36, 56, 3, 14), chest=(43, 56, 53, 72), mouth=(45, 55, 33, 40), hands=(33, 63, 79, 87), bg=(90, 160, 0, 90)),
+        "seorin_ots": dict(eye=(40, 56, 16, 25), head=(37, 59, 3, 13), chest=(43, 53, 53, 71), mouth=(46, 55, 35, 43), hands=(32, 61, 77, 87), bg=(90, 160, 0, 90)),
+        "cg10_stand": dict(eye=(36, 49, 14, 20), head=(35, 50, 3, 12), chest=(41, 52, 45, 62), mouth=(38, 48, 23, 29), hands=(40, 57, 71, 84), bg=(90, 160, 0, 90)),
+        "seorin_stand": dict(eye=(38, 51, 12, 18), head=(37, 52, 2, 12), chest=(41, 50, 47, 65), mouth=(42, 51, 22, 29), hands=(41, 58, 77, 87), bg=(90, 160, 0, 90)),
+    }
+    by_id = {x["id"]: x for x in _manifest()}
+    W, H = 160, 90
+    for cid, b in bands.items():
+        card = by_id[cid]
+        assert card["loop"] == "assets/announcers/%s_loop_8s.mp4.b64" % cid and card["fps"] == 24, cid
+        assert card["thumb"] == "assets/announcers/%s_thumb.webp.b64" % cid and card["image"] == card["thumb"], cid
+        assert card["origin"] == "ai-generated" and card["voice"] in {p["id"] for p in service.VOICE_PRESETS}, cid
+        assert card.get("gesturesVerified") is False and "gestures" not in card and "hidden" not in card, cid
+        # the 720x540 (4:3) thumb decodes to a real WebP from frame 0 of the loop
+        thumb = base64.b64decode((SITE / card["thumb"]).read_text(encoding="ascii"))
+        assert thumb[:4] == b"RIFF" and thumb[8:12] == b"WEBP", cid
+        assert Image.open(io.BytesIO(thumb)).size == (720, 540), cid
+        raw = base64.b64decode((SITE / card["loop"]).read_text(encoding="ascii"))
+        assert 100_000 < len(raw) < 2_000_000 and raw[4:8] == b"ftyp", cid
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "loop.mp4"
+            p.write_bytes(raw)
+            probe = json.loads(subprocess.run(
+                [fp, "-v", "error", "-show_entries", "stream=width,height,r_frame_rate,nb_frames,pix_fmt", "-of", "json", str(p)],
+                capture_output=True, text=True, timeout=60).stdout)
+            st = probe["streams"][0]
+            assert (st["width"], st["height"], st["pix_fmt"]) == (1280, 720, "yuv420p"), cid
+            assert st["r_frame_rate"] == "24/1" and int(st["nb_frames"]) == 192, cid
+            y = subprocess.run([ff, "-v", "error", "-i", str(p), "-vf", "scale=%d:%d" % (W, H), "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+                               capture_output=True, timeout=120).stdout
+        frames = [y[i * W * H:(i + 1) * W * H] for i in range(len(y) // (W * H))]
+        assert len(frames) == 192, cid
+        mad = lambda a, b2: sum(abs(x - z) for x, z in zip(a, b2)) / float(len(a))
+        band = lambda f, box: b"".join(f[row * W + box[0]:row * W + box[1]] for row in range(box[2], box[3]))
+        eye = lambda f: band(f, b["eye"])
+        head = lambda f: band(f, b["head"])
+        chest = lambda f: band(f, b["chest"])
+        mouth = lambda f: band(f, b["mouth"])
+        hands = lambda f: band(f, b["hands"])
+        bg = lambda f: band(f, b["bg"])
+        # 96-frame ping-pong cycle repeated 2x (blink included)
+        for i in range(192):
+            assert mad(frames[i], frames[i % 96]) < 1.5, (cid, "cycle96", i)
+            assert mad(frames[i % 96], frames[96 - (i % 96)]) < 1.5, (cid, "mirror96", i)
+        # only the chest breathes: rises smoothly to the peak at t = 2.0 s (f48), small steps, no jump cut
+        assert mad(chest(frames[0]), chest(frames[48])) > 0.8, cid
+        assert max(mad(chest(frames[i]), chest(frames[i + 1])) for i in range(95)) < 0.8, cid
+        # ZERO head sway: the hair-crown band of the head never moves across the whole loop
+        assert max(mad(head(frames[i]), head(frames[0])) for i in range(192)) < 0.8, cid
+        assert max(mad(frames[i], frames[i - 1]) for i in range(1, 192)) < 4.0, cid
+        # eyes stay open everywhere outside the two 7-frame blink windows
+        for i in list(range(0, 44)) + list(range(53, 96)):
+            assert mad(eye(frames[i]), eye(frames[0])) < 1.5, (cid, "eyes open", i)
+        # two crisp natural blinks: t = 2.0 s (f48) and t = 6.0 s (f144), 7 frames = 0.29 s each
+        for center in (48, 144):
+            opened = eye(frames[center - 4])                   # f44 / f140, fully open
+            vals = [mad(opened, eye(frames[q])) for q in range(center - 3, center + 4)]
+            assert vals[0] > 1.0 and vals[6] > 1.0, (cid, center, "partial", vals)      # 40% half
+            assert vals[1] > 3.0 and vals[5] > 3.0, (cid, center, "half", vals)         # images --edit half-closed
+            assert vals[2] > 7.0 and vals[3] > 7.0 and vals[4] > 7.0, (cid, center, "closed", vals)   # images --edit closed
+            assert vals[1] > vals[0] and vals[3] > vals[1], (cid, center, "closing", vals)
+            assert mad(opened, eye(frames[center + 4])) < 1.0, (cid, center, "open again")
+        # the eyelid edits stay inside the eye mask: mouth / cheeks do not change at any blink frame
+        for q in sorted(set(list(range(45, 52)) + list(range(141, 148)))):
+            assert mad(mouth(frames[q]), mouth(frames[44])) < 2.0, (cid, "mouth/cheeks", q)
+        # both hands stay resting (OTS on the desk / standing clasped) for the whole loop, and the studio background stays still
+        assert max(mad(hands(frames[i]), hands(frames[0])) for i in range(192)) < 3.0, cid
+        assert max(mad(hands(frames[i]), hands(frames[i - 1])) for i in range(1, 192)) < 1.0, cid
+        assert max(mad(bg(frames[i]), bg(frames[0])) for i in range(192)) < 1.5, cid
 
 
 def test_seoa_3d_loop_keeps_calm_hands_and_blinks_twice():
