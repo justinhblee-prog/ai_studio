@@ -172,7 +172,10 @@ class Agent:
             raise AgentError("voice id is invalid")
         name, loop = self.loop_bytes(item)
 
-        body, ctype = _multipart({"script": script, "preset": voice}, {})
+        # Line breaks in the typed script made the TTS engine pause between lines (audible gaps). Read it as one
+        # continuous text; the original script (with its line breaks) still goes to /jobs for the subtitles.
+        spoken = re.sub(r"\s*\n\s*", " ", script)
+        body, ctype = _multipart({"script": spoken, "preset": voice}, {})
         status, audio, _h = self._mt("POST", "/tts", body, ctype, timeout=600)
         if status != 200 or not audio:
             raise AgentError("voice could not be made (%d)" % status)
