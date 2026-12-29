@@ -1,4 +1,4 @@
-"""Local-only CosyVoice 3 voice-clone worker for the Dain announcer preset.
+"""Local-only CosyVoice 3 voice-clone worker for the announcer clone presets (seoa, dain, yujin, dana, yurim, hayeon, seorin, doyun).
 
 Run with the CosyVoice venv. It listens on 127.0.0.1 only, loads Fun-CosyVoice3-0.5B on the first request, keeps it
 on the GPU while requests keep coming, frees the GPU after --idle-seconds without a request (or on POST /release) and

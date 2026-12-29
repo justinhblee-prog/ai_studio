@@ -108,9 +108,11 @@ KEEP_JOBS = 20
 LIBRARY_DAYS = float(os.environ.get("MUSETALK_LIBRARY_DAYS", "30"))   # finished videos stay in the library this long
 
 # Script-to-voice presets. Every `voice` below is a real ShortName from edge_tts.list_voices():
-# the four Korean female presets use distinct Supertonic 3 styles F3/F2/F4/F5. Dain is a slow,
-# calm, clear presenter profile (F2, -12% speed) for the hosted endpoint; the LOCAL worker speaks Dain with a
-# private Qwen3-TTS reference clone (clone_engine) and answers 503 when that engine is missing (no silent fallback).
+# the Korean female presets use Supertonic 3 styles F1-F5 (Seorin shares F3 at -4% speed with Seoa's +0% tone).
+# Dain is a slow, calm, clear presenter profile (F2, -12% speed) and Seorin a calm news/weather anchor
+# (F3, -4% speed, -1Hz edge fallback) for the hosted endpoint; the LOCAL worker speaks every clone_engine preset
+# with a private reference clone (CosyVoice 3 by default, Qwen3-TTS for Dain only) and answers 503 when that
+# engine or the voice's reference is missing (no silent fallback).
 # voice/rate/pitch are the edge-tts fallback values. Formant shifting is disabled because it distorted audio.
 # Keep in sync with site/assets/announcers/voices.json (covered by a test).
 TIMBRE_SHIFT = False            # apply VOICE_PRESETS `timbre` (formant shift) to the edge-tts fallback? was ON, off now
@@ -124,6 +126,7 @@ VOICE_PRESETS = [
     {"id": "dana", "voice": "ko-KR-SunHiNeural", "rate": "-6%", "pitch": "-2Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F5", "timbre": 0.89, "clone_engine": "qwen3_tts"},
 {"id": "yurim", "voice": "ko-KR-SunHiNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F1", "timbre": 1.0, "clone_engine": "qwen3_tts"},
 {"id": "hayeon", "voice": "ko-KR-SunHiNeural", "rate": "+6%", "pitch": "+1Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F2", "timbre": 1.0, "clone_engine": "qwen3_tts"},
+    {"id": "seorin", "voice": "ko-KR-SunHiNeural", "rate": "-4%", "pitch": "-1Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F3", "timbre": 1.0, "clone_engine": "qwen3_tts"},
     {"id": "doyun", "voice": "ko-KR-InJoonNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "ko", "engine": "edge", "style": "", "timbre": 1.0, "clone_engine": "qwen3_tts"},
     {"id": "siu", "voice": "ko-KR-InJoonNeural", "rate": "+14%", "pitch": "+2Hz", "gender": "m", "lang": "ko", "engine": "edge", "style": "", "timbre": 1.1},
     {"id": "minjae", "voice": "ko-KR-InJoonNeural", "rate": "-6%", "pitch": "-3Hz", "gender": "m", "lang": "ko", "engine": "edge", "style": "", "timbre": 0.9},

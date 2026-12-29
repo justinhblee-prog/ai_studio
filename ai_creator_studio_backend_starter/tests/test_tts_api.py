@@ -125,7 +125,36 @@ def test_preset_korean_female_are_distinct_supertonic_voices(env, monkeypatch):
 
 def test_health_lists_presets(env):
     r = client.get("/v1/tts/health", headers=auth("a"))
-    assert {"seoa", "dain", "yujin", "dana"} <= set(r.json()["presets"])
+    assert {"seoa", "dain", "yujin", "dana", "yurim", "hayeon", "seorin"} <= set(r.json()["presets"])
+
+
+def test_hosted_presets_stay_in_sync_with_voices_json():
+    """Every voices.json preset (now 18, including seorin) has the same hosted fallback in app/tts.py."""
+    import json
+    from pathlib import Path
+    doc = json.loads((Path(__file__).resolve().parents[2] / "site" / "assets" / "announcers" / "voices.json").read_text(encoding="utf-8"))
+    presets = doc["presets"]
+    assert len(presets) == 18 and len(tts.PRESETS) == 18
+    assert set(tts.PRESETS) == {p["id"] for p in presets}
+    for p in presets:
+        assert tts.PRESETS[p["id"]] == (p["voice"], p["rate"], p["pitch"], p["engine"], p.get("style", "")), p["id"]
+
+
+def test_seorin_preset_has_its_own_hosted_fallback(env, monkeypatch):
+    """seorin speaks Supertonic 3 F3 at -4% / -1Hz on the hosted endpoint (not Seoa's exact fallback tone)."""
+    assert tts.PRESETS["seorin"] == ("ko-KR-SunHiNeural", "-4%", "-1Hz", "supertonic", "F3")
+    assert tts.PRESETS["seorin"] != tts.PRESETS["seoa"]
+    seen = []
+
+    async def fake_preset(script, preset):
+        seen.append((script, preset))
+        return MP3, "supertonic"
+
+    monkeypatch.setattr(tts, "_synthesize_preset", fake_preset)
+    r = post({"script": "안녕하세요. 서린입니다.", "preset": "seorin"})
+    assert r.status_code == 200, r.text
+    assert r.headers["x-tts-preset"] == "seorin" and r.headers["x-tts-engine"] == "supertonic"
+    assert seen == [("안녕하세요. 서린입니다.", "seorin")]
 
 
 def _supertonic_installed(monkeypatch, synth):

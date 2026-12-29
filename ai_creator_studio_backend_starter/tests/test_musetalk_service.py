@@ -984,15 +984,21 @@ def test_voice_presets_are_real_edge_tts_voices_and_match_the_site_manifest(serv
             assert p[key]["ko"] and p[key]["en"]
     by_id = {p["id"]: p for p in presets}
     assert by_id["dain"]["clone_engine"] == "qwen3_tts"
-    assert [i for i, v in by_id.items() if v.get("clone_engine")] == ["seoa", "dain", "yujin", "dana", "yurim", "hayeon", "doyun"]
+    assert [i for i, v in by_id.items() if v.get("clone_engine")] == ["seoa", "dain", "yujin", "dana", "yurim", "hayeon", "seorin", "doyun"]
     # Hosted compatibility retains Supertonic metadata; local Dain synthesis overrides it with Qwen3-TTS cloning.
     assert [by_id[i]["style"] for i in ("seoa", "dain", "yujin", "dana")] == ["F3", "F2", "F4", "F5"]
     assert all(by_id[i]["engine"] == "supertonic" for i in ("seoa", "dain", "yujin", "dana"))
     # the two added clone voices keep their own hosted-fallback styles (F1/F2) and local reference voices
     assert [by_id[i]["style"] for i in ("yurim", "hayeon")] == ["F1", "F2"]
     assert all(by_id[i]["clone_engine"] == "qwen3_tts" and by_id[i]["gender"] == "f" for i in ("yurim", "hayeon"))
+    # Seorin: dedicated clone voice, own private reference (private_assets/voices/seorin) and its own hosted fallback
+    # (Supertonic 3 F3 at -4% / -1Hz edge): shares the F3 style with Seoa but not Seoa's exact fallback tone.
+    assert by_id["seorin"]["clone_engine"] == "qwen3_tts" and by_id["seorin"]["gender"] == "f" and by_id["seorin"]["lang"] == "ko"
+    assert by_id["seorin"]["name"] == {"ko": "서린", "en": "Seorin"}
+    assert (by_id["seorin"]["style"], by_id["seorin"]["rate"], by_id["seorin"]["pitch"]) == ("F3", "-4%", "-1Hz")
+    assert (by_id["seorin"]["style"], by_id["seorin"]["rate"], by_id["seorin"]["pitch"]) != (by_id["seoa"]["style"], by_id["seoa"]["rate"], by_id["seoa"]["pitch"])
     assert len({by_id[i]["timbre"] for i in ("dain", "yujin", "dana")}) == 3  # fallback formant shifts differ too
-    for i in ("seoa", "dain", "yujin", "dana", "yurim", "hayeon"):
+    for i in ("seoa", "dain", "yujin", "dana", "yurim", "hayeon", "seorin"):
         sample = SITE / by_id[i]["sample"].lstrip("/")
         assert sample.name.endswith(".mp3.b64") and sample.is_file()
         import base64 as _b64
@@ -1148,7 +1154,7 @@ def test_pages_wire_announcer_library_tts_and_the_two_ux_fixes(path, lang):
         assert marker in script, marker
     assert "음성 먼저 듣기" in section if lang == "ko" else "Listen first" in section
     assert "needTTS" in script and "makeTTS()" in script
-    # the voice list is data-driven (17 presets in voices.json), not hard-coded in the HTML
+    # the voice list is data-driven (18 presets in voices.json), not hard-coded in the HTML
     assert "ko-KR-SunHiNeural" not in section
 
 
@@ -1244,10 +1250,10 @@ def _mp3_info(path):
     return total / float(rate), rate, frames
 
 
-def test_voice_samples_cover_all_seventeen_presets_with_real_light_mp3s(service):
+def test_voice_samples_cover_all_eighteen_presets_with_real_light_mp3s(service):
     import base64, hashlib, tempfile
     presets = json.loads(VOICES_JSON.read_text(encoding="utf-8"))["presets"]
-    assert len(presets) == 17
+    assert len(presets) == 18
     assert SAMPLES_DIR.is_dir(), "site/assets/announcers/samples is missing"
     hashes, durations, total = {}, [], 0
     for p in presets:
@@ -1270,23 +1276,23 @@ def test_voice_samples_cover_all_seventeen_presets_with_real_light_mp3s(service)
         h = hashlib.sha256(data).hexdigest()
         assert h not in hashes, "duplicated sample audio: %s == %s" % (sample.name, hashes.get(h))
         hashes[h] = sample.name
-    assert len(hashes) == 17 and total < 700_000, total
-    # the six Korean female previews are six different voices, not one file six times
+    assert len(hashes) == 18 and total < 700_000, total
+    # the seven Korean female previews are seven different voices, not one file seven times
     ko_f = [p["id"] for p in presets if p["lang"] == "ko" and p["gender"] == "f"]
-    assert len({hashes_inv for hashes_inv in hashes.values() if hashes_inv.split(".")[0] in ko_f}) == 6
+    assert len({hashes_inv for hashes_inv in hashes.values() if hashes_inv.split(".")[0] in ko_f}) == 7
 
 
 def test_voices_json_maps_every_preset_to_its_static_sample_file(service):
     doc = json.loads(VOICES_JSON.read_text(encoding="utf-8"))
     presets = doc["presets"]
-    assert len(presets) == 17
+    assert len(presets) == 18
     for p in presets:
         suffix = ".mp3.b64" if p["engine"] == "supertonic" else ".mp3"
         want = "/assets/announcers/samples/%s%s" % (p["id"], suffix)
         assert p.get("sample") == want, (p["id"], p.get("sample"))
         f = SITE / want.lstrip("/")
         assert f.is_file() and f.stat().st_size > 1024, want
-    assert len({p["sample"] for p in presets}) == 17
+    assert len({p["sample"] for p in presets}) == 18
     assert "Supertonic" in doc["note"]
     assert all(p["voice"] in REAL_EDGE_TTS_VOICES for p in presets)
 
@@ -2078,7 +2084,7 @@ def test_fullbody_weather_loops_breathe_and_blink_from_their_exact_stills(servic
         "seorin_full": dict(eye=(38, 45, 11, 13), crown=(36, 45, 7, 10), chest=(37, 46, 25, 31), mouth=(39, 44, 16, 18),
                             hands=(37, 46, 36, 42), legs=(34, 50, 42, 78), feet=(34, 50, 78, 90), bg=(70, 150, 0, 40)),
     }
-    voices = {"cg10_full": "yujin", "seorin_full": "seoa"}
+    voices = {"cg10_full": "yujin", "seorin_full": "seorin"}
     by_id = {x["id"]: x for x in _manifest()}
     W, H = 160, 90
     for cid, b in bands.items():
@@ -2362,6 +2368,40 @@ def test_other_clone_voices_use_their_own_reference_and_cache(service, tmp_path,
     assert status == 503 and "dana" in raw.decode("utf-8", "replace")
 
 
+def test_seorin_uses_its_own_private_reference_and_never_falls_back_to_seoa(service, tmp_path, monkeypatch):
+    """Seorin has its own private reference folder (voices/seorin/reference_cosy.wav + .txt), never Seoa's."""
+    monkeypatch.delenv("DAIN_CLONE_BACKEND", raising=False)
+    monkeypatch.setenv("COSYVOICE_VOICES_DIR", str(tmp_path / "voices"))
+    monkeypatch.setattr(service, "_cosy_python", lambda: tmp_path / "python.exe")
+    monkeypatch.setattr(service, "COSY_WORKER_SCRIPT", tmp_path / "worker.py")
+    monkeypatch.setattr(service, "_cosy_model", lambda: tmp_path / "model")
+    (tmp_path / "python.exe").write_bytes(b"x")
+    (tmp_path / "worker.py").write_bytes(b"x")
+    (tmp_path / "model").mkdir()
+    d = tmp_path / "voices" / "seorin"
+    d.mkdir(parents=True)
+    (d / "reference_cosy.wav").write_bytes(b"RIFF" + b"seorin" * 8)
+    assert service._cosy_reference("seorin").parent.name == "seorin"
+    # the transcript (.txt) beside the wav is required: without it the voice is not ready
+    assert service.cosy_available("seorin") is False
+    w = _tts_worker(service, tmp_path, None)
+    with _Server(service, w) as srv:
+        status, _h, raw = _post_tts(srv.base, {"script": "안녕하세요. 서린입니다.", "preset": "seorin"})
+    assert status == 503 and "seorin" in raw.decode("utf-8", "replace")
+    (d / "reference_cosy.txt").write_text("안녕하세요. 서린입니다.", encoding="utf-8")
+    assert service.cosy_available("seorin") is True
+    assert service.cosy_available("seoa") is False          # seorin never borrows another voice's reference
+    seoa = tmp_path / "voices" / "seoa"
+    seoa.mkdir()
+    (seoa / "reference_cosy.wav").write_bytes(b"RIFF" + b"seoa" * 8)
+    (seoa / "reference_cosy.txt").write_text("seoa ref", encoding="utf-8")
+    assert w._clone_cache_key("cosyvoice3", "same text", "seorin") != w._clone_cache_key("cosyvoice3", "same text", "seoa")
+    # the three Seorin cards (OTS / standing / full-body weather) point at the seorin preset only
+    cards = {x["id"]: x for x in _manifest()}
+    assert [cards[i]["voice"] for i in ("seorin_ots", "seorin_stand", "seorin_full")] == ["seorin", "seorin", "seorin"]
+    assert all(x["voice"] != "seorin" for x in cards.values() if x["id"] not in ("seorin_ots", "seorin_stand", "seorin_full"))
+
+
 def test_voice_preview_is_made_once_per_voice_and_kept_apart_from_the_pruned_cache(service, tmp_path, monkeypatch):
     monkeypatch.delenv("DAIN_CLONE_BACKEND", raising=False)
     monkeypatch.setenv("COSYVOICE_VOICES_DIR", str(tmp_path / "voices"))
@@ -2393,6 +2433,29 @@ def test_voice_preview_is_made_once_per_voice_and_kept_apart_from_the_pruned_cac
         assert service.PREVIEW_SCRIPT == "안녕하세요. 오늘도 좋은 하루 보내세요."
 
 
+def test_seorin_clone_synthesis_uses_the_seorin_voice_id_and_caches_its_preview(service, tmp_path, monkeypatch):
+    """preset=seorin goes to the CosyVoice worker as voice 'seorin' (not 'seoa'/'dain') and its preview is cached."""
+    monkeypatch.delenv("DAIN_CLONE_BACKEND", raising=False)
+    monkeypatch.setenv("COSYVOICE_VOICES_DIR", str(tmp_path / "voices"))
+    d = tmp_path / "voices" / "seorin"
+    d.mkdir(parents=True)
+    (d / "reference_cosy.wav").write_bytes(b"RIFF" + b"seorin" * 8)
+    (d / "reference_cosy.txt").write_text("ref", encoding="utf-8")
+    monkeypatch.setattr(service, "cosy_available", lambda voice="dain": True)
+    w = _tts_worker(service, tmp_path, None)
+    calls = []
+    fake = b"\xff\xfb" + b"s" * 4096
+    monkeypatch.setattr(w, "_tts_cosy_clone", lambda script, voice="dain": calls.append((script, voice)) or fake)
+    with _Server(service, w) as srv:
+        for _ in range(2):
+            status, _h, raw = _post_tts(srv.base, {"script": service.PREVIEW_SCRIPT, "preset": "seorin"})
+            assert status == 200 and raw == fake
+        assert calls == [(service.PREVIEW_SCRIPT, "seorin")]
+        assert len(list(w.jobs_dir.glob("voice_previews/seorin_*.mp3"))) == 1
+        status, _h, raw = _post_tts(srv.base, {"script": "서린입니다. 오늘 날씨입니다.", "preset": "seorin"})
+        assert status == 200 and len(calls) == 2 and calls[-1][1] == "seorin"
+
+
 def test_result_shows_the_subtitles_as_a_list_that_follows_the_video(service):
     for path in (KO, EN):
         html = path.read_text(encoding="utf-8")
@@ -2415,7 +2478,8 @@ def test_subtitle_checkbox_is_on_by_default_and_announcers_point_to_their_own_vo
     voices = {p["id"] for p in json.loads((root / "voices.json").read_text(encoding="utf-8"))["presets"]}
     by_id = {a["id"]: a for a in ann}
     for aid, vid in (("cg12", "hayeon"), ("cg12_front", "hayeon"), ("cg14", "yurim"), ("cg14_front", "yurim"),
-                     ("cg13_front", "dana"), ("cg17_front", "dain"), ("cg10_front", "yujin"), ("seoa_3d", "seoa"), ("doyun", "doyun")):
+                     ("cg13_front", "dana"), ("cg17_front", "dain"), ("cg10_front", "yujin"), ("seoa_3d", "seoa"), ("doyun", "doyun"),
+                     ("seorin_ots", "seorin"), ("seorin_stand", "seorin"), ("seorin_full", "seorin")):
         assert by_id[aid]["voice"] == vid
     assert all(a["voice"] in voices for a in ann if a.get("voice"))
 
