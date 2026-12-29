@@ -1797,14 +1797,19 @@ def test_pages_open_on_the_lipsync_tab_with_the_slideshow_on_the_second_tab(path
 
 
 @pytest.mark.parametrize("path,lang", [(KO, "ko"), (EN, "en")], ids=["ko", "en"])
-def test_pages_use_the_shared_desert_fox_guide_like_other_pages(path, lang):
+def test_pages_keep_the_desert_fox_guide_hidden_by_default_with_an_on_demand_toggle(path, lang):
     s = path.read_text(encoding="utf-8")
-    # the video studio loads the same shared fox scripts as the other pages (data first, then fox.js)
-    assert '<script src="../assets/fox-data.js" defer></script>' in s
-    assert '<script src="../assets/fox.js" defer></script>' in s
-    assert s.index("fox-data.js") < s.index("../assets/fox.js")
-    # the page-specific toggle button and its on-demand loader are gone
-    assert 'id="foxToggle"' not in s and "d.src='../assets/fox-data.js'" not in s
+    # 2026-12-29: the roaming fox guide is NOT booted on Video Studio by default (it floated over the result box);
+    # no static fox scripts - a small bottom-right toggle loads the shared fox-data.js then fox.js only when clicked
+    assert '<script src="../assets/fox-data.js" defer></script>' not in s
+    assert '<script src="../assets/fox.js" defer></script>' not in s
+    assert 'id="foxToggle" class="fox-toggle" aria-pressed="false"' in s
+    script = s[s.index('<script id="vtabs-fox-js">'):s.index("</script>", s.index('<script id="vtabs-fox-js">'))]
+    assert "document.getElementById('foxToggle')" in script
+    assert "d.src='../assets/fox-data.js'" in script and "f.src='../assets/fox.js'" in script
+    assert "if(foxOn()) foxStop(); else foxStart();" in script
+    # hiding it on this page restores whatever session preference the other pages had
+    assert "sessionStorage.getItem('ais_fox_off')" in script and "sessionStorage.setItem('ais_fox_off',foxPrev)" in script
     # fox.js and fox.css themselves are shared site assets and stay as they are
     assert (SITE / "assets" / "fox.js").is_file() and (SITE / "assets" / "fox.css").is_file()
 
@@ -2565,3 +2570,73 @@ def test_video_page_offers_the_subtitle_pair(path):
     html = path.read_text(encoding="utf-8")
     for marker in ('id="mtl-srt"', 'id="mtl-srtdl"', "fd.append('srt','1')", "/subtitles'", "withSrt", "clipPut(id,bl,outSrt)", "srt:pair[1]", "_s.disabled=!tts"):
         assert marker in html, marker
+
+# --- video studio UX polish (2026-12-29): clean portraits, grouped 2-column cards, instant thumbnails, 16:9 selected preview, fox hidden ---
+
+@pytest.mark.parametrize("path,lang", [(KO, "ko"), (EN, "en")], ids=["ko", "en"])
+def test_pages_group_announcer_cards_in_two_large_columns_with_clean_portraits_and_a_crisp_selected_card(path, lang):
+    s = path.read_text(encoding="utf-8")
+    css = s[s.index('<style id="mtl-css">'):s.index("</style>", s.index('<style id="mtl-css">'))]
+    css3 = s[s.index('<style id="mtl-3col">'):s.index("</style>", s.index('<style id="mtl-3col">'))]
+    script = s[s.index('<script id="mtl-js">'):s.index("</script>", s.index('<script id="mtl-js">'))]
+    # larger two-column preset grid (was auto-fill 104-150px narrow columns)
+    assert "#lipsync .mtl-ann{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))" in css
+    assert "#lipsync #mtl-c1 .mtl-ann{grid-template-columns:repeat(2,minmax(0,1fr))" in css3
+    # the green "루프 영상" pill no longer covers every portrait head: loop cards carry a tiny inline play dot beside the name
+    assert ".mtl-badge.loop" not in s
+    assert "mtl-loopdot" in css and "dot.className='mtl-loopdot'" in script and "dot.textContent='▶'" in script
+    assert "bd.className='mtl-badge'" not in script and "bd.textContent=loop?" not in script
+    # the verified gesture badge logic and the still-photo tag stay
+    assert "gb.className='mtl-badge'" in script and "gb.textContent=T('제스처 5','Gesture 5')" in script
+    assert "st.className='mtl-stilltag'" in script
+    # three labelled groups: 정면(데스크) / OTS · 스탠딩 / 전신 날씨 (full-body only when the manifest has *_full cards, so it works before and after the full-body PR)
+    assert "function annGroup(id){" in script
+    assert "if(/_full$/.test(id||'')) return 'full';" in script
+    assert "if(/_(ots|stand)$/.test(id||'')) return 'side';" in script
+    assert "T('전신 날씨','Full-body weather')" in script and "T('OTS · 스탠딩','OTS · Standing')" in script and "T('정면(데스크)','Front desk')" in script
+    assert "['front','side','full'].forEach(function(g){" in script and "var list=groups[g]; if(!list.length) return;" in script
+    assert "h.className='mtl-aghead'" in script
+    # inside 정면(데스크) the card name drops the redundant "정면" suffix; other groups keep their full manifest name
+    assert r"if(annGroup(it.id)==='front') n=n.replace(/\s+(정면|Front)$/,'');" in script
+    # unmistakable selected card: purple border, 3px violet ring + glow and a check badge
+    assert '#lipsync .mtl-annc[aria-pressed="true"]{border-color:var(--violet);' in css
+    assert "box-shadow:0 0 0 3px color-mix(in srgb,var(--violet) 38%,transparent)" in css
+    assert r'#lipsync .mtl-annc[aria-pressed="true"]::after{content:"\2713"' in css
+    # selecting no longer rebuilds/refetches the grid: it only flips aria-pressed on the cards
+    assert "function annSel(){" in script and "libPane(); annSel(); busyNote();" in script
+
+
+@pytest.mark.parametrize("path,lang", [(KO, "ko"), (EN, "en")], ids=["ko", "en"])
+def test_pages_fetch_all_announcer_thumbs_in_parallel_once_and_show_a_skeleton(path, lang):
+    s = path.read_text(encoding="utf-8")
+    css = s[s.index('<style id="mtl-css">'):s.index("</style>", s.index('<style id="mtl-css">'))]
+    script = s[s.index('<script id="mtl-js">'):s.index("</script>", s.index('<script id="mtl-js">'))]
+    # one shared cache per thumbnail URL: fetched in parallel as soon as announcers.json arrives, decoded once, reused on every later render
+    assert "var THUMBS={};" in script and "function thumbUrl(it){" in script
+    assert "if(THUMBS[tp]) return THUMBS[tp];" in script and "URL.createObjectURL(bl);" in script
+    assert "ANNS.forEach(function(it){thumbUrl(it)}); annPane();" in script
+    # every card image loads eagerly (no loading="lazy" delay) and fades in over a lightweight skeleton shimmer
+    assert "var im=document.createElement('img'); im.alt=''; im.decoding='async'; im.loading='eager';" in script
+    assert "#lipsync .mtl-annimg:not(.is-ready){" in css and "@keyframes mtlShim{" in css
+    assert "im.onload=function(){ box.classList.add('is-ready'); };" in script
+
+
+@pytest.mark.parametrize("path,lang", [(KO, "ko"), (EN, "en")], ids=["ko", "en"])
+def test_pages_show_a_16_by_9_selected_announcer_preview_until_a_generated_video_replaces_it(path, lang):
+    s = path.read_text(encoding="utf-8")
+    section = s[s.index('<section id="lipsync"'):s.index("</section>", s.index('<section id="lipsync"'))]
+    css = s[s.index('<style id="mtl-3col">'):s.index("</style>", s.index('<style id="mtl-3col">'))]
+    script = s[s.index('<script id="mtl-js">'):s.index("</script>", s.index('<script id="mtl-js">'))]
+    # the result panel carries a 16:9 preview block between #mtl-cap and the empty placeholder, hidden until an announcer is picked
+    for marker in ('id="mtl-anpv"', 'id="mtl-anpv-v"', 'id="mtl-anpv-i"', 'id="mtl-anpv-name"', 'id="mtl-anpv-kind"', 'id="mtl-anpv-cap"', 'class="mtl-anpv-box"'):
+        assert marker in section, marker
+    assert section.index('id="mtl-out"') < section.index('id="mtl-cap"') < section.index('id="mtl-anpv"') < section.index('class="mtl-empty"')
+    cap = "선택된 아나운서 미리보기 · 영상 생성 시 여기에 표시됩니다" if lang == "ko" else "Selected announcer preview · the generated video will appear here"
+    assert cap in section
+    assert "#lipsync .mtl-anpv-box{position:relative;width:100%;aspect-ratio:16/9;" in css
+    assert "#lipsync #mtl-out:not([hidden])~#mtl-anpv{display:none!important}" in css
+    assert "#lipsync #mtl-anpv:not([hidden])~.mtl-empty{display:none}" in css
+    # setSel feeds the preview the same blob URL (loop video or still), names it and shows the block; clear hides it again
+    assert "$('mtl-anpv-name').textContent=label||name;" in script
+    assert "av.src=u; try{av.currentTime=0;" in script and "ai.src=u;" in script and "ap.hidden=false;" in script
+    assert "if(ap){ ap.hidden=true;" in script
