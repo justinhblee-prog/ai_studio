@@ -55,7 +55,7 @@ DEFAULT_VOICE = "ko-KR-SunHiNeural"
 # preset id -> (edge voice, rate, pitch, engine, supertonic style)
 PRESETS = {
     "seoa": ("ko-KR-SunHiNeural", "+0%", "+0Hz", "supertonic", "F3"),
-    "dain": ("ko-KR-SunHiNeural", "+8%", "+3Hz", "supertonic", "F2"),
+    "dain": ("ko-KR-SunHiNeural", "-12%", "+0Hz", "supertonic", "F2"),
     "yujin": ("ko-KR-SunHiNeural", "+18%", "+2Hz", "supertonic", "F4"),
     "dana": ("ko-KR-SunHiNeural", "-6%", "-2Hz", "supertonic", "F5"),
     "doyun": ("ko-KR-InJoonNeural", "+0%", "+0Hz", "edge", ""),

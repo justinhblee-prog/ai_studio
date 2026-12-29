@@ -968,7 +968,7 @@ def test_voice_presets_are_real_edge_tts_voices_and_match_the_site_manifest(serv
         assert len(raw) > 10_000 and (raw[:3] == b"ID3" or raw[0] == 0xFF)  # a real MP3 preview of that voice
     # edge fallback voices stay real ShortNames: Korean male InJoon/Hyunsu, English Jenny/Aria/Guy/Andrew
     assert by_id["seoa"]["voice"] == "ko-KR-SunHiNeural" and (by_id["seoa"]["rate"], by_id["seoa"]["pitch"]) == ("+0%", "+0Hz")
-    assert by_id["dain"]["voice"] == "ko-KR-SunHiNeural" and (by_id["dain"]["rate"], by_id["dain"]["pitch"]) == ("+8%", "+3Hz")
+    assert by_id["dain"]["voice"] == "ko-KR-SunHiNeural" and (by_id["dain"]["rate"], by_id["dain"]["pitch"]) == ("-12%", "+0Hz")
     assert by_id["yujin"]["voice"] == "ko-KR-SunHiNeural" and (by_id["yujin"]["rate"], by_id["yujin"]["pitch"]) == ("+18%", "+2Hz")
     assert by_id["dana"]["voice"] == "ko-KR-SunHiNeural" and (by_id["dana"]["rate"], by_id["dana"]["pitch"]) == ("-6%", "-2Hz")
     assert by_id["doyun"]["voice"] == "ko-KR-InJoonNeural" and (by_id["doyun"]["rate"], by_id["doyun"]["pitch"]) == ("+0%", "+0Hz")
