@@ -211,7 +211,7 @@ jobs:
         run: |
           set -o pipefail
           node e2e/site_flow.mjs | tee e2e_site.txt
-          grep -q "SUMMARY 10/10 site steps passed" e2e_site.txt
+          grep -q "SUMMARY 11/11 site steps passed" e2e_site.txt
       - name: "Homepage live layer (D-1): 3D studio against a REAL local backend (poses, fit check, lit posed render, library, video job, GLB export)"
         if: matrix.group == 'b'
         working-directory: ai_creator_studio_3d_viewer
