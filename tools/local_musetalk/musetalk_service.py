@@ -103,13 +103,14 @@ KEEP_JOBS = 20
 
 # Script-to-voice presets. Every `voice` below is a real ShortName from edge_tts.list_voices():
 # the four Korean female presets use distinct Supertonic 3 styles F3/F2/F4/F5. Dain is a slow,
-# calm, clear presenter profile (F2, -12% speed); it uses no named reference recording or voice clone.
+# calm, clear presenter profile (F2, -12% speed) for the hosted endpoint; the LOCAL worker speaks Dain with a
+# private Qwen3-TTS reference clone (clone_engine) and answers 503 when that engine is missing (no silent fallback).
 # voice/rate/pitch are the edge-tts fallback values. Formant shifting is disabled because it distorted audio.
 # Keep in sync with site/assets/announcers/voices.json (covered by a test).
 TIMBRE_SHIFT = False            # apply VOICE_PRESETS `timbre` (formant shift) to the edge-tts fallback? was ON, off now
 VOICE_PRESETS = [
     {"id": "seoa", "voice": "ko-KR-SunHiNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F3", "timbre": 1.0},
-    {"id": "dain", "voice": "ko-KR-SunHiNeural", "rate": "-12%", "pitch": "+0Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F2", "timbre": 1.0},
+    {"id": "dain", "voice": "ko-KR-SunHiNeural", "rate": "-12%", "pitch": "+0Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F2", "timbre": 1.0, "clone_engine": "qwen3_tts"},
     {"id": "yujin", "voice": "ko-KR-SunHiNeural", "rate": "+18%", "pitch": "+2Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F4", "timbre": 1.17},
     {"id": "dana", "voice": "ko-KR-SunHiNeural", "rate": "-6%", "pitch": "-2Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F5", "timbre": 0.89},
     {"id": "doyun", "voice": "ko-KR-InJoonNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "ko", "engine": "edge", "style": "", "timbre": 1.0},
@@ -174,6 +175,43 @@ def edge_tts_available():
     """True when the edge-tts package is importable by this interpreter (the MuseTalk venv). Never raises."""
     try:
         return importlib.util.find_spec("edge_tts") is not None
+    except Exception:
+        return False
+
+
+# ---- Dain: local-only Qwen3-TTS reference clone (never exposed by the hosted endpoint) -------------------------------
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+QWEN_TTS_SCRIPT = Path(os.environ.get("QWEN_TTS_SCRIPT") or (_REPO_ROOT / "tools" / "local_qwen_tts" / "voice_clone.py"))
+
+
+def _qwen_tts_python():
+    return Path(os.environ.get("QWEN_TTS_PY") or r"C:\dev\qwen_tts\venv\Scripts\python.exe")
+
+
+def _qwen_tts_model():
+    """The local Qwen3-TTS Base 0.6B snapshot (QWEN_TTS_MODEL, else the newest Hugging Face cache snapshot)."""
+    env = os.environ.get("QWEN_TTS_MODEL")
+    if env:
+        return Path(env)
+    snaps = Path.home() / ".cache" / "huggingface" / "hub" / "models--Qwen--Qwen3-TTS-12Hz-0.6B-Base" / "snapshots"
+    found = sorted((p for p in snaps.glob("*") if p.is_dir()), key=lambda p: p.stat().st_mtime, reverse=True) if snaps.is_dir() else []
+    return found[0] if found else snaps / "missing"
+
+
+def _qwen_tts_reference():
+    """The private reference recording (git-ignored). QWEN_TTS_REFERENCE, else private_assets/voices/dain*/reference_clone_20s.wav."""
+    env = os.environ.get("QWEN_TTS_REFERENCE")
+    if env:
+        return Path(env)
+    base = _REPO_ROOT / "ai_creator_studio_backend_starter" / "private_assets" / "voices"
+    found = sorted(base.glob("dain*/reference_clone_20s.wav")) if base.is_dir() else []
+    return found[0] if found else base / "dain" / "reference_clone_20s.wav"
+
+
+def qwen_tts_available():
+    """True when the Qwen3-TTS python, runner script, model snapshot and private reference all exist. Never raises."""
+    try:
+        return all(p.exists() for p in (_qwen_tts_python(), QWEN_TTS_SCRIPT, _qwen_tts_model(), _qwen_tts_reference()))
     except Exception:
         return False
 
@@ -449,12 +487,14 @@ class MuseTalkWorker:
     """In-memory job table + one GPU worker thread. Jobs run one at a time; files live under jobs_dir/<job id>/."""
 
     def __init__(self, jobs_dir, repo_dir, ffmpeg_bin, runner=None, token="", max_queue=4,
-                 timeout_s=JOB_TIMEOUT, keep_jobs=KEEP_JOBS, max_side=MAX_SIDE, tts_runner=None, tts_timeout=TTS_TIMEOUT):
+                 timeout_s=JOB_TIMEOUT, keep_jobs=KEEP_JOBS, max_side=MAX_SIDE, tts_runner=None, tts_timeout=TTS_TIMEOUT,
+                 qwen_clone_runner=None):
         self.jobs_dir = Path(jobs_dir)
         self.repo_dir = Path(repo_dir)
         self.ffmpeg_bin = Path(ffmpeg_bin)
         self.runner = runner                # runner(job_id, work_dir, spec, progress(stage, pct)) -> Path of the final mp4
         self.tts_runner = tts_runner        # injectable test hook for ordinary TTS
+        self.qwen_clone_runner = qwen_clone_runner  # injectable test hook for the Dain clone: runner(script, out_mp3)
         self.tts_timeout = tts_timeout
         self.token = token or ""
         self.timeout_s = timeout_s
@@ -632,6 +672,8 @@ class MuseTalkWorker:
             if spec is None:
                 raise ApiError(422, "preset must be one of: %s" % ", ".join(sorted(PRESET_BY_ID)))
             voice, rate, pitch = spec["voice"], spec["rate"], spec["pitch"]
+            if spec.get("clone_engine") == "qwen3_tts":
+                return self._tts_qwen_clone(script)
         voice = (voice or "").strip() or DEFAULT_VOICE
         if voice not in VOICE_IDS:
             raise ApiError(422, "voice must be a real edge-tts voice: %s" % ", ".join(sorted(VOICE_IDS)))
@@ -661,6 +703,41 @@ class MuseTalkWorker:
                 raise
             except Exception:
                 raise ApiError(502, "tts synthesis failed (check the network connection on the PC)")
+            if not out.is_file() or out.stat().st_size < MIN_MP3_BYTES:
+                raise ApiError(502, "tts produced no audio")
+            return out.read_bytes()
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+    def _tts_qwen_clone(self, script):
+        """Dain: speak `script` with the local Qwen3-TTS reference clone and return MP3 bytes.
+
+        No silent fallback to another voice: when the engine is not installed the caller gets a 503."""
+        if self.qwen_clone_runner is None and not qwen_tts_available():
+            raise ApiError(503, "Dain Qwen3-TTS clone engine is not available on this PC "
+                                "(check the local Qwen3-TTS model, python and the private reference audio)")
+        work = self.jobs_dir / "tts" / secrets.token_hex(8)
+        work.mkdir(parents=True, exist_ok=True)
+        out = work / "voice.mp3"
+        try:
+            try:
+                if self.qwen_clone_runner is not None:
+                    self.qwen_clone_runner(script, out)
+                else:
+                    wav, txt = work / "voice.wav", work / "script.txt"
+                    txt.write_text(script, encoding="utf-8")
+                    cmd = [str(_qwen_tts_python()), str(QWEN_TTS_SCRIPT), "--model", str(_qwen_tts_model()),
+                           "--reference", str(_qwen_tts_reference()), "--text-file", str(txt), "--output", str(wav)]
+                    # the model loads in a short-lived subprocess so its GPU memory is free again before lip-sync
+                    code = run_command(cmd, log=work / "qwen_tts.log",
+                                       timeout=float(os.environ.get("MUSETALK_QWEN_TTS_TIMEOUT", "600")))
+                    if code != 0:
+                        raise RuntimeError("qwen3-tts exited %s" % code)
+                    self._ffmpeg_convert(wav, out, None)
+            except ApiError:
+                raise
+            except Exception:
+                raise ApiError(502, "Dain Qwen3-TTS clone synthesis failed")
             if not out.is_file() or out.stat().st_size < MIN_MP3_BYTES:
                 raise ApiError(502, "tts produced no audio")
             return out.read_bytes()

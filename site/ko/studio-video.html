@@ -598,7 +598,7 @@ function voicePane(){
     var b=document.createElement('div'); b.className='mtl-vc'; b.setAttribute('role','radio'); b.setAttribute('tabindex','0'); b.setAttribute('data-vid',v.id); b.setAttribute('aria-checked',v.id===voiceId?'true':'false');
     var nm=document.createElement('b'); var vn=document.createElement('span'); vn.className='mtl-vname'; vn.textContent=L(v.name); nm.appendChild(vn); var vt=document.createElement('span'); vt.className='mtl-vtone'; vt.textContent=L(v.tone); nm.appendChild(vt); var tag=document.createElement('i'); tag.className='mtl-vtag'; tag.textContent=vTag(v); nm.appendChild(tag); b.appendChild(nm); b.title=L(v.name)+' — '+L(v.tone)+' · '+L(v.desc);
     var d=document.createElement('span'); d.className='mtl-vdesc'; d.textContent=L(v.desc); b.appendChild(d);
-    var sm=document.createElement('small'); sm.textContent=(v.engine==='supertonic'?('Supertonic '+v.style):v.voice)+' · '+v.rate+' · '+v.pitch; b.appendChild(sm);
+    var sm=document.createElement('small'); sm.textContent=(v.clone_engine==='qwen3_tts'?T('\uCC38\uC870 \uC74C\uC131 \uBCF5\uC81C \u00B7 \uB85C\uCEEC','Reference voice clone \u00B7 local'):((v.engine==='supertonic'?('Supertonic '+v.style):v.voice)+' · '+v.rate+' · '+v.pitch)); b.appendChild(sm);
     var pb=document.createElement('button'); pb.type='button'; pb.className='mtl-vplay'; pb.setAttribute('data-pvid',v.id); pb.setAttribute('aria-pressed','false'); pb.textContent=pvText(false); pb.title=T('이 목소리로 3~4초 샘플을 들어 봅니다','Play a 3–4 second sample of this voice');
     pb.onclick=function(ev){ ev.stopPropagation(); ev.preventDefault(); togglePreview(v); };
     b.appendChild(pb);
@@ -616,7 +616,7 @@ function voicePane(){
     add('span','vs-k',T('선택한 목소리','Selected voice'));
     add('b','vs-n',L(cur.name));
     add('span','vs-t',L(cur.tone));
-    add('span','vs-m',(cur.engine==='supertonic'?('Supertonic '+cur.style):cur.voice)+' · '+cur.rate+' · '+cur.pitch);
+    add('span','vs-m',(cur.clone_engine==='qwen3_tts'?T('\uCC38\uC870 \uC74C\uC131 \uBCF5\uC81C \u00B7 \uB85C\uCEEC','Reference voice clone \u00B7 local'):((cur.engine==='supertonic'?('Supertonic '+cur.style):cur.voice)+' · '+cur.rate+' · '+cur.pitch)));
   }
 }
 /* voice sample preview: static /assets/announcers/samples/<id>.mp3 from voices.json "sample" (no PC worker, no edge-tts) */
@@ -636,6 +636,29 @@ function stopPreview(){ var a=$('mtl-pv-audio'); if(a){ try{a.pause()}catch(e){}
 function previewFail(){ if(pvId!==null){ pvId=null; syncPreview(); } mmsg(T('샘플 음성을 재생하지 못했습니다. 잠시 뒤 다시 시도해 주세요.','Could not play the sample voice. Please try again.')); }
 function togglePreview(v){
   var a=$('mtl-pv-audio'); if(!a) return;
+  if(v.clone_engine==='qwen3_tts'){
+    if(!LIVE){ mmsg(T('\uCC38\uC870 \uC74C\uC131\uC740 \uB85C\uCEEC PC\uC5D0\uC11C\uB9CC \uBBF8\uB9AC \uB4E4\uC744 \uC218 \uC788\uC2B5\uB2C8\uB2E4.','The reference voice clone is available only in the local PC studio.')); return; }
+    pvId=v.id; syncPreview(); mmsg('');
+    var fd=new FormData(); fd.append('script','\uC548\uB155\uD558\uC138\uC694. \uB2E4\uC778\uC785\uB2C8\uB2E4. \uC624\uB298\uB3C4 \uC88B\uC740 \uD558\uB8E8 \uBCF4\uB0B4\uC138\uC694.'); fd.append('preset',v.id);
+    ttsFetchBlob('/__musetalk/tts',{method:'POST',headers:{'X-Ais-Demo':'1'},body:fd})
+      .then(function(bl){
+        if(pvId!==v.id) return;
+        /* Fetching a cloned voice takes several seconds, so Chrome may expire the
+           original click's transient user activation before play(). Always expose
+           native controls; autoplay is only a convenience, never the only path. */
+        a.pause(); a.hidden=false; a.controls=true; a.volume=1;
+        a.src=URL.createObjectURL(bl); a.load();
+        mmsg(T('다인 음성이 준비되었습니다. 아래 재생 버튼을 눌러 들어주세요.','Dain voice is ready. Press Play below to listen.'));
+        var pr=a.play();
+        if(pr&&pr.then) pr.then(function(){
+          if(pvId===v.id) mmsg(T('다인 음성을 재생하고 있습니다.','Playing Dain voice.'));
+        }).catch(function(){
+          if(pvId===v.id) mmsg(T('음성 생성이 완료되었습니다. 아래 오디오의 재생 버튼을 눌러 들어주세요.','Voice generation is complete. Press the audio Play button below.'));
+        });
+      })
+      .catch(function(){ if(pvId===v.id) previewFail(); });
+    return;
+  }
   if(pvId===v.id){ stopPreview(); return; }
   stopPreview();
   var ta=$('mtl-tts-audio'); if(ta && !ta.paused){ try{ta.pause()}catch(e){} }
@@ -659,6 +682,7 @@ function ttsKey(){ var v=curVoice(); return (($('mtl-script').value||'').trim())
 function ttsFail(err){
   $('mtl-tts-state').textContent=T('실패','Failed');
   var d=(err&&(err.detail||err.message))||'';
+  if(err&&err.status===503 && /Qwen3-TTS/i.test(d)) return mmsg(T('\uB2E4\uC778 \uC74C\uC131 \uC5D4\uC9C4\uC774 \uC900\uBE44\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uB85C\uCEEC Qwen3-TTS \uBAA8\uB378\uACFC \uCC38\uC870 \uC74C\uC131 \uD30C\uC77C\uC744 \uD655\uC778\uD574 \uC8FC\uC138\uC694.','Dain’s voice engine is not ready. Check the local Qwen3-TTS model and private reference audio.'));
   if(err&&err.status===503 && /edge[-_ ]?tts/i.test(d)) return mmsg(T('이 PC에는 음성 합성(edge-tts)이 설치되어 있지 않습니다. 집 PC에서 pip install edge-tts 한 줄을 실행한 뒤 다시 시도해 주세요.','edge-tts is not installed on this PC. Run pip install edge-tts once on the PC, then try again.'));
   if(err&&err.status===503) return mmsg(T('MuseTalk 워커(포트 8902)가 꺼져 있습니다. 집 PC에서 musetalk_service.py를 실행해 주세요.','The MuseTalk worker (port 8902) is not running. Start musetalk_service.py on the PC.'));
   if(err&&err.status===422) return mmsg(T('대본이나 목소리 입력이 올바르지 않습니다: ','Invalid script or voice: ')+d);
@@ -694,13 +718,19 @@ function makeTTS(forPreview){
   if(!v){ mmsg(T('목소리 목록을 아직 불러오지 못했습니다.','The voice list is not loaded yet.')); return Promise.reject({handled:true}); }
   $('mtl-tts-state').textContent=T('음성 만드는 중…','Making voice…');
   var srv=ttsServer(), tries=[];
-  if(srv){ /* engine server (Render): works on the public page with the home PC off */
-    var h={'Content-Type':'application/json'}; if(srv.token) h['Authorization']='Bearer '+srv.token;
-    tries.push(function(){ return ttsFetchBlob(srv.base+'/v1/tts',{method:'POST',headers:h,body:JSON.stringify({script:script,voice:v.voice,rate:v.rate,pitch:v.pitch,preset:v.id})}); });
-  }
-  if(LIVE){ /* local run_demo.py relay to the MuseTalk worker */
-    tries.push(function(){ var fd=new FormData(); fd.append('script',script); fd.append('voice',v.voice); fd.append('rate',v.rate); fd.append('pitch',v.pitch); fd.append('preset',v.id);
+  if(v.clone_engine==='qwen3_tts'){
+    if(!LIVE) return Promise.reject({status:503,detail:'Qwen3-TTS clone voice is available only in the local PC studio.'});
+    tries.push(function(){ var fd=new FormData(); fd.append('script',script); fd.append('preset',v.id);
       return ttsFetchBlob('/__musetalk/tts',{method:'POST',headers:{'X-Ais-Demo':'1'},body:fd}); });
+  } else {
+    if(srv){ /* engine server (Render): works on the public page with the home PC off */
+      var h={'Content-Type':'application/json'}; if(srv.token) h['Authorization']='Bearer '+srv.token;
+      tries.push(function(){ return ttsFetchBlob(srv.base+'/v1/tts',{method:'POST',headers:h,body:JSON.stringify({script:script,voice:v.voice,rate:v.rate,pitch:v.pitch,preset:v.id})}); });
+    }
+    if(LIVE){ /* local run_demo.py relay to the MuseTalk worker */
+      tries.push(function(){ var fd=new FormData(); fd.append('script',script); fd.append('voice',v.voice); fd.append('rate',v.rate); fd.append('pitch',v.pitch); fd.append('preset',v.id);
+        return ttsFetchBlob('/__musetalk/tts',{method:'POST',headers:{'X-Ais-Demo':'1'},body:fd}); });
+    }
   }
   var chain=Promise.reject({status:0,detail:'no tts server'});
   tries.forEach(function(t){ chain=chain.catch(function(){ return t(); }); });

@@ -816,6 +816,32 @@ def test_tts_returns_audio_mpeg_with_voice_rate_pitch(service, tmp_path):
     assert not worker.jobs          # TTS never touches the GPU job queue
 
 
+def test_dain_preset_uses_private_qwen_clone_runner(service, tmp_path):
+    calls = []
+    def clone_runner(script, out_path):
+        calls.append(script)
+        Path(out_path).write_bytes(FAKE_MP3)
+    worker = _tts_worker(service, tmp_path, None, qwen_clone_runner=clone_runner)
+    with _Server(service, worker) as srv:
+        status, headers, data = _post_tts(srv.base, {
+            "script": "\uC548\uB155\uD558\uC138\uC694. \uB2E4\uC778\uC785\uB2C8\uB2E4. \uC624\uB298\uB3C4 \uC88B\uC740 \uD558\uB8E8 \uBCF4\uB0B4\uC138\uC694.", "preset": "dain"
+        })
+    assert status == 200 and data == FAKE_MP3
+    assert headers.get("Content-Type") == "audio/mpeg"
+    assert calls == ["\uC548\uB155\uD558\uC138\uC694. \uB2E4\uC778\uC785\uB2C8\uB2E4. \uC624\uB298\uB3C4 \uC88B\uC740 \uD558\uB8E8 \uBCF4\uB0B4\uC138\uC694."]
+
+
+def test_dain_clone_does_not_fall_back_to_generic_voice_when_unconfigured(service, tmp_path, monkeypatch):
+    monkeypatch.setattr(service, "qwen_tts_available", lambda: False)
+    worker = _tts_worker(service, tmp_path, None)
+    with _Server(service, worker) as srv:
+        status, _headers, raw = _post_tts(srv.base, {
+            "script": "\uC548\uB155\uD558\uC138\uC694. \uB2E4\uC778\uC785\uB2C8\uB2E4.", "preset": "dain"
+        })
+    assert status == 503
+    assert "Qwen3-TTS clone engine" in json.loads(raw)["detail"]
+
+
 def test_tts_defaults_and_normalises_rate_and_pitch(service, tmp_path):
     calls = []
     worker = _tts_worker(service, tmp_path, _fake_tts(calls))
@@ -956,7 +982,8 @@ def test_voice_presets_are_real_edge_tts_voices_and_match_the_site_manifest(serv
         for key in ("name", "tone", "desc"):
             assert p[key]["ko"] and p[key]["en"]
     by_id = {p["id"]: p for p in presets}
-    # the four Korean female presets are four DIFFERENT Supertonic voices, not one SunHiNeural shaped four ways
+    assert by_id["dain"]["clone_engine"] == "qwen3_tts"
+    # Hosted compatibility retains Supertonic metadata; local Dain synthesis overrides it with Qwen3-TTS cloning.
     assert [by_id[i]["style"] for i in ("seoa", "dain", "yujin", "dana")] == ["F3", "F2", "F4", "F5"]
     assert all(by_id[i]["engine"] == "supertonic" for i in ("seoa", "dain", "yujin", "dana"))
     assert len({by_id[i]["timbre"] for i in ("dain", "yujin", "dana")}) == 3  # fallback formant shifts differ too
@@ -1275,7 +1302,10 @@ def test_pages_wire_instant_voice_sample_preview_without_the_worker(path, lang, 
     assert "var src=v.sample?assetUrl(v.sample):('/assets/announcers/samples/'+v.id+'.mp3');" in script
     preview_fn = script[script.index("function togglePreview(v){"):script.index("$('mtl-pv-audio').onended=")]
     assert "a.src=src;" in preview_fn and "a.play()" in preview_fn
-    assert "fetch(" not in preview_fn and "__musetalk" not in preview_fn and "edge-tts" not in preview_fn
+    # Generic voices still play static samples without a worker; Dain alone generates its private clone locally.
+    assert "if(v.clone_engine==='qwen3_tts')" in preview_fn
+    assert "if(!LIVE)" in preview_fn and "ttsFetchBlob('/__musetalk/tts'" in preview_fn
+    assert "a.src=src;" in preview_fn and "a.play()" in preview_fn
     # one audio element = only one sample at a time; switching stops the previous one; the end resets the label
     assert "if(pvId===v.id){ stopPreview(); return; }" in preview_fn and "stopPreview();" in preview_fn
     assert "function stopPreview(){ var a=$('mtl-pv-audio'); if(a){ try{a.pause()}catch(e){} } if(pvId!==null){ pvId=null; syncPreview(); } }" in script
