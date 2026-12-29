@@ -1,7 +1,7 @@
 {
   "version": 1,
   "updated": "2026-12-29",
-  "note": "Dain: slow, unhurried, calm presenter tone (Supertonic 3 F2, -12% speed) on the hosted endpoint. The local PC worker speaks the clone_engine presets (Dain, Seoa, Yujin, Dana, Yurim, Hayeon, Doyun) with private CosyVoice 3 reference clones (clone_engine=qwen3_tts is the flag name the page checks); the reference audio is git-ignored and the hosted endpoint never exposes it.",
+  "note": "Dain: slow, unhurried, calm presenter tone (Supertonic 3 F2, -12% speed) on the hosted endpoint. Seorin: calm news/weather anchor (Supertonic 3 F3, -4% speed, -1Hz edge fallback) on the hosted endpoint; the local PC speaks Seorin with a private CosyVoice 3 reference clone (private_assets/voices/seorin/reference_cosy.wav + reference_cosy.txt). The local PC worker speaks the clone_engine presets (Seoa, Dain, Yujin, Dana, Yurim, Hayeon, Seorin, Doyun) with private CosyVoice 3 reference clones (clone_engine=qwen3_tts is the flag name the page checks); the reference audio is git-ignored and the hosted endpoint never exposes it.",
   "presets": [
     {
       "id": "seoa",
@@ -151,6 +151,31 @@
       "engine": "supertonic",
       "clone_engine": "qwen3_tts",
       "style": "F2",
+      "timbre": 1.0
+    },
+    {
+      "id": "seorin",
+      "name": {
+        "ko": "서린",
+        "en": "Seorin"
+      },
+      "gender": "f",
+      "lang": "ko",
+      "tone": {
+        "ko": "차분한 뉴스·날씨 앵커",
+        "en": "Calm news · weather anchor"
+      },
+      "desc": {
+        "ko": "차분하고 단정하게 — 뉴스·날씨 전달에",
+        "en": "Calm and composed — for news and weather delivery"
+      },
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "-4%",
+      "pitch": "-1Hz",
+      "sample": "/assets/announcers/samples/seorin.mp3.b64",
+      "engine": "supertonic",
+      "clone_engine": "qwen3_tts",
+      "style": "F3",
       "timbre": 1.0
     },
     {

@@ -7,13 +7,14 @@ no per-call cost: edge-tts is the open-source client for Microsoft Edge neural v
 used by tools/local_musetalk/musetalk_service.py. The script text is sent to that voice service
 to be spoken; it is not stored here.
 
-The four Korean female presets (seoa/dain/yujin/dana) are four DIFFERENT Supertonic 3 voices
-(F3/F2/F4/F5; free, offline, CPU) because edge-tts offers only one Korean female voice. When Supertonic is
+The Korean female presets (seoa/dain/yujin/dana/yurim/hayeon/seorin) use the five Supertonic 3 female
+styles F1-F5 (free, offline, CPU; seorin shares F3 at a slower -4% rate with a -1Hz edge fallback) because
+edge-tts offers only one Korean female voice. When Supertonic is
 missing, fails or is too slow, they are spoken by plain edge-tts with their rate/pitch only: no formant
 (timbre) shift, which distorted the voice. The X-TTS-Engine header says which path made the audio.
 
 Safety: same bearer token as the other /v1 routes (an open TTS proxy would be abused), a voice
-allowlist (the 15 announcer presets in site/assets/announcers/voices.json), clamped rate/pitch,
+allowlist (the announcer presets in site/assets/announcers/voices.json), clamped rate/pitch,
 a 2000-character script cap, and a per-user rate limit (``TTS_RATE_PER_MINUTE``, default 20).
 When edge-tts is not installed the endpoint answers 503 TTS_UNAVAILABLE and the page falls back
 to the browser's built-in voice for listening only.
@@ -60,6 +61,7 @@ PRESETS = {
     "dana": ("ko-KR-SunHiNeural", "-6%", "-2Hz", "supertonic", "F5"),
     "yurim": ("ko-KR-SunHiNeural", "+0%", "+0Hz", "supertonic", "F1"),
     "hayeon": ("ko-KR-SunHiNeural", "+6%", "+1Hz", "supertonic", "F2"),
+    "seorin": ("ko-KR-SunHiNeural", "-4%", "-1Hz", "supertonic", "F3"),
     "doyun": ("ko-KR-InJoonNeural", "+0%", "+0Hz", "edge", ""),
     "siu": ("ko-KR-InJoonNeural", "+14%", "+2Hz", "edge", ""),
     "minjae": ("ko-KR-InJoonNeural", "-6%", "-3Hz", "edge", ""),
