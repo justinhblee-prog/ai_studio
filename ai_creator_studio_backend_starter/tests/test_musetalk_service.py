@@ -1803,7 +1803,8 @@ def test_front_loops_full_studio_16x9_breathe_blink_with_steady_head_and_hands()
         "cg10_front": dict(eye=(16, 22, 71, 87), head=(5, 13, 70, 88), chest=(45, 60, 68, 92), mouth=(26, 30, 75, 85), hands=(77, 86, 61, 95)),
         "cg12_front": dict(eye=(22, 27, 72, 87), head=(9, 18, 70, 92), chest=(52, 64, 72, 92), mouth=(29, 33, 74, 87), hands=(79, 86, 67, 87)),
         "cg13_front": dict(eye=(21, 27, 74, 90), head=(9, 17, 70, 92), chest=(45, 60, 68, 92), mouth=(32, 35, 75, 86), hands=(76, 86, 67, 95)),
-        "cg14_front": dict(eye=(23, 28, 75, 92), head=(7, 17, 76, 94), chest=(48, 60, 68, 92), mouth=(35, 39, 77, 89), hands=(74, 81, 67, 107)),
+        # 2026-12-29: 유림 정면 루프를 정면 5인 평균 높이(정수리·눈·어깨·책상/손)에 맞춰 재구도 → 밴드를 새 구도에서 재측정
+        "cg14_front": dict(eye=(20, 25, 75, 89), head=(6, 15, 75, 90), chest=(52, 65, 68, 90), mouth=(29, 33, 76, 86), hands=(76, 84, 66, 95)),
     }
     blink_frames = set(list(range(45, 52)) + list(range(141, 148)))
     W, H = 160, 90
