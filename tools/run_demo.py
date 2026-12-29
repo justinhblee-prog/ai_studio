@@ -335,7 +335,8 @@ class H(http.server.SimpleHTTPRequestHandler):
         X-Ais-Demo: 1 header is required on every POST, and the worker's local token never leaves this relay.
         """
         tail = self.path.split("?")[0][len("/__musetalk"):]
-        if not (tail == "/health" or tail == "/jobs" or tail == "/tts" or re.fullmatch(r"/jobs/[0-9a-f]{32}(/output)?", tail)):
+        if not (tail == "/health" or tail == "/jobs" or tail == "/tts" or tail == "/library"
+                or re.fullmatch(r"/(jobs|library)/[0-9a-f]{32}(/output|/subtitles)?", tail) and not (tail.startswith("/library/") and tail.endswith("/output"))):
             return self._json(404, {"detail": "not found"})
         if method == "GET" and tail == "/tts":
             return self._json(404, {"detail": "not found"})

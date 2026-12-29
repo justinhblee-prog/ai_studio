@@ -58,6 +58,8 @@ PRESETS = {
     "dain": ("ko-KR-SunHiNeural", "-12%", "+0Hz", "supertonic", "F2"),
     "yujin": ("ko-KR-SunHiNeural", "+18%", "+2Hz", "supertonic", "F4"),
     "dana": ("ko-KR-SunHiNeural", "-6%", "-2Hz", "supertonic", "F5"),
+    "yurim": ("ko-KR-SunHiNeural", "+0%", "+0Hz", "supertonic", "F1"),
+    "hayeon": ("ko-KR-SunHiNeural", "+6%", "+1Hz", "supertonic", "F2"),
     "doyun": ("ko-KR-InJoonNeural", "+0%", "+0Hz", "edge", ""),
     "siu": ("ko-KR-InJoonNeural", "+14%", "+2Hz", "edge", ""),
     "minjae": ("ko-KR-InJoonNeural", "-6%", "-3Hz", "edge", ""),

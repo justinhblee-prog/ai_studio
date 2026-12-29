@@ -76,7 +76,7 @@
 #lipsync #mtl-c1 #mtl-pv>*{display:block;width:100%;height:auto;max-width:100%;max-height:300px;object-fit:contain;border-radius:12px;margin:0 auto}
 #lipsync #mtl-c1 .mtl-ann{grid-template-columns:repeat(auto-fill,minmax(104px,1fr));max-height:218px;overflow-y:auto;padding:2px}
 #lipsync #mtl-c1 .mtl-annmeta small{display:none}
-#lipsync #mtl-ttspane:not(.vopen)>#mtl-vfilt,#lipsync #mtl-ttspane:not(.vopen)>#mtl-vlist{display:none}
+
 #lipsync .mtl-grid>.mtl-card:nth-child(2){display:flex;flex-direction:column}
 #lipsync .mtl-grid>.mtl-card:nth-child(2)>#mtl-ttspane{flex:1 1 auto;display:flex;flex-direction:column;min-height:0}
 #lipsync #mtl-ttspane[hidden]{display:none}
@@ -91,6 +91,7 @@
 @media(min-width:1200px){#lipsync #mtl-c3{position:sticky;top:76px}}
 @media(max-width:1199px){#lipsync .mtl-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#lipsync #mtl-c3{grid-column:1/-1}}
 @media(max-width:900px){#lipsync .mtl-grid{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:901px) and (max-width:1199px){#lipsync #mtl-c1{display:flex;flex-direction:column}#lipsync #mtl-c1 #mtl-libpane:not([hidden]){display:flex;flex-direction:column;flex:1;min-height:0}#lipsync #mtl-c1 #mtl-ann{flex:1 1 0;min-height:200px;max-height:none;align-content:start;grid-auto-rows:max-content}}
 /* the three columns share one top and bottom line; the announcer list and result box take the spare height */
 @media(min-width:1200px){#lipsync .mtl-grid{align-items:stretch}
 #lipsync .mtl-grid>.mtl-card{min-height:800px}
@@ -139,7 +140,28 @@ body.mtl-fit #aisCmd .cm-ex{display:none}
 .vtabs-wrap .fox-toggle{position:fixed;right:16px;bottom:18px;z-index:9990;box-shadow:0 6px 18px rgba(40,25,100,.22)}
 .vtabs-wrap .fox-toggle[aria-pressed="true"]{right:150px}
 @media(max-width:1199px){.vtabs-wrap .fox-toggle{bottom:96px}}
-@media(min-width:1200px) and (max-height:940px){#lipsync #mtl-c2:has(#mtl-tts-audio:not([hidden])) #mtl-script{height:52px;min-height:52px}}</style>
+@media(min-width:1200px) and (max-height:940px){#lipsync #mtl-c2:has(#mtl-tts-audio:not([hidden])) #mtl-script{height:52px;min-height:52px}}
+/* layout tidy: announcer title row (name + clear link), original voice collapse, settings + make button at the bottom of column 2 */
+#lipsync #mtl-c1 .mtl-picked-meta{display:none}
+#lipsync #mtl-c1 h3.mtl-h1{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px}
+#lipsync #mtl-h1n{color:var(--violet);font-weight:800}
+#lipsync #mtl-h1n:not(:empty)::before{content:" ("}
+#lipsync #mtl-h1n:not(:empty)::after{content:")"}
+#lipsync #mtl-clear2{min-height:28px;padding:0 10px;font-size:12px;flex:none}
+#lipsync #mtl-cnt{margin-left:auto;font-size:11.5px;color:var(--muted);white-space:nowrap}
+#lipsync #mtl-c2 .mtl-tabs #mtl-atab-tts,#lipsync #mtl-c2 .mtl-tabs #mtl-atab-file{padding:7px 22px}
+#lipsync #mtl-c2 .mtl-opts{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:8px;margin-bottom:4px}
+#lipsync #mtl-c2 .mtl-opts label{display:flex;flex-direction:column;align-items:stretch;gap:2px}
+#lipsync #mtl-c2 .mtl-opts select{width:100%;min-width:0;font-size:12.5px}
+#lipsync #mtl-c2 .mtl-mk{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin:auto 0 6px;padding-top:8px}
+#lipsync #mtl-c2 #mtl-go{width:100%;min-height:46px;font-size:15px;font-weight:800;justify-content:center;text-align:center}
+#lipsync #mtl-c2 #mtl-state{align-self:center}
+@media(max-width:480px){#lipsync #mtl-c2 .mtl-opts{grid-template-columns:minmax(0,1fr)}}
+#lipsync #mtl-ttspane:not(.vopen)>#mtl-vfilt,#lipsync #mtl-ttspane:not(.vopen)>#mtl-vlist{display:none}
+@media(min-width:1200px){#lipsync #mtl-c2 #mtl-vlist,#lipsync #mtl-c2 #mtl-vfilt,#lipsync #mtl-c2 .mtl-vsel{flex:none}#lipsync #mtl-c2 #mtl-ttspane{flex:1 0 auto}}
+#lipsync #mtl-c2 #mtl-script{flex:1 1 auto;height:auto;min-height:110px}
+@media(min-width:1200px) and (max-width:1439px){#lipsync .mtl-grid{grid-template-columns:minmax(0,.95fr) minmax(0,1.4fr) minmax(0,.75fr)}}
+</style>
 <body data-app="1"><script>/*v149 깜빡임 방지*/try{if(localStorage.getItem('ais_session'))document.body.classList.add('wide','fs','fs-pending')}catch(e){}setTimeout(function(){document.body.classList.remove('fs-pending')},2500);</script>
 <a class="skip" href="#main">Skip to content</a>
 <header class="nav"><div class="wrap nav-in">
@@ -194,7 +216,7 @@ body.mtl-fit #aisCmd .cm-ex{display:none}
  </div>
  <div class="mtl-grid">
   <div class="mtl-card" id="mtl-c1">
-   <h3>1 · Announcer</h3>
+   <h3 class="mtl-h1"><span>1 · Announcer<span id="mtl-h1n"></span></span><button class="btn btn-ghost sm" id="mtl-clear2" type="button" hidden>Clear selection</button></h3>
     <div class="mtl-picked" id="mtl-picked" hidden>
     <div id="mtl-pv"></div>
     <div class="mtl-picked-meta"><b id="mtl-name">—</b><span class="pill" id="mtl-kind"></span><span><button class="btn btn-ghost sm" id="mtl-clear" type="button">Clear selection</button></span></div>
@@ -222,10 +244,10 @@ body.mtl-fit #aisCmd .cm-ex{display:none}
    </div>
   </div>
   <div class="mtl-card" id="mtl-c2">
-   <h3>2 · Voice and settings</h3>
+   <h3>2 · Voice</h3>
    <div class="mtl-tabs" role="tablist" aria-label="Voice input">
-    <button type="button" id="mtl-atab-tts" class="chip" aria-pressed="true"><span class="at-m">Script to voice</span><span class="at-s">(TTS)</span></button>
-    <button type="button" id="mtl-atab-file" class="chip" aria-pressed="false"><span class="at-m">Upload an audio file</span><span class="at-s">(.wav / .mp3)</span></button>
+    <button type="button" id="mtl-atab-tts" class="chip" aria-pressed="true"><span class="at-m">Script → voice</span><span class="at-s">TTS</span></button>
+    <button type="button" id="mtl-atab-file" class="chip" aria-pressed="false"><span class="at-m">Upload audio</span><span class="at-s">.wav · .mp3</span></button>
    </div>
    <div id="mtl-ttspane">
     <div class="mtl-vfilt" id="mtl-vfilt" role="group" aria-label="Voice categories"></div>
@@ -235,7 +257,7 @@ body.mtl-fit #aisCmd .cm-ex{display:none}
     <textarea id="mtl-script" class="wide" rows="4" maxlength="2000" placeholder="Type your script. e.g. Hello, and welcome to today's news. Here is our first story…"></textarea>
     <div class="row">
      <button class="btn btn-ghost sm" id="mtl-tts-mk" type="button">Listen first (TTS)</button>
-     <span class="pill" id="mtl-tts-state">Idle</span>
+     <span class="pill" id="mtl-tts-state">Idle</span><span class="fine" id="mtl-cnt"></span>
     </div>
     <audio id="mtl-tts-audio" controls hidden></audio>
     <p class="fine" id="mtl-tts-info">Listen first, or press <b>Create lip-sync video</b> below and the script is turned into a voice and continued straight into lip-sync. 10–30 s of speech (about 150–400 characters) is recommended.</p>
@@ -248,28 +270,31 @@ body.mtl-fit #aisCmd .cm-ex{display:none}
     </div>
     <p class="fine">The mouth follows the speech length. <b>.wav</b> or <b>.mp3</b> · 10–30 s recommended · up to 40MB</p>
    </div>
-   <h3>3 · Settings</h3>
+     <h3>3 · Settings</h3>
    <div class="mtl-opts">
     <label class="fld">Still-photo FPS <select id="mtl-fps"><option value="25" selected>25 (recommended)</option><option value="30">30</option><option value="24">24</option></select></label>
-    <label class="fld">Video quality <select id="mtl-bitrate"><option value="" selected>Auto (source quality)</option><option value="6M">High · 6 Mbps</option><option value="4M">Standard · 4 Mbps</option><option value="2M">Light · 2 Mbps</option></select></label>
+    <label class="fld">Video quality <select id="mtl-bitrate"><option value="" selected>Auto (source quality)</option><option value="6M">High · 6 Mbps</option><option value="4M">Standard · 4 Mbps</option><option value="2M">Light · 2 Mbps</option></select></label><label class="fld"><span><input type="checkbox" id="mtl-srt" checked> Also make a subtitle file (SRT)</span><small class="fine">The video stays without subtitles; the SRT is saved as its pair (script-made voice only)</small></label>
    </div>
    <p class="fine">A loop video keeps its own frame rate.</p>
-   <div class="row"><button class="btn btn-primary" id="mtl-go" type="button" style="color:var(--violet-ink)">Create lip-sync video</button><span class="pill" id="mtl-state">Idle</span></div>
+   <div class="mtl-mk"><button class="btn btn-primary" id="mtl-go" type="button" style="color:var(--violet-ink)">Create lip-sync video</button><span class="pill" id="mtl-state">Idle</span></div>
    <div class="mtl-prog" id="mtl-progwrap" hidden><div class="mtl-bar"><i id="mtl-bar"></i></div><span class="fine" id="mtl-progtxt">0%</span></div>
    <p class="msg" id="mtl-msg" role="status"></p>
   </div>
    <div class="mtl-card" id="mtl-c3">
-    <h3>Result</h3>
+    <h3 style="display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:30px"><span>Result</span><button class="btn btn-ghost sm" id="mtl-histbtn" type="button">Load</button></h3>
+   <div id="mtl-hist" hidden style="margin-top:14px"><h4 class="mtl-subh">Recent videos <span class="fine">(kept on this PC for 30 days)</span></h4><div id="mtl-histlist"></div></div>
     <video id="mtl-out" controls playsinline hidden style="max-width:100%;border-radius:14px;background:#000"></video>
+    <div id="mtl-cap" hidden aria-hidden="true" style="margin-top:8px;padding:8px 12px;border-radius:10px;background:#000;color:#fff;text-align:center;font-weight:700;min-height:2.6em;line-height:1.4"></div>
     <div class="mtl-empty">Your video will appear here</div>
-   <div class="row" id="mtl-actions" hidden><button class="btn btn-primary sm" id="mtl-dl" type="button" style="color:var(--violet-ink)">Download MP4</button><button class="btn btn-ghost sm" id="mtl-save" type="button">Save poster to library</button></div>
+   <div class="row" id="mtl-actions" hidden><button class="btn btn-primary sm" id="mtl-dl" type="button" style="color:var(--violet-ink)">Download MP4</button><button class="btn btn-ghost sm" id="mtl-srtdl" type="button" hidden>Download SRT</button><button class="btn btn-ghost sm" id="mtl-cuebtn" type="button" hidden>Show subtitles</button><button class="btn btn-ghost sm" id="mtl-save" type="button">Save poster to library</button></div>
+   <div id="mtl-cues" hidden style="margin-top:10px"><div id="mtl-cuelist" style="max-height:180px;overflow-y:auto;padding:2px"></div></div>
   </div>
  </div>
  <div class="mtl-notes">
   <div data-ais-engine-conn></div>
   <p class="fine"><b>Good to know —</b> With a still photo alone only the mouth moves: head, blink and hands stay frozen. To look alive, use a <b>5–10 s loop video with natural eye, head and hand motion</b>: that motion stays and only the mouth is re-drawn to the voice (loop video recommended · the <b>Seoa 3D</b> card in the library is a loop video).</p>
-  <p class="fine"><b>Voice —</b> Script to voice uses Microsoft Edge neural voices (edge-tts). Connect the engine server (Render) and the server makes the voice file, so listening works with the home PC off. The four Korean female presets (Seoa/Dain/Yujin/Dana) are four different Supertonic 3 voices (F3/F2/F4/F5). For the home-PC worker, install one line: <span class="mtl-code">C:\dev\seoa_musetalk\venv\Scripts\python.exe -m pip install supertonic edge-tts</span> (first run downloads the ~400 MB model; before that a timbre shift keeps them distinct.)</p>
-  <p class="fine"><b>License —</b> MuseTalk 1.5: code MIT · its model weights were trained on HDTF + a private dataset, so confirm the licence before commercial use (NOTICE 2 · TMElyralab/MuseTalk #431 · the face-parsing weights were trained on CelebAMask-HQ, non-commercial research only).</p>
+  <p class="fine"><b>Voice —</b> When you make script-to-voice on the home PC, Seoa, Dain, Yujin, Dana, Yurim, Hayeon and Doyun are all read as <b>CosyVoice 3 reference-voice clones</b>. The reference recordings stay on this PC and never go to the site or the engine server, and these voices are made only while the home-PC worker is running. Connect the engine server (Render) and you can listen with the home PC off, but it then reads with substitute voices (Supertonic 3 / edge-tts), not clones. For the substitute voices, install one line: <span class="mtl-code">C:\dev\seoa_musetalk\venv\Scripts\python.exe -m pip install supertonic edge-tts</span> (first run downloads the ~400 MB model).</p>
+  <p class="fine"><b>License —</b> MuseTalk 1.5: code MIT · its model weights were trained on HDTF + a private dataset, so confirm the licence before commercial use (NOTICE 2 · TMElyralab/MuseTalk #431 · the face-parsing weights were trained on CelebAMask-HQ, non-commercial research only). CosyVoice 3 (Fun-CosyVoice3-0.5B): Apache-2.0. The reference recordings are private files, not committed to the repository; the operator is responsible for the right to use each voice.</p>
   <p class="fine" id="mtl-off" hidden>Creating the lip-sync video works when the home PC runs the local demo server (<code>run_demo.py</code>) and the MuseTalk worker (port 8902). Listening to the voice first works without the PC once the engine server is connected; without a connection your browser voice reads the script (not saved as a file). One line: <span class="mtl-code">C:\dev\seoa_musetalk\venv\Scripts\python.exe tools\local_musetalk\musetalk_service.py</span></p>
  </div>
 </div>
@@ -351,22 +376,38 @@ all();tog('model-02');setTimeout(function(){tog('card-tryon')},300);setTimeout(f
 </div>
 <p>People and character images are AI-generated. Terms and privacy policy will be finalized after legal review.</p></div></footer>
 <script id="mtl-3col-js">(function(){var $=function(i){return document.getElementById(i)},pane=$('mtl-ttspane'),vb=$('mtl-vchange');
-function voices(o){pane.classList.toggle('vopen',o);vb.setAttribute('aria-expanded',o)}
+function voices(o){pane.classList.toggle('vopen',o);vb.setAttribute('aria-expanded',o);try{var q=JSON.parse(sessionStorage.getItem('ais_vid_sel_v1')||'{}')||{};q.vopen=!!o;sessionStorage.setItem('ais_vid_sel_v1',JSON.stringify(q))}catch(_e){}}
 vb.onclick=function(){voices(!pane.classList.contains('vopen'))};
 $('mtl-vlist').addEventListener('click',function(e){if(e.detail&&!e.target.closest('.mtl-vplay'))voices(false)});
+var h1n=$('mtl-h1n'),pk=$('mtl-picked'),nm=$('mtl-name'),c2b=$('mtl-clear2'),pvb=$('mtl-pv');
+function syncPick(){var on=!pk.hidden;c2b.hidden=!on;h1n.textContent=on?(nm.textContent||''):'';}
+c2b.onclick=function(){$('mtl-clear').click()};
+if(window.MutationObserver){var mo=new MutationObserver(syncPick);mo.observe(pk,{attributes:true,attributeFilter:['hidden']});mo.observe(nm,{childList:true,characterData:true,subtree:true});mo.observe(pvb,{childList:true})}syncPick();
+var sc=$('mtl-script'),cnt=$('mtl-cnt');
+function syncCnt(){var n=(sc.value||'').length,s=Math.ceil(n/14);cnt.textContent=n+' / 2000 chars'+(n?' · est. ~'+s+' s':'')}
+sc.addEventListener('input',syncCnt);syncCnt();
 })();</script>
 <script id="mtl-fit-js">(function(){var sec=document.getElementById('lipsync'),grid=sec.querySelector('.mtl-grid');
 function fit(){var on=grid.getClientRects().length>0;document.body.classList.toggle('mtl-fit',on);if(!on)return;
 var top=grid.getBoundingClientRect().top+window.scrollY,h=Math.max(560,window.innerHeight-top-86);
 if(grid.style.getPropertyValue('--mtl-h')!==h+'px')grid.style.setProperty('--mtl-h',h+'px')}
 window.addEventListener('resize',fit);window.addEventListener('load',fit);window.addEventListener('hashchange',function(){setTimeout(fit,50)});document.addEventListener('click',function(){setTimeout(fit,50)});setInterval(fit,1000);fit()})();</script>
+<script id="mtl-reload-reset">(function(){/* A reload (not a visit from another menu) starts the video studio from a clean page: no old script, choices or result. A video or voice still being made is kept. */
+try{
+var n=(performance.getEntriesByType&&performance.getEntriesByType('navigation')||[])[0],rl=n?n.type==='reload':!!(performance.navigation&&performance.navigation.type===1);
+if(!rl)return;
+function live(k,ms){try{var j=JSON.parse(localStorage.getItem(k)||'null');return !!(j&&(j.id||j.t)&&Date.now()-j.t<ms)}catch(e){return false}}
+if(live('ais_vid_job_v1',3600000)||live('ais_vid_run_v1',600000))return;
+localStorage.removeItem('ais_lipsync_draft');sessionStorage.removeItem('ais_vid_sel_v1');sessionStorage.removeItem('ais_vid_script_v1');
+window.__aisFresh=true;
+}catch(e){}})();</script>
 <script id="mtl-draft-js">(function(){/* keep the script, voice, announcer and settings when the person visits another menu */
 var KEY='ais_lipsync_draft',$=function(i){return document.getElementById(i)},d={};
 try{d=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(d))}catch(e){}}
 function field(id){var el=$(id);if(!el)return;if(d[id]!=null){el.value=d[id];el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}))}
 var on=function(){d[id]=el.value;save()};el.addEventListener('input',on);el.addEventListener('change',on)}
-field('mtl-script');Array.prototype.forEach.call(document.querySelectorAll('#mtl-c2 select[id]'),function(s){field(s.id)});
+field('mtl-script');Array.prototype.forEach.call(document.querySelectorAll('#mtl-c2 select[id],#mtl-c3 select[id]'),function(s){field(s.id)});
 function pick(list,sel,key){var box=$(list);if(!box)return;var want=d[key],tries=0;
 box.addEventListener('click',function(e){var c=e.target.closest(sel);if(c&&!e.target.closest('.mtl-vplay')&&e.isTrusted){want=null;d[key]=c.getAttribute(ATTR[key]);save()}},true);
 var t=setInterval(function(){if(++tries>60||!want)return clearInterval(t);var c=box.querySelector(sel+'['+ATTR[key]+'="'+CSS.escape(want)+'"]');if(c){c.click();want=null}},250)}
@@ -431,13 +472,16 @@ function L(o){return (o&&(o[KO?'ko':'en']||o.ko||o.en))||''}
 var LIVE=!!window.AIS_LIVE_CONFIG;
 if(!LIVE){ var off=$('mtl-off'); if(off) off.hidden=false; }
 
-var sel=null, audio=null, audioFrom='', audioKey='', ttsUrl=null, poll=null, jobId=null, jobT0=0, outUrl=null, outBlob=null, lastKind='image', busy=false, curFilter='model';
+var sel=null, audio=null, audioFrom='', audioKey='', ttsUrl=null, poll=null, jobId=null, jobT0=0, outUrl=null, outBlob=null, outSrt='', lastKind='image', busy=false, curFilter='model';
 var ANNS=[], VOICES=[], voiceId='seoa', vFilter='all', annErr='', rightsAuto=false;
 var EXT={'image/png':'.png','image/jpeg':'.jpg','image/webp':'.webp','image/bmp':'.bmp','video/mp4':'.mp4','video/quicktime':'.mov','video/webm':'.webm'};
 function extOf(name,type){var m=/\.([a-z0-9]+)$/i.exec(name||''); if(m) return '.'+m[1].toLowerCase(); return EXT[(type||'').toLowerCase()]||''}
 function kindOf(name,type){var e=extOf(name,type); if(/^\.(png|jpe?g|webp|bmp)$/.test(e)) return 'image'; if(/^\.(mp4|mov|webm|m4v)$/.test(e)) return 'video'; return ''}
 function mmsg(s){$('mtl-msg').textContent=s||''}
-var VJK='ais_vid_job_v1',VSK='ais_vid_script_v1';
+var VJK='ais_vid_job_v1',VSK='ais_vid_script_v1',SELK='ais_vid_sel_v1';
+/* the chosen announcer card, voice and open voice list survive a visit to another menu (this tab only) */
+function selSave(p){try{var o=JSON.parse(sessionStorage.getItem(SELK)||'{}')||{};for(var k in p)o[k]=p[k];sessionStorage.setItem(SELK,JSON.stringify(o))}catch(_e){}}
+function selGet(){try{return JSON.parse(sessionStorage.getItem(SELK)||'{}')||{}}catch(_e){return {}}}
 var RUNK='ais_vid_run_v1',_unl=false;window.addEventListener('pagehide',function(){_unl=true});
 function runSave(){try{localStorage.setItem(RUNK,JSON.stringify({t:Date.now()}))}catch(_e){}}
 function runClr(){try{localStorage.removeItem(RUNK)}catch(_e){}}
@@ -462,14 +506,14 @@ function tab(which){
   if(!lib && rightsAuto){ $('mtl-rights').checked=false; rightsAuto=false; }   /* an AI preset's auto check never covers the user's own upload */
   syncNeed();
 }
-$('mtl-tab-lib').onclick=function(){if(!busy)tab('lib')};
-$('mtl-tab-up').onclick=function(){if(!busy)tab('up')};
+$('mtl-tab-lib').onclick=function(){tab('lib')};
+$('mtl-tab-up').onclick=function(){tab('up')};
 $('mtl-rights').addEventListener('change',function(){rightsAuto=false; syncNeed();});
 function assetUrl(p){return /^\//.test(p)?p:'../'+p}
 function loadLib(){
-  fetch('../assets/announcers/announcers.json').then(function(r){if(!r.ok)throw new Error('HTTP '+r.status); return r.json()}).then(function(j){ANNS=((j&&j.items)||[]).filter(function(x){return !x.hidden;}); annErr=ANNS.length?'':T('아나운서 목록이 비어 있습니다.','The announcer list is empty.'); annPane();})
+  fetch('../assets/announcers/announcers.json').then(function(r){if(!r.ok)throw new Error('HTTP '+r.status); return r.json()}).then(function(j){ANNS=((j&&j.items)||[]).filter(function(x){return !x.hidden;}); annErr=ANNS.length?'':T('아나운서 목록이 비어 있습니다.','The announcer list is empty.'); annPane(); var _s=selGet(); if(_s.ann&&!sel){var _it=ANNS.filter(function(x){return x.id===_s.ann})[0]; if(_it) pickAnn(_it,true);}})
   .catch(function(){ANNS=[]; annErr=T('아나운서 목록을 불러오지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.','Could not load the announcer list. Refresh and try again.'); annPane();});
-  fetch('../assets/announcers/voices.json').then(function(r){if(!r.ok)throw new Error('HTTP '+r.status); return r.json()}).then(function(j){VOICES=(j&&j.presets)||[]; voicePane();})
+  fetch('../assets/announcers/voices.json').then(function(r){if(!r.ok)throw new Error('HTTP '+r.status); return r.json()}).then(function(j){VOICES=(j&&j.presets)||[]; var _v=selGet(); if(_v.voice&&VOICES.some(function(v){return v.id===_v.voice})) voiceId=_v.voice; voicePane(); if(_v.vopen){var _p=$('mtl-ttspane'); if(_p){_p.classList.add('vopen'); var _b=$('mtl-vchange'); if(_b)_b.setAttribute('aria-expanded','true');}}})
   .catch(function(){VOICES=[]; $('mtl-vcur').textContent=T('목소리 목록을 불러오지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.','Could not load the voice list. Refresh and try again.');});
 }
 function annPane(){
@@ -491,8 +535,7 @@ function annPane(){
   $('mtl-annnote').textContent = ANNS.length ? T('AI가 직접 만든 아나운서 자산이라 클릭 한 번이면 선택되고 권리 확인이 자동으로 채워집니다.','In-house AI-generated announcers: one click selects one and fills the rights check automatically.') : annErr;
 }
 function blobOf(url,wantType){return fetch(assetUrl(url)).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status); if(/\.b64$/.test(url)){return r.text().then(function(t){var bin=atob(t.replace(/\s+/g,''));var bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new Blob([bytes],{type:wantType})})} return r.blob()}).then(function(bl){return (bl.type||'').split(';')[0]===wantType?bl:new Blob([bl],{type:wantType})})}
-function pickAnn(it){
-  if(busy) return;
+function pickAnn(it,restore){
   mmsg('');
   var useLoop=!!it.loop;
   var first=useLoop?blobOf(it.loop,'video/mp4'):blobOf(it.image,'image/webp');
@@ -503,7 +546,7 @@ function pickAnn(it){
       .catch(function(){ mmsg(T('아나운서 이미지를 불러오지 못했습니다.','Could not load that announcer.')); });
     } else mmsg(T('아나운서 이미지를 불러오지 못했습니다.','Could not load that announcer.'));
   });
-  if(it.voice && VOICES.some(function(v){return v.id===it.voice})) setVoice(it.voice);
+  if(!restore && it.voice && VOICES.some(function(v){return v.id===it.voice})) setVoice(it.voice);
 }
 
 function libItems(){
@@ -520,7 +563,7 @@ function libPane(){
   var chips=$('mtl-chips'); chips.innerHTML='';
   [['model',T('모델 사진','Model photos')],['work',T('작업 결과','Work results')],['all',T('전체','All')]].forEach(function(q){
     var b=document.createElement('button'); b.type='button'; b.className='chip'; b.setAttribute('aria-pressed',curFilter===q[0]?'true':'false'); b.textContent=q[1];
-    b.onclick=function(){ if(busy)return; curFilter=q[0]; libPane(); };
+    b.onclick=function(){ curFilter=q[0]; libPane(); };
     chips.appendChild(b);
   });
   var w=$('mtl-lib'); w.innerHTML='';
@@ -536,7 +579,6 @@ function libPane(){
   });
 }
 function pickLib(x){
-  if(busy) return;
   var u=x.full||x.src;
   fetch(u).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.blob(); }).then(function(bl){
     var t=bl.type||'';
@@ -561,10 +603,11 @@ function setSel(blob,name,kind,label,libId,preset){
   else if(rightsAuto){ $('mtl-rights').checked=false; rightsAuto=false; }
   syncNeed();
   mmsg('');
-  libPane(); annPane();
+  selSave({ann:(preset&&preset.id)||''});
+  libPane(); annPane(); busyNote();
 }
-$('mtl-clear').onclick=function(){ if(busy)return; sel=null; $('mtl-picked').hidden=true; $('mtl-pv').innerHTML=''; $('mtl-fps').disabled=false; if(rightsAuto){$('mtl-rights').checked=false; rightsAuto=false;} syncNeed(); libPane(); annPane(); };
-$('mtl-pick').onclick=function(){ if(busy)return; if(!$('mtl-rights').checked){ syncNeed(); return mmsg(T('먼저 사진·영상 사용 허락 칸에 체크해 주세요.','Please check the permission box first.')); } $('mtl-file').click(); };
+$('mtl-clear').onclick=function(){ sel=null; selSave({ann:''}); $('mtl-picked').hidden=true; $('mtl-pv').innerHTML=''; $('mtl-fps').disabled=false; if(rightsAuto){$('mtl-rights').checked=false; rightsAuto=false;} syncNeed(); libPane(); annPane(); };
+$('mtl-pick').onclick=function(){ if(!$('mtl-rights').checked){ syncNeed(); return mmsg(T('먼저 사진·영상 사용 허락 칸에 체크해 주세요.','Please check the permission box first.')); } $('mtl-file').click(); };
 $('mtl-file').onchange=function(){
   var f=this.files&&this.files[0]; this.value=''; if(!f) return;
   if(!$('mtl-rights').checked) return mmsg(T('먼저 사진·영상 사용 허락 칸에 체크해 주세요.','Please check the permission box first.'));
@@ -582,28 +625,30 @@ function aTab(which){
   $('mtl-atab-file').setAttribute('aria-pressed',tts?'false':'true');
   $('mtl-ttspane').hidden=!tts;
   $('mtl-filepane').hidden=tts;
+  var _s=$('mtl-srt'); if(_s) _s.disabled=!tts;
 }
-$('mtl-atab-tts').onclick=function(){if(!busy)aTab('tts')};
-$('mtl-atab-file').onclick=function(){if(!busy)aTab('file')};
+$('mtl-atab-tts').onclick=function(){aTab('tts')};
+$('mtl-atab-file').onclick=function(){aTab('file')};
 var VF=[['all','전체','All'],['ko-f','한국어 여성','Korean female'],['ko-m','한국어 남성','Korean male'],['en','English','English']];
 function vTag(v){ return v.lang==='en' ? ('English · '+(v.gender==='f'?T('여성','female'):T('남성','male'))) : (v.gender==='f'?T('한국어 · 여성','Korean · female'):T('한국어 · 남성','Korean · male')); }
 function vMatch(v,f){ if(f==='all') return true; if(f==='en') return v.lang==='en'; if(f==='ko-f') return v.lang==='ko'&&v.gender==='f'; if(f==='ko-m') return v.lang==='ko'&&v.gender==='m'; return true; }
 function curVoice(){ for(var i=0;i<VOICES.length;i++) if(VOICES[i].id===voiceId) return VOICES[i]; return VOICES[0]||null; }
-function setVoice(id){ voiceId=id; voicePane(); }
+function busyNote(){ if(busy) mmsg(T('지금 만드는 영상은 이전 선택으로 진행 중입니다. 바꾼 선택은 다음 영상부터 적용됩니다.','The video being made keeps the earlier choice. Your new choice applies to the next video.')); }
+function setVoice(id){ voiceId=id; selSave({voice:id}); voicePane(); busyNote(); }
 function voicePane(){
   var f=$('mtl-vfilt'); f.innerHTML='';
-  VF.forEach(function(q){ var b=document.createElement('button'); b.type='button'; b.className='chip'; b.setAttribute('data-vf',q[0]); b.setAttribute('aria-pressed',vFilter===q[0]?'true':'false'); b.textContent=T(q[1],q[2])+(VOICES.length?' '+VOICES.filter(function(v){return vMatch(v,q[0])}).length:''); b.onclick=function(){ if(busy)return; vFilter=q[0]; voicePane(); }; f.appendChild(b); });
+  VF.forEach(function(q){ var b=document.createElement('button'); b.type='button'; b.className='chip'; b.setAttribute('data-vf',q[0]); b.setAttribute('aria-pressed',vFilter===q[0]?'true':'false'); b.textContent=T(q[1],q[2])+(VOICES.length?' '+VOICES.filter(function(v){return vMatch(v,q[0])}).length:''); b.onclick=function(){ vFilter=q[0]; voicePane(); }; f.appendChild(b); });
   var w=$('mtl-vlist'); w.innerHTML='';
   VOICES.filter(function(v){return vMatch(v,vFilter)}).forEach(function(v){
     var b=document.createElement('div'); b.className='mtl-vc'; b.setAttribute('role','radio'); b.setAttribute('tabindex','0'); b.setAttribute('data-vid',v.id); b.setAttribute('aria-checked',v.id===voiceId?'true':'false');
     var nm=document.createElement('b'); var vn=document.createElement('span'); vn.className='mtl-vname'; vn.textContent=L(v.name); nm.appendChild(vn); var vt=document.createElement('span'); vt.className='mtl-vtone'; vt.textContent=L(v.tone); nm.appendChild(vt); var tag=document.createElement('i'); tag.className='mtl-vtag'; tag.textContent=vTag(v); nm.appendChild(tag); b.appendChild(nm); b.title=L(v.name)+' — '+L(v.tone)+' · '+L(v.desc);
     var d=document.createElement('span'); d.className='mtl-vdesc'; d.textContent=L(v.desc); b.appendChild(d);
-    var sm=document.createElement('small'); sm.textContent=(v.clone_engine==='qwen3_tts'?T('\uCC38\uC870 \uC74C\uC131 \uBCF5\uC81C \u00B7 \uB85C\uCEEC','Reference voice clone \u00B7 local'):((v.engine==='supertonic'?('Supertonic '+v.style):v.voice)+' · '+v.rate+' · '+v.pitch)); b.appendChild(sm);
+    var sm=document.createElement('small'); sm.textContent=(v.clone_engine==='qwen3_tts'?'':((v.engine==='supertonic'?('Supertonic '+v.style):v.voice)+' · '+v.rate+' · '+v.pitch)); b.appendChild(sm);
     var pb=document.createElement('button'); pb.type='button'; pb.className='mtl-vplay'; pb.setAttribute('data-pvid',v.id); pb.setAttribute('aria-pressed','false'); pb.textContent=pvText(false); pb.title=T('이 목소리로 3~4초 샘플을 들어 봅니다','Play a 3–4 second sample of this voice');
     pb.onclick=function(ev){ ev.stopPropagation(); ev.preventDefault(); togglePreview(v); };
     b.appendChild(pb);
-    b.onclick=function(){ if(busy)return; setVoice(v.id); };
-    b.onkeydown=function(ev){ if(ev.target!==b) return; if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); if(!busy) setVoice(v.id); } };
+    b.onclick=function(){ setVoice(v.id); };
+    b.onkeydown=function(ev){ if(ev.target!==b) return; if(ev.key==='Enter'||ev.key===' '){ ev.preventDefault(); setVoice(v.id); } };
     w.appendChild(b);
   });
   syncPreview();
@@ -616,7 +661,7 @@ function voicePane(){
     add('span','vs-k',T('선택한 목소리','Selected voice'));
     add('b','vs-n',L(cur.name));
     add('span','vs-t',L(cur.tone));
-    add('span','vs-m',(cur.clone_engine==='qwen3_tts'?T('\uCC38\uC870 \uC74C\uC131 \uBCF5\uC81C \u00B7 \uB85C\uCEEC','Reference voice clone \u00B7 local'):((cur.engine==='supertonic'?('Supertonic '+cur.style):cur.voice)+' · '+cur.rate+' · '+cur.pitch)));
+    add('span','vs-m',(cur.clone_engine==='qwen3_tts'?'':((cur.engine==='supertonic'?('Supertonic '+cur.style):cur.voice)+' · '+cur.rate+' · '+cur.pitch)));
   }
 }
 /* voice sample preview: static /assets/announcers/samples/<id>.mp3 from voices.json "sample" (no PC worker, no edge-tts) */
@@ -639,21 +684,20 @@ function togglePreview(v){
   if(v.clone_engine==='qwen3_tts'){
     if(!LIVE){ mmsg(T('\uCC38\uC870 \uC74C\uC131\uC740 \uB85C\uCEEC PC\uC5D0\uC11C\uB9CC \uBBF8\uB9AC \uB4E4\uC744 \uC218 \uC788\uC2B5\uB2C8\uB2E4.','The reference voice clone is available only in the local PC studio.')); return; }
     pvId=v.id; syncPreview(); mmsg('');
-    var fd=new FormData(); fd.append('script','\uC548\uB155\uD558\uC138\uC694. \uB2E4\uC778\uC785\uB2C8\uB2E4. \uC624\uB298\uB3C4 \uC88B\uC740 \uD558\uB8E8 \uBCF4\uB0B4\uC138\uC694.'); fd.append('preset',v.id);
+    var fd=new FormData(); fd.append('script','\uC548\uB155\uD558\uC138\uC694. \uC624\uB298\uB3C4 \uC88B\uC740 \uD558\uB8E8 \uBCF4\uB0B4\uC138\uC694.'); fd.append('preset',v.id);
     ttsFetchBlob('/__musetalk/tts',{method:'POST',headers:{'X-Ais-Demo':'1'},body:fd})
       .then(function(bl){
         if(pvId!==v.id) return;
         /* Fetching a cloned voice takes several seconds, so Chrome may expire the
            original click's transient user activation before play(). Always expose
            native controls; autoplay is only a convenience, never the only path. */
-        a.pause(); a.hidden=false; a.controls=true; a.volume=1;
+        a.pause(); a.controls=true; a.volume=1;
         a.src=URL.createObjectURL(bl); a.load();
-        mmsg(T('다인 음성이 준비되었습니다. 아래 재생 버튼을 눌러 들어주세요.','Dain voice is ready. Press Play below to listen.'));
         var pr=a.play();
         if(pr&&pr.then) pr.then(function(){
-          if(pvId===v.id) mmsg(T('다인 음성을 재생하고 있습니다.','Playing Dain voice.'));
+          /* playing: nothing to show */
         }).catch(function(){
-          if(pvId===v.id) mmsg(T('음성 생성이 완료되었습니다. 아래 오디오의 재생 버튼을 눌러 들어주세요.','Voice generation is complete. Press the audio Play button below.'));
+          if(pvId===v.id){ a.hidden=false; mmsg(T('음성 생성이 완료되었습니다. 아래 오디오의 재생 버튼을 눌러 들어주세요.','Voice generation is complete. Press the audio Play button below.')); }
         });
       })
       .catch(function(){ if(pvId===v.id) previewFail(); });
@@ -682,7 +726,7 @@ function ttsKey(){ var v=curVoice(); return (($('mtl-script').value||'').trim())
 function ttsFail(err){
   $('mtl-tts-state').textContent=T('실패','Failed');
   var d=(err&&(err.detail||err.message))||'';
-  if(err&&err.status===503 && /Qwen3-TTS/i.test(d)) return mmsg(T('\uB2E4\uC778 \uC74C\uC131 \uC5D4\uC9C4\uC774 \uC900\uBE44\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uB85C\uCEEC Qwen3-TTS \uBAA8\uB378\uACFC \uCC38\uC870 \uC74C\uC131 \uD30C\uC77C\uC744 \uD655\uC778\uD574 \uC8FC\uC138\uC694.','Dain’s voice engine is not ready. Check the local Qwen3-TTS model and private reference audio.'));
+  if(err&&err.status===503 && /Qwen3-TTS|CosyVoice/i.test(d)) return mmsg(T('\uC74C\uC131 \uC5D4\uC9C4\uC774 \uC900\uBE44\uB418\uC9C0 \uC54A\uC558\uC2B5\uB2C8\uB2E4. \uB85C\uCEEC CosyVoice 3 \uBAA8\uB378\uACFC \uCC38\uC870 \uC74C\uC131 \uD30C\uC77C\uC744 \uD655\uC778\uD574 \uC8FC\uC138\uC694.','The voice engine is not ready. Check the local CosyVoice 3 model and private reference audio.'));
   if(err&&err.status===503 && /edge[-_ ]?tts/i.test(d)) return mmsg(T('이 PC에는 음성 합성(edge-tts)이 설치되어 있지 않습니다. 집 PC에서 pip install edge-tts 한 줄을 실행한 뒤 다시 시도해 주세요.','edge-tts is not installed on this PC. Run pip install edge-tts once on the PC, then try again.'));
   if(err&&err.status===503) return mmsg(T('MuseTalk 워커(포트 8902)가 꺼져 있습니다. 집 PC에서 musetalk_service.py를 실행해 주세요.','The MuseTalk worker (port 8902) is not running. Start musetalk_service.py on the PC.'));
   if(err&&err.status===422) return mmsg(T('대본이나 목소리 입력이 올바르지 않습니다: ','Invalid script or voice: ')+d);
@@ -757,7 +801,7 @@ $('mtl-tts-mk').onclick=function(){
   $('mtl-tts-mk').disabled=true;
   makeTTS(true).then(function(){ $('mtl-tts-mk').disabled=false; }).catch(function(err){ $('mtl-tts-mk').disabled=false; if(err&&err.handled) return; ttsFail(err); });
 };
-$('mtl-apick').onclick=function(){ if(busy)return; $('mtl-audio').click(); };
+$('mtl-apick').onclick=function(){ $('mtl-audio').click(); };
 $('mtl-audio').onchange=function(){
   var f=this.files&&this.files[0]; this.value=''; if(!f) return;
   var e=extOf(f.name,f.type);
@@ -796,6 +840,9 @@ function postJob(){
   fd.append('audio',audio,audio.name);
   if(sel.kind==='image') fd.append('fps',$('mtl-fps').value);
   if($('mtl-bitrate').value) fd.append('bitrate',$('mtl-bitrate').value);
+  fd.append('anchor_label',(sel.label||'').slice(0,60));
+  fd.append('voice_label',$('mtl-filepane').hidden?(curVoice()?L(curVoice().name):''):T('올린 음성','Uploaded audio'));
+  var _sr=$('mtl-srt'), _tx=(($('mtl-script')||{}).value||'').trim(); if(_sr&&_sr.checked&&!_sr.disabled&&_tx){ fd.append('srt','1'); if(!g) fd.append('script',_tx); }
   if(g){ fd.append('script',g.script); g.parts.forEach(function(part){ fd.append('gesture_'+part[0],part[1],sel.presetId+'_'+part[0]+'.mp4'); }); }
   return fetch('/__musetalk/jobs',{method:'POST',headers:{'X-Ais-Demo':'1'},body:fd}).then(function(r){
     return r.json().catch(function(){return {}}).then(function(j){
@@ -813,7 +860,7 @@ function startPoll(j){
       if(!o.ok){ if(o.code===404) return fail(T('작업을 찾을 수 없습니다. 워커가 다시 시작되었을 수 있습니다.','Job not found — the worker may have restarted.')); return fail(T('상태를 확인하지 못했습니다 (HTTP ','Could not read status (HTTP ')+o.code+')'); }
       var s=o.s||{}, secs=Math.round((Date.now()-jobT0)/1000);
       prog(s.stage||'queued',s.progress||0,secs);
-      if(s.status==='succeeded'){ stopPoll(); return finish(jobId,secs); }
+      if(s.status==='succeeded'){ stopPoll(); return finish(jobId,secs,!!s.srt); }
       if(s.status==='failed'){ return fail(T('립싱크에 실패했습니다 (','Lip-sync failed (')+(s.error||'error')+'). '+T('집 PC의 워커 창과 GPU 메모리를 확인해 주세요.','Check the worker window and GPU memory on the PC.')); }
       poll=setTimeout(check,1500);
     }).catch(function(){ if(poll) poll=setTimeout(check,2000); });
@@ -823,10 +870,42 @@ function startPoll(j){
 var CLIPDB='ais_vid_done_v1',CLIPS='clips',CLIPMAX=5;
 function clipDb(){return new Promise(function(res,rej){try{var r=indexedDB.open(CLIPDB,1);r.onupgradeneeded=function(){r.result.createObjectStore(CLIPS,{keyPath:'id'})};r.onsuccess=function(){res(r.result)};r.onerror=function(){rej(r.error)}}catch(e){rej(e)}})}
 function clipAll(){return clipDb().then(function(db){return new Promise(function(res){var q=db.transaction(CLIPS,'readonly').objectStore(CLIPS).getAll();q.onsuccess=function(){res((q.result||[]).sort(function(a,b){return b.t-a.t}))};q.onerror=function(){res([])}})}).catch(function(){return[]})}
-function clipPut(id,bl){return clipDb().then(function(db){return new Promise(function(res){var tx=db.transaction(CLIPS,'readwrite');tx.objectStore(CLIPS).put({id:id,t:Date.now(),blob:bl});tx.oncomplete=function(){clipAll().then(function(l){if(l.length<=CLIPMAX)return res();var tx2=db.transaction(CLIPS,'readwrite'),s=tx2.objectStore(CLIPS);l.slice(CLIPMAX).forEach(function(c){s.delete(c.id)});tx2.oncomplete=function(){res()};tx2.onerror=function(){res()}})};tx.onerror=function(){res()}})}).catch(function(){})}
+function clipPut(id,bl,srt){return clipDb().then(function(db){return new Promise(function(res){var tx=db.transaction(CLIPS,'readwrite');tx.objectStore(CLIPS).put({id:id,t:Date.now(),blob:bl,srt:srt||''});tx.oncomplete=function(){clipAll().then(function(l){if(l.length<=CLIPMAX)return res();var tx2=db.transaction(CLIPS,'readwrite'),s=tx2.objectStore(CLIPS);l.slice(CLIPMAX).forEach(function(c){s.delete(c.id)});tx2.oncomplete=function(){res()};tx2.onerror=function(){res()}})};tx.onerror=function(){res()}})}).catch(function(){})}
+/* subtitle view under the result: the SRT text as a list that follows the video; a click jumps to that sentence */
+var cueRows=[], cuesOn=false;
+function cuesApply(){
+  var has=cueRows.length>0, show=cuesOn&&has, b=$('mtl-cuebtn');
+  $('mtl-cues').hidden=!show; $('mtl-cap').hidden=!show; if(!show) $('mtl-cap').textContent='';
+  if(b){ b.hidden=!has; b.textContent=cuesOn?T('자막 숨기기','Hide subtitles'):T('자막 보기','Show subtitles'); }
+}
+(function(){ var b=$('mtl-cuebtn'); if(b) b.onclick=function(){ cuesOn=!cuesOn; cuesApply(); var v=$('mtl-out'); try{v.dispatchEvent(new Event('timeupdate'))}catch(_e){} }; })();
+function srtT(t){var m=/(\d+):(\d+):(\d+)[,.](\d+)/.exec(t);return m?(+m[1])*3600+(+m[2])*60+(+m[3])+(+m[4])/1000:0}
+function cuesRender(srt){
+  var box=$('mtl-cues'), list=$('mtl-cuelist'); if(!box||!list) return;
+  list.innerHTML=''; cueRows=[];
+  var blocks=String(srt||'').replace(/\r/g,'').trim().split(/\n\s*\n/);
+  blocks.forEach(function(b){
+    var ln=b.split('\n').filter(function(x){return x.trim()!==''}), k=0;
+    if(ln.length&&/^\d+$/.test(ln[0].trim())) k=1;
+    var tm=ln[k]&&ln[k].split('-->'); if(!tm||tm.length<2) return;
+    var text=ln.slice(k+1).join(' ').trim(); if(!text) return;
+    var a=srtT(tm[0]), e=srtT(tm[1]);
+    var row=document.createElement('button'); row.type='button'; row.className='btn btn-ghost sm';
+    row.style.cssText='display:block;width:100%;text-align:left;margin:0 0 4px;white-space:normal';
+    row.textContent=('0'+Math.floor(a/60)).slice(-2)+':'+('0'+Math.floor(a%60)).slice(-2)+'  '+text;
+    row.onclick=function(){ var v=$('mtl-out'); try{v.currentTime=a+0.01; v.play()}catch(_e){} };
+    list.appendChild(row); cueRows.push({a:a,e:e,row:row,text:text});
+  });
+  cuesApply();
+}
+(function(){ var v=$('mtl-out'); if(!v) return; v.addEventListener('timeupdate',function(){
+  var t=v.currentTime, cap=$('mtl-cap');
+  if(cap&&cuesOn){ var hit=cueRows.filter(function(c){return t>=c.a&&t<c.e})[0], tx=hit?hit.text:''; if(cap.textContent!==tx) cap.textContent=tx; }
+  cueRows.forEach(function(c){ var on=t>=c.a&&t<c.e; if(c.row.dataset.on!==(on?'1':'0')){ c.row.dataset.on=on?'1':'0'; c.row.style.fontWeight=on?'800':''; c.row.style.borderColor=on?'var(--violet)':''; if(on){ var l=$('mtl-cuelist'); try{l.scrollTop=c.row.offsetTop-l.offsetTop-20}catch(_e){} } } });
+}) })();
 function clipShow(c,note){
   if(outUrl){ try{URL.revokeObjectURL(outUrl)}catch(_e){} }
-  outBlob=c.blob; outUrl=URL.createObjectURL(c.blob);
+  outBlob=c.blob; outUrl=URL.createObjectURL(c.blob); outSrt=c.srt||''; $('mtl-srtdl').hidden=!outSrt; cuesRender(outSrt);
   var v=$('mtl-out'); v.src=outUrl; v.hidden=false; v.preload='auto'; v.onloadedmetadata=function(){try{v.currentTime=0.05}catch(_e){}}; try{v.load()}catch(_e){}
   $('mtl-actions').hidden=false; setState(T('완료','Done'));
   if(note) mmsg(note+' ('+new Date(c.t).toLocaleString()+', '+fmtSize(c.blob.size)+')');
@@ -841,21 +920,56 @@ function clipPick(list){
   }
   clipShow(list[0],T('최근에 완성한 영상이에요. 다른 메뉴에 다녀와도 남아 있습니다','Your latest finished video. It stays here when you visit other menus'));
 }
-function finish(id,secs){
+function finish(id,secs,withSrt){
   vjClr();
   setState(T('결과 받는 중…','Fetching result…'));
   fetch('/__musetalk/jobs/'+id+'/output').then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.blob(); }).then(function(bl){
+    if(!withSrt) return [bl,''];
+    return fetch('/__musetalk/jobs/'+id+'/subtitles').then(function(r){ if(!r.ok) throw new Error('SRT HTTP '+r.status); return r.text(); }).then(function(tx){ return [bl,tx]; });
+  }).then(function(pair){
+    var bl=pair[0]; outSrt=pair[1]; $('mtl-srtdl').hidden=!outSrt; cuesRender(outSrt);
     if(outUrl){ try{URL.revokeObjectURL(outUrl)}catch(_e){} }
-    outBlob=bl; outUrl=URL.createObjectURL(bl); clipPut(id,bl);
+    outBlob=bl; outUrl=URL.createObjectURL(bl); clipPut(id,bl,outSrt);
     var v=$('mtl-out'); v.src=outUrl; v.hidden=false; v.preload='auto'; v.onloadedmetadata=function(){try{v.currentTime=0.05}catch(_e){}}; try{v.load()}catch(_e){}
     $('mtl-actions').hidden=false; busy=false; $('mtl-go').disabled=false;
     setState(T('완료','Done')); prog('done',100,secs);
     mmsg(T('립싱크 영상이 완성되었습니다 (','Lip-sync video is ready (')+fmtSize(bl.size)+T('). 미리보기로 재생하거나 MP4로 내려받으세요.','). Preview it or download the MP4.'));
+    histLoad();
     if(window.AIS&&AIS.log) AIS.log({service:'video',status:'success',kind:'lipsync'});
   }).catch(function(e){ fail(T('완성된 영상을 받지 못했습니다: ','Could not fetch the finished video: ')+((e&&e.message)||'error')); });
 }
+/* videos kept on the PC for 30 days (GET /__musetalk/library), listed by date; a click loads one into the result box */
+function histDay(t){ var d=new Date(t*1000); return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2); }
+(function(){ var hb=$('mtl-histbtn'); if(!hb) return; if(!LIVE){ hb.hidden=true; return; } hb.onclick=function(){ var w=$('mtl-hist'); if(w.hidden){ histLoad(); w.hidden=false; } else w.hidden=true; }; })();
+function histLoad(){
+  if(!LIVE) return;
+  fetch('/__musetalk/library').then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }).then(function(j){
+    var items=(j&&j.items)||[], box=$('mtl-histlist'), wrap=$('mtl-hist'); box.innerHTML='';
+    if(!items.length){ var p=document.createElement('p'); p.className='fine'; p.textContent=T('아직 만든 영상이 없습니다.','No videos yet.'); box.appendChild(p); return; }
+    var day='';
+    items.forEach(function(it){
+      var dd=histDay(it.finished);
+      if(dd!==day){ day=dd; var h=document.createElement('div'); h.className='fine'; h.style.cssText='margin:10px 0 4px;font-weight:700'; h.textContent=dd; box.appendChild(h); }
+      var b=document.createElement('button'); b.type='button'; b.className='btn btn-ghost sm'; b.style.cssText='display:block;width:100%;text-align:left;margin:0 0 4px;white-space:normal';
+      var tm=new Date(it.finished*1000), hm=('0'+tm.getHours()).slice(-2)+':'+('0'+tm.getMinutes()).slice(-2);
+      b.textContent=[hm,it.anchor,it.voice,(it.script||'').slice(0,40),it.srt?'SRT':'',fmtSize(it.bytes||0)].filter(Boolean).join(' · ');
+      var lb=document.createElement('span'); lb.textContent=T('불러오기','Load'); lb.style.cssText='float:right;margin-left:10px;font-weight:700'; b.insertBefore(lb,b.firstChild);
+      b.onclick=function(){
+        if(busy) return;
+        mmsg(T('불러오는 중…','Loading…'));
+        fetch('/__musetalk/library/'+it.id).then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.blob(); }).then(function(bl){
+          if(!it.srt) return [bl,''];
+          return fetch('/__musetalk/library/'+it.id+'/subtitles').then(function(r){ if(!r.ok) throw new Error('SRT HTTP '+r.status); return r.text(); }).then(function(tx){ return [bl,tx]; });
+        }).then(function(pair){
+          $('mtl-hist').hidden=true; clipShow({blob:pair[0],t:it.finished*1000,srt:pair[1]},T('보관함에서 불러온 영상입니다','A video loaded from the kept list'));
+        }).catch(function(e){ mmsg(T('영상을 불러오지 못했습니다: ','Could not load the video: ')+((e&&e.message)||'error')); });
+      };
+      box.appendChild(b);
+    });
+  }).catch(function(){});
+}
 function startJob(){
-  busy=true; mmsg(''); $('mtl-go').disabled=true; $('mtl-out').hidden=true; $('mtl-actions').hidden=true;
+  busy=true; mmsg(''); $('mtl-go').disabled=true; $('mtl-out').hidden=true; $('mtl-actions').hidden=true; cuesRender('');
   lastKind=sel.kind;
   setState(T('엔진 준비 중…','Preparing engine…')); prog('queued',2,0);
   ensureEngine().then(function(){ setState(T('요청 전송 중…','Sending request…')); prog('queued',4); return postJob(); }).then(function(j){ startPoll(j); }).catch(function(err){
@@ -892,6 +1006,12 @@ $('mtl-dl').onclick=function(){
   if(window.AIS&&AIS.download) AIS.download(outUrl,name);
   else { var a=document.createElement('a'); a.href=outUrl; a.download=name; document.body.appendChild(a); a.click(); a.remove(); }
 };
+$('mtl-srtdl').onclick=function(){
+  if(!outSrt) return;
+  var d=new Date(), p=function(n){return (n<10?'0':'')+n};
+  var name='lipsync_'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'.srt';
+  var u=URL.createObjectURL(new Blob([outSrt],{type:'text/plain;charset=utf-8'})); var a=document.createElement('a'); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(u)},4000);
+};
 $('mtl-save').onclick=function(){
   if(!outUrl||!outBlob) return mmsg(T('먼저 립싱크 영상을 만들어 주세요.','Create a lip-sync video first.'));
   if(!window.AISLIB||!AISLIB.addRender) return mmsg(T('라이브러리를 쓸 수 없습니다.','The library is not available.'));
@@ -907,13 +1027,14 @@ $('mtl-save').onclick=function(){
   if(v.readyState>=2) save(); else { v.addEventListener('loadeddata',save,{once:true}); try{v.load()}catch(_e){} }
 };
 tab('lib'); aTab('tts'); syncNeed();
+histLoad();
 loadLib(); voicePane();
 if(window.AISLIB&&AISLIB.all) libPane(); else $('mtl-libempty').hidden=false;
 window.addEventListener('ais-lib-changed',function(){ if(!busy) libPane(); });
 /* a lip-sync that is being made keeps running on the PC when you open another menu: pick it up again, and keep the script that was typed */
 try{var _sc=$('mtl-script'),_sv=sessionStorage.getItem(VSK);if(_sc&&_sv&&!_sc.value)_sc.value=_sv;if(_sc)_sc.addEventListener('input',function(){try{sessionStorage.setItem(VSK,_sc.value)}catch(_e){}})}catch(_e){}
 if(LIVE){var _vj=vjGet();if(_vj){$('mtl-out').hidden=true;$('mtl-actions').hidden=true;mmsg(T('만드던 영상을 이어서 기다리고 있어요. 끝나면 여기에 나타납니다.','Still waiting for the video you started. It will appear here when it is done.'));startPoll(_vj)}}
-try{if(!vjGet()&&!busy){clipAll().then(function(l){if(l.length&&!busy&&!vjGet())clipPick(l)})}}catch(_e){}
+/* the result box never shows an earlier video by itself: it fills only from a finished job or from the 'recent videos' list */
 try{if(LIVE&&!vjGet()){var _rr=JSON.parse(localStorage.getItem(RUNK)||'null');if(_rr&&Date.now()-_rr.t<10*60*1000){var _n=0,_iv=setInterval(function(){_n++;if(sel&&curVoice()&&!busy&&($('mtl-script').value||'').trim()){clearInterval(_iv);runClr();mmsg(T('음성을 만들던 중 페이지를 벗어나 처음부터 이어서 진행합니다.','You left while the voice was being made. Resuming from the start.'));$('mtl-go').onclick()}else if(_n>40){clearInterval(_iv);runClr();mmsg(T('음성을 만들던 중 페이지를 벗어나 중단됐어요. 아나운서를 고르고 다시 눌러 주세요.','Making the voice was interrupted when you left. Pick an announcer and press Create again.'))}},250)}else if(_rr){runClr()}}}catch(_e){}
 })();
 </script></body>

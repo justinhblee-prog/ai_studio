@@ -124,7 +124,7 @@
       "thumb": "/_blob/95d9e6cbbfe89dcd758144a7997f8d9a",
       "loop": "assets/announcers/cg12_hayeon_base_loop_8s.mp4.b64",
       "fps": 24,
-      "voice": "seoa",
+      "voice": "hayeon",
       "origin": "ai-generated",
       "model": "cg12",
       "hidden": true
@@ -143,7 +143,7 @@
       "thumb": "assets/announcers/cg12_hayeon_front_thumb.webp.b64",
       "loop": "assets/announcers/cg12_hayeon_front_loop_8s.mp4.b64",
       "fps": 24,
-      "voice": "seoa",
+      "voice": "hayeon",
       "origin": "ai-generated",
       "model": "cg12"
     },
@@ -198,7 +198,7 @@
       "thumb": "/_blob/42fb8f7251c15d54f57741854c5428e7",
       "loop": "assets/announcers/cg14_yurim_base_loop_8s.mp4.b64",
       "fps": 24,
-      "voice": "dana",
+      "voice": "yurim",
       "origin": "ai-generated",
       "model": "cg14",
       "hidden": true
@@ -217,7 +217,7 @@
       "thumb": "assets/announcers/cg14_yurim_front_thumb.webp.b64",
       "loop": "assets/announcers/cg14_yurim_front_loop_8s.mp4.b64",
       "fps": 24,
-      "voice": "dana",
+      "voice": "yurim",
       "origin": "ai-generated",
       "model": "cg14"
     },
