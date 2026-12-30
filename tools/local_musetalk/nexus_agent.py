@@ -175,6 +175,11 @@ class Agent:
         # Line breaks in the typed script made the TTS engine pause between lines (audible gaps). Read it as one
         # continuous text; the original script (with its line breaks) still goes to /jobs for the subtitles.
         spoken = re.sub(r"\s*\n\s*", " ", script)
+        # Quotation marks make the TTS engine breathe mid-sentence (audible cuts around "..." phrases). Read the
+        # words without the marks; the subtitles still carry the original script with its quotes.
+        spoken = re.sub(r"[\u201c\u201d\u201e\u201f\"\u2018\u2019\u201a\u201b\u300c\u300d\u300e\u300f\u300a\u300b\u3008\u3009]", "", spoken)
+        spoken = re.sub(r"(?<![A-Za-z0-9])'|'(?![A-Za-z0-9])", "", spoken)
+        spoken = re.sub(r" {2,}", " ", spoken).strip()
         body, ctype = _multipart({"script": spoken, "preset": voice}, {})
         status, audio, _h = self._mt("POST", "/tts", body, ctype, timeout=600)
         if status != 200 or not audio:
