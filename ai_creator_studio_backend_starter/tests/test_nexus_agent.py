@@ -215,3 +215,16 @@ def test_source_is_outbound_only_and_never_prints_the_key():
         if "log(" in line or "raise " in line or "SystemExit(" in line:
             assert "_key" not in line.replace("NEXUS_API_KEY", "") and "api_key" not in line, line
     assert "allow_auto_publish" not in src and "youtube" not in src.lower()
+
+
+def test_long_video_gets_a_bitrate_that_fits_the_upload_limit():
+    mod = _load()
+    # 154 s of 64 kbps mp3 (the 2.5 minute order that got a 413 at 5.4 MB)
+    rate = mod.upload_bitrate(int(154 * 64_000 / 8))
+    assert rate.endswith("k") and 80 <= int(rate[:-1]) <= 140
+    total_bytes = (int(rate[:-1]) * 1000 + mod.AUDIO_COPY_BPS) * 154 / 8
+    assert total_bytes < 4_000_000
+    # a short clip needs no cap (the service keeps its CRF 18 output)
+    assert mod.upload_bitrate(int(10 * 64_000 / 8)) == ""
+    # never below the floor, even for a very long script
+    assert mod.upload_bitrate(int(1200 * 64_000 / 8)) == "80k"
