@@ -44,6 +44,20 @@ KEY_RE = re.compile(r"^nxk_[A-Za-z0-9_-]{40,}$")
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 JOB_TIMEOUT = 25 * 60
 MAX_ORDERS_PER_PASS = 3
+# Vercel refuses request bodies above ~4.5 MB (the NEXUS upload then answers 413). Long videos therefore ask the MuseTalk
+# service for a lower final bitrate so the review copy fits. The TTS mp3 is 64 kbps (constant), which gives the length.
+UPLOAD_BUDGET_BYTES = 3_800_000
+TTS_MP3_BPS = 64_000
+AUDIO_COPY_BPS = 64_000  # the service copies the audio track into the mp4
+
+
+def upload_bitrate(audio_bytes: int) -> str:
+    """Video bitrate (e.g. '125k') that keeps the finished mp4 under the upload budget; '' when no limit is needed."""
+    duration = max(audio_bytes * 8 / TTS_MP3_BPS, 1.0)
+    video_bps = int(UPLOAD_BUDGET_BYTES * 8 * 0.94 / duration) - AUDIO_COPY_BPS
+    if video_bps >= 2_500_000:
+        return ""
+    return "%dk" % (max(video_bps, 80_000) // 1000)
 
 
 class AgentError(Exception):
@@ -185,8 +199,12 @@ class Agent:
         if status != 200 or not audio:
             raise AgentError("voice could not be made (%d)" % status)
 
+        fields = {"script": script, "srt": "1", "anchor_label": str(item.get("id") or "")[:60], "voice_label": voice[:60]}
+        rate = upload_bitrate(len(audio))
+        if rate:
+            fields["bitrate"] = rate
         body, ctype = _multipart(
-            {"script": script, "srt": "1", "anchor_label": str(item.get("id") or "")[:60], "voice_label": voice[:60]},
+            fields,
             {"image": (name, "video/mp4", loop), "audio": ("speech.mp3", "audio/mpeg", audio)})
         status, data, _h = self._mt("POST", "/jobs", body, ctype, timeout=300)
         job = _json_of(data).get("id") or ""
