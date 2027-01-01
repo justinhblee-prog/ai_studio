@@ -97,3 +97,32 @@ if (-not (Test-Port 8902)) {
 - **라이선스**: MuseTalk 1.5 코드는 MIT. 모델 가중치는 HDTF + 비공개 데이터로 학습되어 NOTICE 2가 상업화 전
   HDTF 권리자와의 확인을 요구하고, 얼굴 파싱 가중치(`79999_iter.pth`)는 비상업 연구용 CelebAMask-HQ로 학습됐습니다
   — TMElyralab/MuseTalk #431. 상업적 이용 전 확인 필요.
+
+## 자동 주문 (`order_spec.auto`) — AI 대본·검사·짧은 클립
+
+NEXUS 빌드 26(PR #400)의 AI 자동 주문은 `script: ""` 와 함께 `order_spec.auto` 사실값(`title`, `title_ko`, `category`,
+`url`, `age_hours`, `views`, `rate_per_hour`, `first`, `then`, `markets`, `countries`, `in_korea`, `by`, `why`,
+`review_flag`, `clip_rules`)만 보냅니다. `nexus_agent.py`는 이 값을 이렇게 처리합니다.
+
+- **대본 생성**: `script` 가 비어 있고 `auto` 가 있으면 `generate_auto_script(auto)` 가 결정론적 한국어 템플릿으로
+  대본을 씁니다. 수집 기록의 수치·제목·확산 경로·선정 이유만 사용하고, 허위 체험담·긴 대시(`—`/`–`)·쇼핑 링크는 넣지 않습니다.
+  외부 LLM 키 없이 동작하며, `SCRIPT_LLM_HOOK`(또는 `generate_auto_script(auto, hook=...)`)에 `auto -> str`
+  콜러블을 넣으면 그 후보를 같은 규칙으로 검증해 통과할 때만 사용하고, 실패하면 템플릿으로 폴백합니다.
+  대본은 `check.script` 상한에 맞춰 1500자 이하로 유지합니다.
+- **검사(`check`)**: `auto` 주문이면 완료 보고 `POST /api/lipsync/orders/result` 에
+  `check: {advice, script, reasons}` 를 함께 보냅니다(`LipsyncCheck` 규격: `advice` 는 `approve`/`hold`, `reasons` 최대 8개·각 200자).
+  - `review_flag=true` 또는 `clip_rules` 가 있는 영화·예능·코미디 주문은 **`advice: "hold"`** 로 보내고 `reasons` 에 사람 확인 사항
+    (3~7초 핵심 컷·Content ID 확인, `clip_rules` 원문, 원본 출처 URL)을 담아 승인 화면 맨 위에 띄웁니다.
+  - 일반 자동 주문은 `advice: "approve"` 와 “수집 기록 수치와 원본 제목만으로 만들었다”는 설명을 보냅니다.
+  - 직접 입력한 수동 주문(`auto` 없음)은 예전과 똑같이 `check` 없이 보고합니다(하위 호환).
+- **메타 기록**: 주문마다 stderr 에 `order <id> check meta {json}` 한 줄을 남깁니다(`script_source`, `advice`, `category`,
+  `review_flag`, `clip_rules` 개수, `source_url`, 검증된 클립 후보). 비밀값·로컬 경로는 넣지 않습니다.
+- **짧은 클립 자동 합성 — 아직 없음(한계)**: 영화·예능·개그 원본의 3~7초 핵심 컷을 내려받아 합성하려면 로컬 클립 소스와
+  권리·Content ID 검증 파이프라인이 필요합니다. 이 에이전트는 **타사 영상을 자동으로 내려받거나 재업로드하지 않습니다**
+  (그래서 `review_flag` 주문은 지금도 해설·자막 영상만 만들고 `hold` 로 사람에게 넘깁니다).
+- **향후 연결 지점(확장 훅)**: `SHORT_CLIP_COMPOSER`(또는 `Agent(..., short_clip_composer=fn)`)에
+  `fn(auto: dict, spec: dict) -> {"clip_path", "start", "end", "source_url", "credit"} | None` 콜러블을 꽂습니다.
+  에이전트는 `0 <= start < end`, 길이 7초 이하, `https://` 출처 URL 을 검증해 메타와 `check.reasons` 에
+  `짧은 클립 후보: a~b초 (url)` 로 기록하며, 검증되지 않은 후보(길이 초과 등)는 버립니다. 실제 클립을 MuseTalk 작업에
+  섞어 넣는 단계는 아직 구현되어 있지 않고, `hold` 는 훅이 있어도 유지됩니다(사람이 최종 확인).
+
