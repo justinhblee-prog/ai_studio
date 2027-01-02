@@ -1,7 +1,7 @@
 """Announcer zone contract: general vs special (both selectable).
 
-The special zone holds the sixteen owner-portrait cards that closely resemble
-real people. On 2027-01-02 the owner instructed that all eight special
+The special zone holds the eighteen owner-portrait cards that closely resemble
+real people. On 2027-01-02 the owner instructed that all special
 announcers be unlocked ("I can select them"): the special-zone marking stays,
 the selection restriction is gone.
 The face-adjusted general-zone counterparts live under new *_adj ids.
@@ -15,8 +15,8 @@ manifest = json.loads((SITE / "assets" / "announcers" / "announcers.json").read_
 items = manifest["items"]
 by_id = {x["id"]: x for x in items}
 
-SPECIAL = [f"{b}_{p}" for b in ("harin", "rua", "mari", "thea", "adele", "sera", "ria", "vivian") for p in ("front", "stand")]
-UNLOCKED = SPECIAL  # owner instruction 2027-01-02: all eight special announcers selectable
+SPECIAL = [f"{b}_{p}" for b in ("harin", "rua", "mari", "thea", "adele", "sera", "ria", "vivian", "vivian_cream") for p in ("front", "stand")]
+UNLOCKED = SPECIAL  # owner instruction 2027-01-02: all special announcers selectable
 ADJUSTED = [f"{b}_adj_{p}" for b in ("harin", "rua", "mari", "thea", "adele", "sera", "ria") for p in ("front", "stand")]
 ORIGINALS = {
     "harin": ("지수", "Jisoo", "하린"),
@@ -28,10 +28,11 @@ ORIGINALS = {
     # the original-name slot keeps Sera/Ria and they stay locked with the rest.
     "sera": ("세라", "Sera", "세라"),
     "ria": ("리아", "Ria", "리아"),
-    "vivian": ("비비안", "Vivian", "비비안"),
+    "vivian": ("비비안리", "Vivien Leigh", "비비안리"),
+    "vivian_cream": ("비비안리", "Vivien Leigh", "비비안리"),
 }
 
-assert len(items) == 60, len(items)
+assert len(items) == 62, len(items)
 assert len(by_id) == len(items), "duplicate announcer ids"
 
 for x in items:
@@ -90,8 +91,15 @@ for lang in ("ko", "en"):
         "if(v&&typeof playSample==='function') playSample(v,true);",        # large view autoplays voice
         "preset.voice&&!restore&&!isLocked(preset)",               # selecting plays voice; restore stays silent
         "med.addEventListener('play'",                              # preview play button is heard
-        "med.addEventListener('pause'",                             # preview pause stops the voice
+        "med.addEventListener('pause'",
+        "mtl-annfilter", "function annFiltered()", "function annKind(id)", "avList=annFiltered()",                             # preview pause stops the voice
     ):
         assert marker in html, (lang, marker)
 
-print("Announcer zones contract: 60 cards, 16 special (all 8 announcers unlocked, zone marking kept), 14 adjusted general, tags + modal guards PASS")
+for cid in ("cg12_front",):
+    x = by_id[cid]
+    assert x["zone"] == "general" and x["locked"] is False and x["voice"] == "hayeon" and x["name"]["ko"] == "하연 정면", cid
+    for key in ("thumb", "loop"):
+        assert (SITE / x[key]).is_file(), (cid, x[key])
+
+print("Announcer zones contract: 62 cards, 18 special (all announcers unlocked, zone marking kept), 14 adjusted general, tags + modal guards PASS")

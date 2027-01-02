@@ -307,7 +307,7 @@ try {
     assert.equal(st.outSrc, keptSrc); assert.ok(st.outTime >= keptTime - 0.05, 'the video resumes where it was paused');
     assert.equal(st.videoPressed, 'true'); assert.equal(st.modelPressed, 'false');
     console.log('      video studio: loaded video kept across model preview -> 완성 영상');
-    // special zone: all eight announcers unlocked by owner instruction, zone marking kept; general adjusted cards select via the large view
+    // special zone: all announcers unlocked by owner instruction, zone marking kept; general adjusted cards select via the large view
     // (folded into this step so the CI SUMMARY count stays 11/11 without a workflow edit)
     // still on ko/studio-video.html with 서린 전신 selected from the previous step
     const zones = await page.evaluate(() => ({
@@ -321,9 +321,9 @@ try {
       heads: [...document.querySelectorAll('#mtl-ann .mtl-zonehead')].map(e => e.textContent),
       harinCard: document.querySelector('#mtl-ann .mtl-annc[data-id="harin_front"]').textContent,
     }));
-    assert.equal(zones.special, 16, 'sixteen special-zone cards');
+    assert.equal(zones.special, 18, 'eighteen special-zone cards');
     assert.equal(zones.specialLocked, 0, 'no special card stays locked');
-    assert.equal(zones.specialUnlocked, 16, 'all eight special announcers front+standing unlocked');
+    assert.equal(zones.specialUnlocked, 18, 'all special announcers front+standing unlocked');
     assert.equal(zones.lockBadges, 0);
     assert.equal(zones.allowBadges, 14);
     assert.ok(zones.general >= 37, 'general zone keeps its cards plus the adjusted ones: ' + zones.general);
@@ -348,13 +348,13 @@ try {
     assert.equal(av.lockHidden, false); assert.ok(av.lock.includes('잠금이 해제'), av.lock);
     assert.equal(av.pickDisabled, false); assert.equal(av.voiceDisabled, false);
     assert.ok(av.tags.includes('청순한 인상'), av.tags);
-    assert.equal(av.pos, '1 / 14');
+    assert.equal(av.pos, '24 / 55');
     // prev/next stays inside the special zone
     await page.locator('#mtl-av-next').evaluate(e => e.click());
-    await page.waitForFunction(() => document.getElementById('mtl-av-pos').textContent === '2 / 14', null, { timeout: 10000 });
+    await page.waitForFunction(() => document.getElementById('mtl-av-pos').textContent === '25 / 55', null, { timeout: 10000 });
     assert.ok((await page.evaluate(() => document.getElementById('mtl-av-name').textContent)).includes('지수 스탠딩'));
     await page.keyboard.press('ArrowLeft');
-    await page.waitForFunction(() => document.getElementById('mtl-av-pos').textContent === '1 / 14', null, { timeout: 10000 });
+    await page.waitForFunction(() => document.getElementById('mtl-av-pos').textContent === '24 / 55', null, { timeout: 10000 });
     // Esc closes, focus returns to the card, and the earlier selection is untouched
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.getElementById('mtl-annview').open, null, { timeout: 10000 });
@@ -404,7 +404,7 @@ try {
     await page.waitForTimeout(800);
     assert.equal(await page.evaluate(() => document.getElementById('mtl-anpv').hidden), false, 'unlocked special session id is restored');
     assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('ais_vid_sel_v1') || '{}').ann), 'mari_front');
-    console.log('      zones: 16 special (all eight announcers selectable, zone marking kept), adjusted general selectable, session restore ok');
+    console.log('      zones: 18 special (all announcers selectable, zone marking kept), adjusted general selectable, session restore ok');
   });
 
   await run('nothing left this machine, and no script error on either screen', async () => {
