@@ -92,6 +92,11 @@ for lang in ("ko", "en"):
         "b.onclick=function(){openAnnView(it,b)}",                  # card click opens large view, not select
         "data-zone", "data-locked", "mtl-lockbadge", "mtl-allowbadge", "mtl-tagchip",
         "if(!avIt) return; var v=avVoice();",       # voice preview allowed even when selection locked
+        "function playSample(v,quiet){",                            # voice sample rides with the silent preview
+        "if(v&&typeof playSample==='function') playSample(v,true);",        # large view autoplays voice
+        "preset.voice&&!restore&&!isLocked(preset)",               # selecting plays voice; restore stays silent
+        "med.addEventListener('play'",                              # preview play button is heard
+        "med.addEventListener('pause'",                             # preview pause stops the voice
     ):
         assert marker in html, (lang, marker)
 
