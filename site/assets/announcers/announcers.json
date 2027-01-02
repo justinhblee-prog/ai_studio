@@ -1628,7 +1628,7 @@
       "thumb": "assets/announcers/harin_adj_front_thumb.webp.b64",
       "loop": "assets/announcers/harin_adj_front_loop_8s.mp4.b64",
       "fps": 24,
-      "voice": "seoa",
+      "voice": "harin",
       "origin": "ai-generated",
       "gesturesVerified": false
     },
@@ -1662,7 +1662,7 @@
       "thumb": "assets/announcers/harin_adj_stand_thumb.webp.b64",
       "loop": "assets/announcers/harin_adj_stand_loop_8s.mp4.b64",
       "fps": 24,
-      "voice": "seoa",
+      "voice": "harin",
       "origin": "ai-generated",
       "gesturesVerified": false
     },
@@ -1696,7 +1696,7 @@
       "thumb": "assets/announcers/rua_adj_front_thumb.webp.b64",
       "loop": "assets/announcers/rua_adj_front_loop_8s.mp4.b64",
       "fps": 24,
-      "voice": "yujin",
+      "voice": "rua",
       "origin": "ai-generated",
       "gesturesVerified": false
     },
@@ -1730,7 +1730,7 @@
       "thumb": "assets/announcers/rua_adj_stand_thumb.webp.b64",
       "loop": "assets/announcers/rua_adj_stand_loop_8s.mp4.b64",
       "fps": 24,
-      "voice": "yujin",
+      "voice": "rua",
       "origin": "ai-generated",
       "gesturesVerified": false
     },
@@ -1764,7 +1764,7 @@
       "thumb": "assets/announcers/mari_adj_front_thumb.webp.b64",
       "loop": "assets/announcers/mari_adj_front_loop_8s.mp4.b64",
       "fps": 24,
-      "voice": "dana",
+      "voice": "mari",
       "origin": "ai-generated",
       "gesturesVerified": false
     },
@@ -1798,7 +1798,7 @@
       "thumb": "assets/announcers/mari_adj_stand_thumb.webp.b64",
       "loop": "assets/announcers/mari_adj_stand_loop_8s.mp4.b64",
       "fps": 24,
-      "voice": "dana",
+      "voice": "mari",
       "origin": "ai-generated",
       "gesturesVerified": false
     },
@@ -1832,7 +1832,7 @@
       "thumb": "assets/announcers/thea_adj_front_thumb.webp.b64",
       "loop": "assets/announcers/thea_adj_front_loop_8s.mp4.b64",
       "fps": 24,
-      "voice": "yurim",
+      "voice": "thea",
       "origin": "ai-generated",
       "gesturesVerified": false
     },
@@ -1866,7 +1866,7 @@
       "thumb": "assets/announcers/thea_adj_stand_thumb.webp.b64",
       "loop": "assets/announcers/thea_adj_stand_loop_8s.mp4.b64",
       "fps": 24,
-      "voice": "yurim",
+      "voice": "thea",
       "origin": "ai-generated",
       "gesturesVerified": false
     },
@@ -1900,7 +1900,7 @@
       "thumb": "assets/announcers/adele_adj_front_thumb.webp.b64",
       "loop": "assets/announcers/adele_adj_front_loop_8s.mp4.b64",
       "fps": 24,
-      "voice": "hayeon",
+      "voice": "adele",
       "origin": "ai-generated",
       "gesturesVerified": false
     },
@@ -1934,7 +1934,7 @@
       "thumb": "assets/announcers/adele_adj_stand_thumb.webp.b64",
       "loop": "assets/announcers/adele_adj_stand_loop_8s.mp4.b64",
       "fps": 24,
-      "voice": "hayeon",
+      "voice": "adele",
       "origin": "ai-generated",
       "gesturesVerified": false
     },
@@ -1968,7 +1968,7 @@
       "thumb": "assets/announcers/sera_adj_front_thumb.webp.b64",
       "loop": "assets/announcers/sera_adj_front_loop_8s.mp4.b64",
       "fps": 24,
-      "voice": "dain",
+      "voice": "sera",
       "origin": "ai-generated",
       "gesturesVerified": false
     },
@@ -2002,7 +2002,7 @@
       "thumb": "assets/announcers/sera_adj_stand_thumb.webp.b64",
       "loop": "assets/announcers/sera_adj_stand_loop_8s.mp4.b64",
       "fps": 24,
-      "voice": "dain",
+      "voice": "sera",
       "origin": "ai-generated",
       "gesturesVerified": false
     },
@@ -2036,7 +2036,7 @@
       "thumb": "assets/announcers/ria_adj_front_thumb.webp.b64",
       "loop": "assets/announcers/ria_adj_front_loop_8s.mp4.b64",
       "fps": 24,
-      "voice": "seoa",
+      "voice": "ria",
       "origin": "ai-generated",
       "gesturesVerified": false
     },
@@ -2070,7 +2070,7 @@
       "thumb": "assets/announcers/ria_adj_stand_thumb.webp.b64",
       "loop": "assets/announcers/ria_adj_stand_loop_8s.mp4.b64",
       "fps": 24,
-      "voice": "seoa",
+      "voice": "ria",
       "origin": "ai-generated",
       "gesturesVerified": false
     }

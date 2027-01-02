@@ -753,8 +753,8 @@ function avVoice(){ if(!avIt||!avIt.voice) return null; for(var i=0;i<VOICES.len
 function avSyncVoice(){
   var vb=$('mtl-av-voice'); if(!vb) return;
   var locked=isLocked(avIt), v=avVoice(), on=!!(v&&typeof pvId!=='undefined'&&pvId===v.id);
-  vb.disabled=locked||!v;
-  vb.textContent=locked?T('🔒 음성 미리듣기 잠금','🔒 Voice preview locked'):(on?T('■ 음성 정지','■ Stop voice'):T('▶ 음성 미리듣기','▶ Preview voice'));
+  vb.disabled=!v; /* voice preview stays available even when selection is locked */
+  vb.textContent=(on?T('■ 음성 정지','■ Stop voice'):T('▶ 음성 미리듣기','▶ Preview voice'));
   vb.setAttribute('aria-pressed',on?'true':'false');
 }
 function avShow(it){
@@ -814,7 +814,7 @@ function avCloseCleanup(){
   $('mtl-av-prev').onclick=function(){ avStep(-1); };
   $('mtl-av-next').onclick=function(){ avStep(1); };
   $('mtl-av-pick').onclick=function(){ if(!avIt||isLocked(avIt)) return; var it=avIt; d.close(); pickAnn(it); };
-  $('mtl-av-voice').onclick=function(){ if(!avIt||isLocked(avIt)) return; var v=avVoice(); if(v) togglePreview(v); };
+  $('mtl-av-voice').onclick=function(){ if(!avIt) return; var v=avVoice(); if(v) togglePreview(v); };
   d.addEventListener('click',function(e){ if(e.target===d) d.close(); });
   d.addEventListener('keydown',function(e){ if(e.key==='ArrowLeft'){ e.preventDefault(); avStep(-1); } else if(e.key==='ArrowRight'){ e.preventDefault(); avStep(1); } });
   d.addEventListener('close',avCloseCleanup);
