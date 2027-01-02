@@ -127,6 +127,13 @@ VOICE_PRESETS = [
 {"id": "yurim", "voice": "ko-KR-SunHiNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F1", "timbre": 1.0, "clone_engine": "qwen3_tts"},
 {"id": "hayeon", "voice": "ko-KR-SunHiNeural", "rate": "+6%", "pitch": "+1Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F2", "timbre": 1.0, "clone_engine": "qwen3_tts"},
     {"id": "seorin", "voice": "ko-KR-SunHiNeural", "rate": "-4%", "pitch": "-1Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F3", "timbre": 1.0, "clone_engine": "qwen3_tts"},
+    {"id": "harin", "voice": "ko-KR-SunHiNeural", "rate": "+2%", "pitch": "+1Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F3", "timbre": 1.0, "pitch_shift": 1},
+    {"id": "rua", "voice": "ko-KR-SunHiNeural", "rate": "+10%", "pitch": "+2Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F4", "timbre": 1.0, "pitch_shift": 2},
+    {"id": "mari", "voice": "ko-KR-SunHiNeural", "rate": "-2%", "pitch": "+0Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F5", "timbre": 1.0, "pitch_shift": 0},
+    {"id": "thea", "voice": "ko-KR-SunHiNeural", "rate": "+4%", "pitch": "+1Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F1", "timbre": 1.0, "pitch_shift": 1},
+    {"id": "adele", "voice": "ko-KR-SunHiNeural", "rate": "+0%", "pitch": "+1Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F2", "timbre": 1.0, "pitch_shift": 1},
+    {"id": "sera", "voice": "ko-KR-SunHiNeural", "rate": "+2%", "pitch": "+1Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F4", "timbre": 1.0, "pitch_shift": 0},
+    {"id": "ria", "voice": "ko-KR-SunHiNeural", "rate": "+6%", "pitch": "+2Hz", "gender": "f", "lang": "ko", "engine": "supertonic", "style": "F5", "timbre": 1.0, "pitch_shift": 2},
     {"id": "doyun", "voice": "ko-KR-InJoonNeural", "rate": "+0%", "pitch": "+0Hz", "gender": "m", "lang": "ko", "engine": "edge", "style": "", "timbre": 1.0, "clone_engine": "qwen3_tts"},
     {"id": "siu", "voice": "ko-KR-InJoonNeural", "rate": "+14%", "pitch": "+2Hz", "gender": "m", "lang": "ko", "engine": "edge", "style": "", "timbre": 1.1},
     {"id": "minjae", "voice": "ko-KR-InJoonNeural", "rate": "-6%", "pitch": "-3Hz", "gender": "m", "lang": "ko", "engine": "edge", "style": "", "timbre": 0.9},
@@ -876,7 +883,7 @@ class MuseTalkWorker:
                 if use_supertonic:
                     wav = work / "voice.wav"
                     self._run_supertonic(script, spec, rate, wav)
-                    self._ffmpeg_convert(wav, out, None)
+                    self._ffmpeg_convert(wav, out, None, int(spec.get("pitch_shift", 0)) if spec else 0)
                 else:
                     runner = self.tts_runner or self._run_edge_tts
                     runner(script, voice, rate, pitch, out)
@@ -957,7 +964,7 @@ class MuseTalkWorker:
                                        timeout=float(os.environ.get("MUSETALK_COSY_TTS_TIMEOUT", "300")))
                 wav = work / "voice.wav"
                 wav.write_bytes(wav_bytes)
-                self._ffmpeg_convert(wav, out, None)
+                self._ffmpeg_convert(wav, out, None, int(spec.get("pitch_shift", 0)) if spec else 0)
             except ApiError:
                 raise
             except Exception:
@@ -992,7 +999,7 @@ class MuseTalkWorker:
                                        timeout=float(os.environ.get("MUSETALK_QWEN_TTS_TIMEOUT", "600")))
                     if code != 0:
                         raise RuntimeError("qwen3-tts exited %s" % code)
-                    self._ffmpeg_convert(wav, out, None)
+                    self._ffmpeg_convert(wav, out, None, int(spec.get("pitch_shift", 0)) if spec else 0)
             except ApiError:
                 raise
             except Exception:
@@ -1013,12 +1020,16 @@ class MuseTalkWorker:
         if code != 0:
             raise RuntimeError("supertonic exited %s" % code)
 
-    def _ffmpeg_convert(self, src, dst, timbre_factor):
+    def _ffmpeg_convert(self, src, dst, timbre_factor, pitch_shift=0):
         """Convert src to an MP3 at dst, applying the formant (timbre) shift when a factor is given."""
         ff = self._ffmpeg_exe()
         if ff is None:
             raise RuntimeError("ffmpeg not found in %s" % self.ffmpeg_bin)
         filters = [timbre_filter(timbre_factor)] if timbre_factor else []
+        if pitch_shift:
+            factor = 2 ** (pitch_shift / 12.0)
+            shift = "asetrate=44100*%.6f,aresample=44100,atempo=%.6f" % (factor, 1.0 / factor)
+            filters = [",".join(filters + [shift])] if filters else [shift]
         for attempt in (filters, [timbre_filter_fallback(timbre_factor)] if timbre_factor else []):
             cmd = [str(ff), "-y", "-v", "error", "-i", str(src)]
             if attempt:

@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "updated": "2026-12-29",
-  "note": "Dain: slow, unhurried, calm presenter tone (Supertonic 3 F2, -12% speed) on the hosted endpoint. Seorin: calm news/weather anchor (Supertonic 3 F3, -4% speed, -1Hz edge fallback) on the hosted endpoint; the local PC speaks Seorin with a private CosyVoice 3 reference clone (private_assets/voices/seorin/reference_cosy.wav + reference_cosy.txt). The local PC worker speaks the clone_engine presets (Seoa, Dain, Yujin, Dana, Yurim, Hayeon, Seorin, Doyun) with private CosyVoice 3 reference clones (clone_engine=qwen3_tts is the flag name the page checks); the reference audio is git-ignored and the hosted endpoint never exposes it.",
+  "updated": "2027-01-02",
+  "note": "Dain: slow, unhurried, calm presenter tone (Supertonic 3 F2, -12% speed) on the hosted endpoint. Seorin: calm news/weather anchor (Supertonic 3 F3, -4% speed, -1Hz edge fallback) on the hosted endpoint; the local PC speaks Seorin with a private CosyVoice 3 reference clone (private_assets/voices/seorin/reference_cosy.wav + reference_cosy.txt). The local PC worker speaks the clone_engine presets (Seoa, Dain, Yujin, Dana, Yurim, Hayeon, Seorin, Doyun) with private CosyVoice 3 reference clones (clone_engine=qwen3_tts is the flag name the page checks); the reference audio is git-ignored and the hosted endpoint never exposes it. Harin/Rua/Mari/Thea/Adele/Sera/Ria (general-zone announcers) each have their own preset: distinct Supertonic style + rate + pitch_shift (semitones, applied after synthesis) so all seven sound like different young women.",
   "presets": [
     {
       "id": "seoa",
@@ -442,6 +442,181 @@
       "engine": "edge",
       "style": "",
       "timbre": 1.0
+    },
+    {
+      "id": "harin",
+      "name": {
+        "ko": "하린",
+        "en": "Harin"
+      },
+      "gender": "f",
+      "lang": "ko",
+      "tone": {
+        "ko": "청순하고 또렷한 뉴스 톤",
+        "en": "Pure, clear news tone"
+      },
+      "desc": {
+        "ko": "맑고 젊은 목소리로 차분하게 — 기본 뉴스 진행에",
+        "en": "Clear young voice, calm delivery — default news hosting"
+      },
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+2%",
+      "pitch": "+1Hz",
+      "sample": "/assets/announcers/samples/harin.mp3.b64",
+      "engine": "supertonic",
+      "style": "F3",
+      "timbre": 1.0,
+      "pitch_shift": 1
+    },
+    {
+      "id": "rua",
+      "name": {
+        "ko": "루아",
+        "en": "Rua"
+      },
+      "gender": "f",
+      "lang": "ko",
+      "tone": {
+        "ko": "빠르고 선명한 숏폼 톤",
+        "en": "Fast, sharp shorts tone"
+      },
+      "desc": {
+        "ko": "높고 경쾌하게 핵심만 빠르게 — 숏폼·리뷰에",
+        "en": "High, lively and quick — shorts and reviews"
+      },
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+10%",
+      "pitch": "+2Hz",
+      "sample": "/assets/announcers/samples/rua.mp3.b64",
+      "engine": "supertonic",
+      "style": "F4",
+      "timbre": 1.0,
+      "pitch_shift": 2
+    },
+    {
+      "id": "mari",
+      "name": {
+        "ko": "마리",
+        "en": "Mari"
+      },
+      "gender": "f",
+      "lang": "ko",
+      "tone": {
+        "ko": "부드럽고 우아한 진행 톤",
+        "en": "Soft, elegant host tone"
+      },
+      "desc": {
+        "ko": "나지막하고 우아하게 — 인터뷰·내레이션에",
+        "en": "Soft and elegant — interviews and narration"
+      },
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "-2%",
+      "pitch": "+0Hz",
+      "sample": "/assets/announcers/samples/mari.mp3.b64",
+      "engine": "supertonic",
+      "style": "F5",
+      "timbre": 1.0,
+      "pitch_shift": 0
+    },
+    {
+      "id": "thea",
+      "name": {
+        "ko": "테아",
+        "en": "Thea"
+      },
+      "gender": "f",
+      "lang": "ko",
+      "tone": {
+        "ko": "또렷하고 담백한 정보 톤",
+        "en": "Clear, plain info tone"
+      },
+      "desc": {
+        "ko": "젊고 또렷하게 — 정보·설명 영상에",
+        "en": "Young and clear — information and explainers"
+      },
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+4%",
+      "pitch": "+1Hz",
+      "sample": "/assets/announcers/samples/thea.mp3.b64",
+      "engine": "supertonic",
+      "style": "F1",
+      "timbre": 1.0,
+      "pitch_shift": 1
+    },
+    {
+      "id": "adele",
+      "name": {
+        "ko": "아델",
+        "en": "Adele"
+      },
+      "gender": "f",
+      "lang": "ko",
+      "tone": {
+        "ko": "밝고 친근한 안내 톤",
+        "en": "Bright, friendly guide tone"
+      },
+      "desc": {
+        "ko": "밝고 젊은 목소리로 친근하게 — 소개·안내에",
+        "en": "Bright young voice, friendly — intros and guides"
+      },
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+0%",
+      "pitch": "+1Hz",
+      "sample": "/assets/announcers/samples/adele.mp3.b64",
+      "engine": "supertonic",
+      "style": "F2",
+      "timbre": 1.0,
+      "pitch_shift": 1
+    },
+    {
+      "id": "sera",
+      "name": {
+        "ko": "세라",
+        "en": "Sera"
+      },
+      "gender": "f",
+      "lang": "ko",
+      "tone": {
+        "ko": "선명하고 자신감 있는 뉴스 톤",
+        "en": "Sharp, confident news tone"
+      },
+      "desc": {
+        "ko": "선명하고 힘 있게 — 메인 뉴스 진행에",
+        "en": "Sharp and confident — main news hosting"
+      },
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+2%",
+      "pitch": "+1Hz",
+      "sample": "/assets/announcers/samples/sera.mp3.b64",
+      "engine": "supertonic",
+      "style": "F4",
+      "timbre": 1.0,
+      "pitch_shift": 0
+    },
+    {
+      "id": "ria",
+      "name": {
+        "ko": "리아",
+        "en": "Ria"
+      },
+      "gender": "f",
+      "lang": "ko",
+      "tone": {
+        "ko": "밝고 경쾌한 진행 톤",
+        "en": "Bright, cheerful host tone"
+      },
+      "desc": {
+        "ko": "높고 경쾌하게 — 생활 정보·소개에",
+        "en": "High and cheerful — lifestyle info and intros"
+      },
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "+6%",
+      "pitch": "+2Hz",
+      "sample": "/assets/announcers/samples/ria.mp3.b64",
+      "engine": "supertonic",
+      "style": "F5",
+      "timbre": 1.0,
+      "pitch_shift": 2
     }
   ]
 }
