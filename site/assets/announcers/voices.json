@@ -1,647 +1,672 @@
 {
-  "version": 1,
-  "updated": "2027-01-02",
-  "note": "Dain: slow, unhurried, calm presenter tone (Supertonic 3 F2, -12% speed) on the hosted endpoint. Seorin: calm news/weather anchor (Supertonic 3 F3, -4% speed, -1Hz edge fallback) on the hosted endpoint; the local PC speaks Seorin with a private CosyVoice 3 reference clone (private_assets/voices/seorin/reference_cosy.wav + reference_cosy.txt). The local PC worker speaks the clone_engine presets (Seoa, Dain, Yujin, Dana, Yurim, Hayeon, Seorin, Doyun) with private CosyVoice 3 reference clones (clone_engine=qwen3_tts is the flag name the page checks); the reference audio is git-ignored and the hosted endpoint never exposes it. Harin/Rua/Mari/Thea/Adele/Sera/Ria (general-zone announcers) each have their own preset: distinct Supertonic style + rate + pitch_shift (semitones, applied after synthesis) so all seven sound like different young women.",
-  "presets": [
-    {
-      "id": "seoa",
-      "name": {
-        "ko": "서아",
-        "en": "Seoa"
-      },
-      "gender": "f",
-      "lang": "ko",
-      "tone": {
-        "ko": "차분한 뉴스 앵커",
-        "en": "Calm news anchor"
-      },
-      "desc": {
-        "ko": "또박또박 신뢰감 있는 기본 뉴스 톤",
-        "en": "Clear, trustworthy default news tone"
-      },
-      "voice": "ko-KR-SunHiNeural",
-      "rate": "+0%",
-      "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/seoa.mp3.b64",
-      "engine": "supertonic",
-      "clone_engine": "qwen3_tts",
-      "style": "F3",
-      "timbre": 1.0
-    },
-    {
-      "id": "dain",
-      "name": {
-        "ko": "다인",
-        "en": "Dain"
-      },
-      "gender": "f",
-      "lang": "ko",
-      "tone": {
-        "ko": "차분하고 안정적인 여성 진행 톤",
-        "en": "Calm, steady female presenter"
-      },
-      "desc": {
-        "ko": "느리고 여유 있게 말하며 발음은 또렷하게. 문장 사이에 자연스러운 여백을 두고, 말끝은 부드럽게 정리하며 억양과 감정은 절제해 신뢰감 있게 전달",
-        "en": "Slow, unhurried delivery with crisp diction and natural pauses; soften sentence endings and keep intonation restrained, warm, and trustworthy"
-      },
-      "voice": "ko-KR-SunHiNeural",
-      "rate": "-12%",
-      "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/dain.mp3.b64",
-      "engine": "supertonic",
-      "clone_engine": "qwen3_tts",
-      "style": "F2",
-      "timbre": 1.0
-    },
-    {
-      "id": "yujin",
-      "name": {
-        "ko": "유진",
-        "en": "Yujin"
-      },
-      "gender": "f",
-      "lang": "ko",
-      "tone": {
-        "ko": "빠른 숏폼·리뷰",
-        "en": "Fast shorts · review"
-      },
-      "desc": {
-        "ko": "템포 빠른 숏폼·리뷰·정보 전달에",
-        "en": "Snappy pace for shorts, reviews and quick facts"
-      },
-      "voice": "ko-KR-SunHiNeural",
-      "rate": "+18%",
-      "pitch": "+2Hz",
-      "sample": "/assets/announcers/samples/yujin.mp3.b64",
-      "engine": "supertonic",
-      "clone_engine": "qwen3_tts",
-      "style": "F4",
-      "timbre": 1.17
-    },
-    {
-      "id": "dana",
-      "name": {
-        "ko": "단아",
-        "en": "Dana"
-      },
-      "gender": "f",
-      "lang": "ko",
-      "tone": {
-        "ko": "부드러운 내레이션·에세이",
-        "en": "Soft narration · essay"
-      },
-      "desc": {
-        "ko": "느리고 포근하게 — 내레이션·에세이에",
-        "en": "Slower and softer — narration and essays"
-      },
-      "voice": "ko-KR-SunHiNeural",
-      "rate": "-6%",
-      "pitch": "-2Hz",
-      "sample": "/assets/announcers/samples/dana.mp3.b64",
-      "engine": "supertonic",
-      "clone_engine": "qwen3_tts",
-      "style": "F5",
-      "timbre": 0.89
-    },
-    {
-      "id": "yurim",
-      "name": {
-        "ko": "유림",
-        "en": "Yurim"
-      },
-      "gender": "f",
-      "lang": "ko",
-      "tone": {
-        "ko": "또렷한 정보 전달",
-        "en": "Clear information delivery"
-      },
-      "desc": {
-        "ko": "또렷하고 담백하게 — 정보·설명 영상에",
-        "en": "Clear and plain — for information and explainer videos"
-      },
-      "voice": "ko-KR-SunHiNeural",
-      "rate": "+0%",
-      "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/yurim.mp3.b64",
-      "engine": "supertonic",
-      "clone_engine": "qwen3_tts",
-      "style": "F1",
-      "timbre": 1.0
-    },
-    {
-      "id": "hayeon",
-      "name": {
-        "ko": "하연",
-        "en": "Hayeon"
-      },
-      "gender": "f",
-      "lang": "ko",
-      "tone": {
-        "ko": "밝고 친근한 진행",
-        "en": "Bright, friendly host"
-      },
-      "desc": {
-        "ko": "밝고 친근하게 — 소개·안내 영상에",
-        "en": "Bright and friendly — for intros and guides"
-      },
-      "voice": "ko-KR-SunHiNeural",
-      "rate": "+6%",
-      "pitch": "+1Hz",
-      "sample": "/assets/announcers/samples/hayeon.mp3.b64",
-      "engine": "supertonic",
-      "clone_engine": "qwen3_tts",
-      "style": "F2",
-      "timbre": 1.0
-    },
-    {
-      "id": "seorin",
-      "name": {
-        "ko": "서린",
-        "en": "Seorin"
-      },
-      "gender": "f",
-      "lang": "ko",
-      "tone": {
-        "ko": "차분한 뉴스·날씨 앵커",
-        "en": "Calm news · weather anchor"
-      },
-      "desc": {
-        "ko": "차분하고 단정하게 — 뉴스·날씨 전달에",
-        "en": "Calm and composed — for news and weather delivery"
-      },
-      "voice": "ko-KR-SunHiNeural",
-      "rate": "-4%",
-      "pitch": "-1Hz",
-      "sample": "/assets/announcers/samples/seorin.mp3.b64",
-      "engine": "supertonic",
-      "clone_engine": "qwen3_tts",
-      "style": "F3",
-      "timbre": 1.0
-    },
-    {
-      "id": "doyun",
-      "name": {
-        "ko": "도윤",
-        "en": "Doyun"
-      },
-      "gender": "m",
-      "lang": "ko",
-      "tone": {
-        "ko": "신뢰감 있는 뉴스 앵커",
-        "en": "Confident news anchor"
-      },
-      "desc": {
-        "ko": "중저음의 안정적인 기본 뉴스 톤",
-        "en": "Steady, deep-voiced default news tone"
-      },
-      "voice": "ko-KR-InJoonNeural",
-      "rate": "+0%",
-      "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/doyun.mp3",
-      "engine": "edge",
-      "clone_engine": "qwen3_tts",
-      "style": "",
-      "timbre": 1.0
-    },
-    {
-      "id": "siu",
-      "name": {
-        "ko": "시우",
-        "en": "Siu"
-      },
-      "gender": "m",
-      "lang": "ko",
-      "tone": {
-        "ko": "활기찬 리뷰·정보 쇼츠",
-        "en": "Lively review · shorts"
-      },
-      "desc": {
-        "ko": "경쾌한 리뷰·정보 쇼츠에",
-        "en": "Upbeat pace for reviews and info shorts"
-      },
-      "voice": "ko-KR-InJoonNeural",
-      "rate": "+14%",
-      "pitch": "+2Hz",
-      "sample": "/assets/announcers/samples/siu.mp3",
-      "engine": "edge",
-      "style": "",
-      "timbre": 1.1
-    },
-    {
-      "id": "minjae",
-      "name": {
-        "ko": "민재",
-        "en": "Minjae"
-      },
-      "gender": "m",
-      "lang": "ko",
-      "tone": {
-        "ko": "진중한 경제·해설",
-        "en": "Serious economy · explainer"
-      },
-      "desc": {
-        "ko": "낮고 차분하게 — 경제·해설에",
-        "en": "Lower and slower — economy and explainers"
-      },
-      "voice": "ko-KR-InJoonNeural",
-      "rate": "-6%",
-      "pitch": "-3Hz",
-      "sample": "/assets/announcers/samples/minjae.mp3",
-      "engine": "edge",
-      "style": "",
-      "timbre": 0.9
-    },
-    {
-      "id": "hyunsu",
-      "name": {
-        "ko": "현수",
-        "en": "Hyunsu"
-      },
-      "gender": "m",
-      "lang": "ko",
-      "tone": {
-        "ko": "자연스러운 다국어 톤",
-        "en": "Natural multilingual tone"
-      },
-      "desc": {
-        "ko": "한국어·영어 모두 자연스러운 멀티링구얼 톤",
-        "en": "Multilingual voice — natural in Korean and English"
-      },
-      "voice": "ko-KR-HyunsuMultilingualNeural",
-      "rate": "+0%",
-      "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/hyunsu.mp3",
-      "engine": "edge",
-      "style": "",
-      "timbre": 1.0
-    },
-    {
-      "id": "jenny",
-      "name": {
-        "ko": "Jenny",
-        "en": "Jenny"
-      },
-      "gender": "f",
-      "lang": "en",
-      "tone": {
-        "ko": "Warm Presenter",
-        "en": "Warm Presenter"
-      },
-      "desc": {
-        "ko": "따뜻하고 친근한 영어 진행 톤",
-        "en": "Warm, friendly presenter tone"
-      },
-      "voice": "en-US-JennyNeural",
-      "rate": "+0%",
-      "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/jenny.mp3",
-      "engine": "edge",
-      "style": "",
-      "timbre": 1.0
-    },
-    {
-      "id": "aria",
-      "name": {
-        "ko": "Aria",
-        "en": "Aria"
-      },
-      "gender": "f",
-      "lang": "en",
-      "tone": {
-        "ko": "Bright Explainer",
-        "en": "Bright Explainer"
-      },
-      "desc": {
-        "ko": "밝고 또렷한 설명·해설 톤",
-        "en": "Bright, confident explainer tone"
-      },
-      "voice": "en-US-AriaNeural",
-      "rate": "+0%",
-      "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/aria.mp3",
-      "engine": "edge",
-      "style": "",
-      "timbre": 1.0
-    },
-    {
-      "id": "ava",
-      "name": {
-        "ko": "Ava",
-        "en": "Ava"
-      },
-      "gender": "f",
-      "lang": "en",
-      "tone": {
-        "ko": "Friendly Storyteller",
-        "en": "Friendly Storyteller"
-      },
-      "desc": {
-        "ko": "표정 풍부하고 다정한 스토리텔링 톤",
-        "en": "Expressive, caring storytelling tone"
-      },
-      "voice": "en-US-AvaMultilingualNeural",
-      "rate": "+0%",
-      "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/ava.mp3",
-      "engine": "edge",
-      "style": "",
-      "timbre": 1.0
-    },
-    {
-      "id": "emma",
-      "name": {
-        "ko": "Emma",
-        "en": "Emma"
-      },
-      "gender": "f",
-      "lang": "en",
-      "tone": {
-        "ko": "Cheerful Conversational",
-        "en": "Cheerful Conversational"
-      },
-      "desc": {
-        "ko": "명랑하고 편안한 일상 대화 톤",
-        "en": "Cheerful, clear conversational tone"
-      },
-      "voice": "en-US-EmmaMultilingualNeural",
-      "rate": "+6%",
-      "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/emma.mp3",
-      "engine": "edge",
-      "style": "",
-      "timbre": 1.0
-    },
-    {
-      "id": "guy",
-      "name": {
-        "ko": "Guy",
-        "en": "Guy"
-      },
-      "gender": "m",
-      "lang": "en",
-      "tone": {
-        "ko": "News Anchor",
-        "en": "News Anchor"
-      },
-      "desc": {
-        "ko": "힘 있고 자신감 있는 영어 뉴스 톤",
-        "en": "Passionate, confident news tone"
-      },
-      "voice": "en-US-GuyNeural",
-      "rate": "+0%",
-      "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/guy.mp3",
-      "engine": "edge",
-      "style": "",
-      "timbre": 1.0
-    },
-    {
-      "id": "andrew",
-      "name": {
-        "ko": "Andrew",
-        "en": "Andrew"
-      },
-      "gender": "m",
-      "lang": "en",
-      "tone": {
-        "ko": "Calm Host",
-        "en": "Calm Host"
-      },
-      "desc": {
-        "ko": "차분하고 믿음 가는 진행 톤",
-        "en": "Warm, honest, confident host tone"
-      },
-      "voice": "en-US-AndrewMultilingualNeural",
-      "rate": "+0%",
-      "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/andrew.mp3",
-      "engine": "edge",
-      "style": "",
-      "timbre": 1.0
-    },
-    {
-      "id": "brian",
-      "name": {
-        "ko": "Brian",
-        "en": "Brian"
-      },
-      "gender": "m",
-      "lang": "en",
-      "tone": {
-        "ko": "Casual Sincere Host",
-        "en": "Casual Sincere Host"
-      },
-      "desc": {
-        "ko": "편안하고 진솔한 캐주얼 톤",
-        "en": "Approachable, casual and sincere tone"
-      },
-      "voice": "en-US-BrianMultilingualNeural",
-      "rate": "+0%",
-      "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/brian.mp3",
-      "engine": "edge",
-      "style": "",
-      "timbre": 1.0
-    },
-    {
-      "id": "harin",
-      "name": {
-        "ko": "하린",
-        "en": "Harin"
-      },
-      "gender": "f",
-      "lang": "ko",
-      "tone": {
-        "ko": "청순하고 또렷한 뉴스 톤",
-        "en": "Pure, clear news tone"
-      },
-      "desc": {
-        "ko": "맑고 젊은 목소리로 차분하게 — 기본 뉴스 진행에",
-        "en": "Clear young voice, calm delivery — default news hosting"
-      },
-      "voice": "ko-KR-SunHiNeural",
-      "rate": "+2%",
-      "pitch": "+1Hz",
-      "sample": "/assets/announcers/samples/harin.mp3.b64",
-      "engine": "supertonic",
-      "style": "F3",
-      "timbre": 1.0,
-      "pitch_shift": 1
-    },
-    {
-      "id": "rua",
-      "name": {
-        "ko": "루아",
-        "en": "Rua"
-      },
-      "gender": "f",
-      "lang": "ko",
-      "tone": {
-        "ko": "빠르고 선명한 숏폼 톤",
-        "en": "Fast, sharp shorts tone"
-      },
-      "desc": {
-        "ko": "높고 경쾌하게 핵심만 빠르게 — 숏폼·리뷰에",
-        "en": "High, lively and quick — shorts and reviews"
-      },
-      "voice": "ko-KR-SunHiNeural",
-      "rate": "+10%",
-      "pitch": "+2Hz",
-      "sample": "/assets/announcers/samples/rua.mp3.b64",
-      "engine": "supertonic",
-      "style": "F4",
-      "timbre": 1.0,
-      "pitch_shift": 2
-    },
-    {
-      "id": "mari",
-      "name": {
-        "ko": "마리",
-        "en": "Mari"
-      },
-      "gender": "f",
-      "lang": "ko",
-      "tone": {
-        "ko": "부드럽고 우아한 진행 톤",
-        "en": "Soft, elegant host tone"
-      },
-      "desc": {
-        "ko": "나지막하고 우아하게 — 인터뷰·내레이션에",
-        "en": "Soft and elegant — interviews and narration"
-      },
-      "voice": "ko-KR-SunHiNeural",
-      "rate": "-2%",
-      "pitch": "+0Hz",
-      "sample": "/assets/announcers/samples/mari.mp3.b64",
-      "engine": "supertonic",
-      "style": "F5",
-      "timbre": 1.0,
-      "pitch_shift": 0
-    },
-    {
-      "id": "thea",
-      "name": {
-        "ko": "테아",
-        "en": "Thea"
-      },
-      "gender": "f",
-      "lang": "ko",
-      "tone": {
-        "ko": "또렷하고 담백한 정보 톤",
-        "en": "Clear, plain info tone"
-      },
-      "desc": {
-        "ko": "젊고 또렷하게 — 정보·설명 영상에",
-        "en": "Young and clear — information and explainers"
-      },
-      "voice": "ko-KR-SunHiNeural",
-      "rate": "+4%",
-      "pitch": "+1Hz",
-      "sample": "/assets/announcers/samples/thea.mp3.b64",
-      "engine": "supertonic",
-      "style": "F1",
-      "timbre": 1.0,
-      "pitch_shift": 1
-    },
-    {
-      "id": "adele",
-      "name": {
-        "ko": "아델",
-        "en": "Adele"
-      },
-      "gender": "f",
-      "lang": "ko",
-      "tone": {
-        "ko": "밝고 친근한 안내 톤",
-        "en": "Bright, friendly guide tone"
-      },
-      "desc": {
-        "ko": "밝고 젊은 목소리로 친근하게 — 소개·안내에",
-        "en": "Bright young voice, friendly — intros and guides"
-      },
-      "voice": "ko-KR-SunHiNeural",
-      "rate": "+0%",
-      "pitch": "+1Hz",
-      "sample": "/assets/announcers/samples/adele.mp3.b64",
-      "engine": "supertonic",
-      "style": "F2",
-      "timbre": 1.0,
-      "pitch_shift": 1
-    },
-    {
-      "id": "sera",
-      "name": {
-        "ko": "세라",
-        "en": "Sera"
-      },
-      "gender": "f",
-      "lang": "ko",
-      "tone": {
-        "ko": "선명하고 자신감 있는 뉴스 톤",
-        "en": "Sharp, confident news tone"
-      },
-      "desc": {
-        "ko": "선명하고 힘 있게 — 메인 뉴스 진행에",
-        "en": "Sharp and confident — main news hosting"
-      },
-      "voice": "ko-KR-SunHiNeural",
-      "rate": "+2%",
-      "pitch": "+1Hz",
-      "sample": "/assets/announcers/samples/sera.mp3.b64",
-      "engine": "supertonic",
-      "style": "F4",
-      "timbre": 1.0,
-      "pitch_shift": 0
-    },
-    {
-      "id": "ria",
-      "name": {
-        "ko": "리아",
-        "en": "Ria"
-      },
-      "gender": "f",
-      "lang": "ko",
-      "tone": {
-        "ko": "밝고 경쾌한 진행 톤",
-        "en": "Bright, cheerful host tone"
-      },
-      "desc": {
-        "ko": "높고 경쾌하게 — 생활 정보·소개에",
-        "en": "High and cheerful — lifestyle info and intros"
-      },
-      "voice": "ko-KR-SunHiNeural",
-      "rate": "+6%",
-      "pitch": "+2Hz",
-      "sample": "/assets/announcers/samples/ria.mp3.b64",
-      "engine": "supertonic",
-      "style": "F5",
-      "timbre": 1.0,
-      "pitch_shift": 2
-    },
-    {
-      "id": "vivian",
-      "name": {
-        "ko": "비비안",
-        "en": "Vivian"
-      },
-      "gender": "f",
-      "lang": "ko",
-      "tone": {
-        "ko": "우아하고 클래식한 뉴스 톤",
-        "en": "Elegant, classic news tone"
-      },
-      "desc": {
-        "ko": "젊고 우아하게 또렷한 발음으로 — 메인 뉴스·인터뷰에",
-        "en": "Young and elegant with clear diction — main news and interviews"
-      },
-      "voice": "ko-KR-SunHiNeural",
-      "rate": "-4%",
-      "pitch": "+1Hz",
-      "sample": "/assets/announcers/samples/vivian.mp3.b64",
-      "engine": "supertonic",
-      "style": "F3",
-      "timbre": 1.0,
-      "pitch_shift": 2
-    }
-  ]
+ "version": 1,
+ "updated": "2027-01-02",
+ "note": "Dain: slow, unhurried, calm presenter tone (Supertonic 3 F2, -12% speed) on the hosted endpoint. Seorin: calm news/weather anchor (Supertonic 3 F3, -4% speed, -1Hz edge fallback) on the hosted endpoint; the local PC speaks Seorin with a private CosyVoice 3 reference clone (private_assets/voices/seorin/reference_cosy.wav + reference_cosy.txt). The local PC worker speaks the clone_engine presets (Seoa, Dain, Yujin, Dana, Yurim, Hayeon, Seorin, Doyun) with private CosyVoice 3 reference clones (clone_engine=qwen3_tts is the flag name the page checks); the reference audio is git-ignored and the hosted endpoint never exposes it. Harin/Rua/Mari/Thea/Adele/Sera/Ria (general-zone announcers) each have their own preset: distinct Supertonic style + rate + pitch_shift (semitones, applied after synthesis) so all seven sound like different young women.",
+ "presets": [
+  {
+   "id": "seoa",
+   "name": {
+    "ko": "서아",
+    "en": "Seoa"
+   },
+   "gender": "f",
+   "lang": "ko",
+   "tone": {
+    "ko": "차분한 뉴스 앵커",
+    "en": "Calm news anchor"
+   },
+   "desc": {
+    "ko": "또박또박 신뢰감 있는 기본 뉴스 톤",
+    "en": "Clear, trustworthy default news tone"
+   },
+   "voice": "ko-KR-SunHiNeural",
+   "rate": "+0%",
+   "pitch": "+0Hz",
+   "sample": "/assets/announcers/samples/seoa.mp3.b64",
+   "engine": "supertonic",
+   "clone_engine": "qwen3_tts",
+   "style": "F3",
+   "timbre": 1.0
+  },
+  {
+   "id": "dain",
+   "name": {
+    "ko": "다인",
+    "en": "Dain"
+   },
+   "gender": "f",
+   "lang": "ko",
+   "tone": {
+    "ko": "차분하고 안정적인 여성 진행 톤",
+    "en": "Calm, steady female presenter"
+   },
+   "desc": {
+    "ko": "느리고 여유 있게 말하며 발음은 또렷하게. 문장 사이에 자연스러운 여백을 두고, 말끝은 부드럽게 정리하며 억양과 감정은 절제해 신뢰감 있게 전달",
+    "en": "Slow, unhurried delivery with crisp diction and natural pauses; soften sentence endings and keep intonation restrained, warm, and trustworthy"
+   },
+   "voice": "ko-KR-SunHiNeural",
+   "rate": "-12%",
+   "pitch": "+0Hz",
+   "sample": "/assets/announcers/samples/dain.mp3.b64",
+   "engine": "supertonic",
+   "clone_engine": "qwen3_tts",
+   "style": "F2",
+   "timbre": 1.0
+  },
+  {
+   "id": "yujin",
+   "name": {
+    "ko": "유진",
+    "en": "Yujin"
+   },
+   "gender": "f",
+   "lang": "ko",
+   "tone": {
+    "ko": "빠른 숏폼·리뷰",
+    "en": "Fast shorts · review"
+   },
+   "desc": {
+    "ko": "템포 빠른 숏폼·리뷰·정보 전달에",
+    "en": "Snappy pace for shorts, reviews and quick facts"
+   },
+   "voice": "ko-KR-SunHiNeural",
+   "rate": "+18%",
+   "pitch": "+2Hz",
+   "sample": "/assets/announcers/samples/yujin.mp3.b64",
+   "engine": "supertonic",
+   "clone_engine": "qwen3_tts",
+   "style": "F4",
+   "timbre": 1.17
+  },
+  {
+   "id": "dana",
+   "name": {
+    "ko": "단아",
+    "en": "Dana"
+   },
+   "gender": "f",
+   "lang": "ko",
+   "tone": {
+    "ko": "부드러운 내레이션·에세이",
+    "en": "Soft narration · essay"
+   },
+   "desc": {
+    "ko": "느리고 포근하게 — 내레이션·에세이에",
+    "en": "Slower and softer — narration and essays"
+   },
+   "voice": "ko-KR-SunHiNeural",
+   "rate": "-6%",
+   "pitch": "-2Hz",
+   "sample": "/assets/announcers/samples/dana.mp3.b64",
+   "engine": "supertonic",
+   "clone_engine": "qwen3_tts",
+   "style": "F5",
+   "timbre": 0.89
+  },
+  {
+   "id": "yurim",
+   "name": {
+    "ko": "유림",
+    "en": "Yurim"
+   },
+   "gender": "f",
+   "lang": "ko",
+   "tone": {
+    "ko": "또렷한 정보 전달",
+    "en": "Clear information delivery"
+   },
+   "desc": {
+    "ko": "또렷하고 담백하게 — 정보·설명 영상에",
+    "en": "Clear and plain — for information and explainer videos"
+   },
+   "voice": "ko-KR-SunHiNeural",
+   "rate": "+0%",
+   "pitch": "+0Hz",
+   "sample": "/assets/announcers/samples/yurim.mp3.b64",
+   "engine": "supertonic",
+   "clone_engine": "qwen3_tts",
+   "style": "F1",
+   "timbre": 1.0
+  },
+  {
+   "id": "hayeon",
+   "name": {
+    "ko": "하연",
+    "en": "Hayeon"
+   },
+   "gender": "f",
+   "lang": "ko",
+   "tone": {
+    "ko": "밝고 친근한 진행",
+    "en": "Bright, friendly host"
+   },
+   "desc": {
+    "ko": "밝고 친근하게 — 소개·안내 영상에",
+    "en": "Bright and friendly — for intros and guides"
+   },
+   "voice": "ko-KR-SunHiNeural",
+   "rate": "+6%",
+   "pitch": "+1Hz",
+   "sample": "/assets/announcers/samples/hayeon.mp3.b64",
+   "engine": "supertonic",
+   "clone_engine": "qwen3_tts",
+   "style": "F2",
+   "timbre": 1.0
+  },
+  {
+   "id": "seorin",
+   "name": {
+    "ko": "서린",
+    "en": "Seorin"
+   },
+   "gender": "f",
+   "lang": "ko",
+   "tone": {
+    "ko": "차분한 뉴스·날씨 앵커",
+    "en": "Calm news · weather anchor"
+   },
+   "desc": {
+    "ko": "차분하고 단정하게 — 뉴스·날씨 전달에",
+    "en": "Calm and composed — for news and weather delivery"
+   },
+   "voice": "ko-KR-SunHiNeural",
+   "rate": "-4%",
+   "pitch": "-1Hz",
+   "sample": "/assets/announcers/samples/seorin.mp3.b64",
+   "engine": "supertonic",
+   "clone_engine": "qwen3_tts",
+   "style": "F3",
+   "timbre": 1.0
+  },
+  {
+   "id": "doyun",
+   "name": {
+    "ko": "도윤",
+    "en": "Doyun"
+   },
+   "gender": "m",
+   "lang": "ko",
+   "tone": {
+    "ko": "신뢰감 있는 뉴스 앵커",
+    "en": "Confident news anchor"
+   },
+   "desc": {
+    "ko": "중저음의 안정적인 기본 뉴스 톤",
+    "en": "Steady, deep-voiced default news tone"
+   },
+   "voice": "ko-KR-InJoonNeural",
+   "rate": "+0%",
+   "pitch": "+0Hz",
+   "sample": "/assets/announcers/samples/doyun.mp3",
+   "engine": "edge",
+   "clone_engine": "qwen3_tts",
+   "style": "",
+   "timbre": 1.0
+  },
+  {
+   "id": "siu",
+   "name": {
+    "ko": "시우",
+    "en": "Siu"
+   },
+   "gender": "m",
+   "lang": "ko",
+   "tone": {
+    "ko": "활기찬 리뷰·정보 쇼츠",
+    "en": "Lively review · shorts"
+   },
+   "desc": {
+    "ko": "경쾌한 리뷰·정보 쇼츠에",
+    "en": "Upbeat pace for reviews and info shorts"
+   },
+   "voice": "ko-KR-InJoonNeural",
+   "rate": "+14%",
+   "pitch": "+2Hz",
+   "sample": "/assets/announcers/samples/siu.mp3",
+   "engine": "edge",
+   "style": "",
+   "timbre": 1.1
+  },
+  {
+   "id": "minjae",
+   "name": {
+    "ko": "민재",
+    "en": "Minjae"
+   },
+   "gender": "m",
+   "lang": "ko",
+   "tone": {
+    "ko": "진중한 경제·해설",
+    "en": "Serious economy · explainer"
+   },
+   "desc": {
+    "ko": "낮고 차분하게 — 경제·해설에",
+    "en": "Lower and slower — economy and explainers"
+   },
+   "voice": "ko-KR-InJoonNeural",
+   "rate": "-6%",
+   "pitch": "-3Hz",
+   "sample": "/assets/announcers/samples/minjae.mp3",
+   "engine": "edge",
+   "style": "",
+   "timbre": 0.9
+  },
+  {
+   "id": "hyunsu",
+   "name": {
+    "ko": "현수",
+    "en": "Hyunsu"
+   },
+   "gender": "m",
+   "lang": "ko",
+   "tone": {
+    "ko": "자연스러운 다국어 톤",
+    "en": "Natural multilingual tone"
+   },
+   "desc": {
+    "ko": "한국어·영어 모두 자연스러운 멀티링구얼 톤",
+    "en": "Multilingual voice — natural in Korean and English"
+   },
+   "voice": "ko-KR-HyunsuMultilingualNeural",
+   "rate": "+0%",
+   "pitch": "+0Hz",
+   "sample": "/assets/announcers/samples/hyunsu.mp3",
+   "engine": "edge",
+   "style": "",
+   "timbre": 1.0
+  },
+  {
+   "id": "jenny",
+   "name": {
+    "ko": "Jenny",
+    "en": "Jenny"
+   },
+   "gender": "f",
+   "lang": "en",
+   "tone": {
+    "ko": "Warm Presenter",
+    "en": "Warm Presenter"
+   },
+   "desc": {
+    "ko": "따뜻하고 친근한 영어 진행 톤",
+    "en": "Warm, friendly presenter tone"
+   },
+   "voice": "en-US-JennyNeural",
+   "rate": "+0%",
+   "pitch": "+0Hz",
+   "sample": "/assets/announcers/samples/jenny.mp3",
+   "engine": "edge",
+   "style": "",
+   "timbre": 1.0
+  },
+  {
+   "id": "aria",
+   "name": {
+    "ko": "Aria",
+    "en": "Aria"
+   },
+   "gender": "f",
+   "lang": "en",
+   "tone": {
+    "ko": "Bright Explainer",
+    "en": "Bright Explainer"
+   },
+   "desc": {
+    "ko": "밝고 또렷한 설명·해설 톤",
+    "en": "Bright, confident explainer tone"
+   },
+   "voice": "en-US-AriaNeural",
+   "rate": "+0%",
+   "pitch": "+0Hz",
+   "sample": "/assets/announcers/samples/aria.mp3",
+   "engine": "edge",
+   "style": "",
+   "timbre": 1.0
+  },
+  {
+   "id": "ava",
+   "name": {
+    "ko": "Ava",
+    "en": "Ava"
+   },
+   "gender": "f",
+   "lang": "en",
+   "tone": {
+    "ko": "Friendly Storyteller",
+    "en": "Friendly Storyteller"
+   },
+   "desc": {
+    "ko": "표정 풍부하고 다정한 스토리텔링 톤",
+    "en": "Expressive, caring storytelling tone"
+   },
+   "voice": "en-US-AvaMultilingualNeural",
+   "rate": "+0%",
+   "pitch": "+0Hz",
+   "sample": "/assets/announcers/samples/ava.mp3",
+   "engine": "edge",
+   "style": "",
+   "timbre": 1.0
+  },
+  {
+   "id": "emma",
+   "name": {
+    "ko": "Emma",
+    "en": "Emma"
+   },
+   "gender": "f",
+   "lang": "en",
+   "tone": {
+    "ko": "Cheerful Conversational",
+    "en": "Cheerful Conversational"
+   },
+   "desc": {
+    "ko": "명랑하고 편안한 일상 대화 톤",
+    "en": "Cheerful, clear conversational tone"
+   },
+   "voice": "en-US-EmmaMultilingualNeural",
+   "rate": "+6%",
+   "pitch": "+0Hz",
+   "sample": "/assets/announcers/samples/emma.mp3",
+   "engine": "edge",
+   "style": "",
+   "timbre": 1.0
+  },
+  {
+   "id": "guy",
+   "name": {
+    "ko": "Guy",
+    "en": "Guy"
+   },
+   "gender": "m",
+   "lang": "en",
+   "tone": {
+    "ko": "News Anchor",
+    "en": "News Anchor"
+   },
+   "desc": {
+    "ko": "힘 있고 자신감 있는 영어 뉴스 톤",
+    "en": "Passionate, confident news tone"
+   },
+   "voice": "en-US-GuyNeural",
+   "rate": "+0%",
+   "pitch": "+0Hz",
+   "sample": "/assets/announcers/samples/guy.mp3",
+   "engine": "edge",
+   "style": "",
+   "timbre": 1.0
+  },
+  {
+   "id": "andrew",
+   "name": {
+    "ko": "Andrew",
+    "en": "Andrew"
+   },
+   "gender": "m",
+   "lang": "en",
+   "tone": {
+    "ko": "Calm Host",
+    "en": "Calm Host"
+   },
+   "desc": {
+    "ko": "차분하고 믿음 가는 진행 톤",
+    "en": "Warm, honest, confident host tone"
+   },
+   "voice": "en-US-AndrewMultilingualNeural",
+   "rate": "+0%",
+   "pitch": "+0Hz",
+   "sample": "/assets/announcers/samples/andrew.mp3",
+   "engine": "edge",
+   "style": "",
+   "timbre": 1.0
+  },
+  {
+   "id": "brian",
+   "name": {
+    "ko": "Brian",
+    "en": "Brian"
+   },
+   "gender": "m",
+   "lang": "en",
+   "tone": {
+    "ko": "Casual Sincere Host",
+    "en": "Casual Sincere Host"
+   },
+   "desc": {
+    "ko": "편안하고 진솔한 캐주얼 톤",
+    "en": "Approachable, casual and sincere tone"
+   },
+   "voice": "en-US-BrianMultilingualNeural",
+   "rate": "+0%",
+   "pitch": "+0Hz",
+   "sample": "/assets/announcers/samples/brian.mp3",
+   "engine": "edge",
+   "style": "",
+   "timbre": 1.0
+  },
+  {
+   "id": "harin",
+   "name": {
+    "ko": "하린",
+    "en": "Harin"
+   },
+   "gender": "f",
+   "lang": "ko",
+   "tone": {
+    "ko": "청순하고 또렷한 뉴스 톤",
+    "en": "Pure, clear news tone"
+   },
+   "desc": {
+    "ko": "맑고 젊은 목소리로 차분하게 — 기본 뉴스 진행에",
+    "en": "Clear young voice, calm delivery — default news hosting"
+   },
+   "voice": "ko-KR-SunHiNeural",
+   "rate": "+2%",
+   "pitch": "+1Hz",
+   "sample": "/assets/announcers/samples/harin.mp3.b64",
+   "engine": "supertonic",
+   "style": "F3",
+   "timbre": 1.0,
+   "pitch_shift": 1
+  },
+  {
+   "id": "rua",
+   "name": {
+    "ko": "루아",
+    "en": "Rua"
+   },
+   "gender": "f",
+   "lang": "ko",
+   "tone": {
+    "ko": "빠르고 선명한 숏폼 톤",
+    "en": "Fast, sharp shorts tone"
+   },
+   "desc": {
+    "ko": "높고 경쾌하게 핵심만 빠르게 — 숏폼·리뷰에",
+    "en": "High, lively and quick — shorts and reviews"
+   },
+   "voice": "ko-KR-SunHiNeural",
+   "rate": "+10%",
+   "pitch": "+2Hz",
+   "sample": "/assets/announcers/samples/rua.mp3.b64",
+   "engine": "supertonic",
+   "style": "F4",
+   "timbre": 1.0,
+   "pitch_shift": 2
+  },
+  {
+   "id": "mari",
+   "name": {
+    "ko": "마리",
+    "en": "Mari"
+   },
+   "gender": "f",
+   "lang": "ko",
+   "tone": {
+    "ko": "부드럽고 우아한 진행 톤",
+    "en": "Soft, elegant host tone"
+   },
+   "desc": {
+    "ko": "나지막하고 우아하게 — 인터뷰·내레이션에",
+    "en": "Soft and elegant — interviews and narration"
+   },
+   "voice": "ko-KR-SunHiNeural",
+   "rate": "-2%",
+   "pitch": "+0Hz",
+   "sample": "/assets/announcers/samples/mari.mp3.b64",
+   "engine": "supertonic",
+   "style": "F5",
+   "timbre": 1.0,
+   "pitch_shift": 0
+  },
+  {
+   "id": "thea",
+   "name": {
+    "ko": "테아",
+    "en": "Thea"
+   },
+   "gender": "f",
+   "lang": "ko",
+   "tone": {
+    "ko": "또렷하고 담백한 정보 톤",
+    "en": "Clear, plain info tone"
+   },
+   "desc": {
+    "ko": "젊고 또렷하게 — 정보·설명 영상에",
+    "en": "Young and clear — information and explainers"
+   },
+   "voice": "ko-KR-SunHiNeural",
+   "rate": "+4%",
+   "pitch": "+1Hz",
+   "sample": "/assets/announcers/samples/thea.mp3.b64",
+   "engine": "supertonic",
+   "style": "F1",
+   "timbre": 1.0,
+   "pitch_shift": 1
+  },
+  {
+   "id": "adele",
+   "name": {
+    "ko": "아델",
+    "en": "Adele"
+   },
+   "gender": "f",
+   "lang": "ko",
+   "tone": {
+    "ko": "밝고 친근한 안내 톤",
+    "en": "Bright, friendly guide tone"
+   },
+   "desc": {
+    "ko": "밝고 젊은 목소리로 친근하게 — 소개·안내에",
+    "en": "Bright young voice, friendly — intros and guides"
+   },
+   "voice": "ko-KR-SunHiNeural",
+   "rate": "+0%",
+   "pitch": "+1Hz",
+   "sample": "/assets/announcers/samples/adele.mp3.b64",
+   "engine": "supertonic",
+   "style": "F2",
+   "timbre": 1.0,
+   "pitch_shift": 1
+  },
+  {
+   "id": "sera",
+   "name": {
+    "ko": "세라",
+    "en": "Sera"
+   },
+   "gender": "f",
+   "lang": "ko",
+   "tone": {
+    "ko": "선명하고 자신감 있는 뉴스 톤",
+    "en": "Sharp, confident news tone"
+   },
+   "desc": {
+    "ko": "선명하고 힘 있게 — 메인 뉴스 진행에",
+    "en": "Sharp and confident — main news hosting"
+   },
+   "voice": "ko-KR-SunHiNeural",
+   "rate": "+2%",
+   "pitch": "+1Hz",
+   "sample": "/assets/announcers/samples/sera.mp3.b64",
+   "engine": "supertonic",
+   "style": "F4",
+   "timbre": 1.0,
+   "pitch_shift": 0
+  },
+  {
+   "id": "ria",
+   "name": {
+    "ko": "리아",
+    "en": "Ria"
+   },
+   "gender": "f",
+   "lang": "ko",
+   "tone": {
+    "ko": "밝고 경쾌한 진행 톤",
+    "en": "Bright, cheerful host tone"
+   },
+   "desc": {
+    "ko": "높고 경쾌하게 — 생활 정보·소개에",
+    "en": "High and cheerful — lifestyle info and intros"
+   },
+   "voice": "ko-KR-SunHiNeural",
+   "rate": "+6%",
+   "pitch": "+2Hz",
+   "sample": "/assets/announcers/samples/ria.mp3.b64",
+   "engine": "supertonic",
+   "style": "F5",
+   "timbre": 1.0,
+   "pitch_shift": 2
+  },
+  {
+   "id": "vivian",
+   "name": {
+    "ko": "비비안리",
+    "en": "Vivien Leigh"
+   },
+   "gender": "f",
+   "lang": "ko",
+   "tone": {
+    "ko": "우아하고 클래식한 뉴스 톤",
+    "en": "Elegant, classic news tone"
+   },
+   "desc": {
+    "ko": "젊고 우아하게 또렷한 발음으로 — 메인 뉴스·인터뷰에",
+    "en": "Young and elegant with clear diction — main news and interviews"
+   },
+   "voice": "ko-KR-SunHiNeural",
+   "rate": "-4%",
+   "pitch": "+1Hz",
+   "sample": "/assets/announcers/samples/vivian.mp3.b64",
+   "engine": "supertonic",
+   "style": "F3",
+   "timbre": 1.0,
+   "pitch_shift": 2
+  },
+  {
+   "id": "jeongyunhee",
+   "name": {
+    "ko": "정윤희",
+    "en": "Jeong Yun-hee"
+   },
+   "gender": "f",
+   "lang": "ko",
+   "tone": {
+    "ko": "단아하고 부드러운 뉴스 톤",
+    "en": "Graceful, gentle news tone"
+   },
+   "desc": {
+    "ko": "젊고 단아하게 부드러운 발음으로 — 메인 뉴스·인터뷰에",
+    "en": "Young and graceful with gentle diction — main news and interviews"
+   },
+   "voice": "ko-KR-SunHiNeural",
+   "rate": "+2%",
+   "pitch": "+1Hz",
+   "sample": "/assets/announcers/samples/jeongyunhee.mp3.b64",
+   "engine": "supertonic",
+   "style": "F1",
+   "timbre": 1.0,
+   "pitch_shift": 2
+  }
+ ]
 }
