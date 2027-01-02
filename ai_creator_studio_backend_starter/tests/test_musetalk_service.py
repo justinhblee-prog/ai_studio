@@ -1041,7 +1041,7 @@ def _manifest():
 
 def test_announcer_manifest_has_the_presets_and_real_light_assets(service):
     items = _manifest()
-    assert [x["id"] for x in items] == ["seoa_3d", "seoa", "cg17", "cg17_front", "cg10", "cg10_front", "cg12", "cg12_front", "cg13", "cg13_front", "cg14", "cg14_front", "cg4", "doyun", "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full", "chaewon_front", "chaewon_stand", "soyul_front", "soyul_stand", "nayeon_front", "nayeon_stand", "jia_front", "jia_stand", "lin_front", "lin_stand", "elena_front", "elena_stand", "sofia_front", "sofia_stand", "layla_front", "layla_stand"]
+    assert [x["id"] for x in items] == ["seoa_3d", "seoa", "cg17", "cg17_front", "cg10", "cg10_front", "cg12", "cg12_front", "cg13", "cg13_front", "cg14", "cg14_front", "cg4", "doyun", "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full", "chaewon_front", "chaewon_stand", "soyul_front", "soyul_stand", "nayeon_front", "nayeon_stand", "jia_front", "jia_stand", "sofia_front", "sofia_stand"]
     names = {x["id"]: (x["name"]["ko"], x["name"]["en"]) for x in items}
     assert names["seoa_3d"] == ("서아 3D", "Seoa 3D") and names["seoa"] == ("서아", "Seoa")
     assert names["cg17"][0] == "다인" and names["cg10"][0] == "유진" and names["cg12"][0] == "하연"
@@ -1055,14 +1055,11 @@ def test_announcer_manifest_has_the_presets_and_real_light_assets(service):
     assert names["soyul_front"] == ("소율 정면", "Soyul Front") and names["soyul_stand"] == ("소율 스탠딩", "Soyul Standing")
     assert names["nayeon_front"] == ("나연 정면", "Nayeon Front") and names["nayeon_stand"] == ("나연 스탠딩", "Nayeon Standing")
     assert names["jia_front"] == ("지아 정면", "Jia Front") and names["jia_stand"] == ("지아 스탠딩", "Jia Standing")
-    assert names["lin_front"] == ("린 정면", "Lin Front") and names["lin_stand"] == ("린 스탠딩", "Lin Standing")
-    assert names["elena_front"] == ("엘레나 정면", "Elena Front") and names["elena_stand"] == ("엘레나 스탠딩", "Elena Standing")
     assert names["sofia_front"] == ("소피아 정면", "Sofia Front") and names["sofia_stand"] == ("소피아 스탠딩", "Sofia Standing")
-    assert names["layla_front"] == ("레일라 정면", "Layla Front") and names["layla_stand"] == ("레일라 스탠딩", "Layla Standing")
     assert names["cg12_front"][0] == "하연 정면" and names["cg13_front"][0] == "단아 정면" and names["cg14_front"][0] == "유림 정면"
-    # twenty-six loop-video cards (the eighteen below plus four new announcers x frontal/standing) (3D Seoa + five cg announcers + their five frontal variants + the Doyun loop + 4 OTS/standing loops + 2 full-body weather-anchor loops); seoa / cg4 stay still photos
+    # twenty-eight loop-video cards (the eighteen below plus Chaewon/Soyul/Nayeon/Jia/Sofia x frontal/standing) (3D Seoa + five cg announcers + their five frontal variants + the Doyun loop + 4 OTS/standing loops + 2 full-body weather-anchor loops); seoa / cg4 stay still photos
     loops = [x["id"] for x in items if x.get("loop")]
-    assert loops == ["seoa_3d", "cg17", "cg17_front", "cg10", "cg10_front", "cg12", "cg12_front", "cg13", "cg13_front", "cg14", "cg14_front", "doyun", "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full", "chaewon_front", "chaewon_stand", "soyul_front", "soyul_stand", "nayeon_front", "nayeon_stand", "jia_front", "jia_stand", "lin_front", "lin_stand", "elena_front", "elena_stand", "sofia_front", "sofia_stand", "layla_front", "layla_stand"]
+    assert loops == ["seoa_3d", "cg17", "cg17_front", "cg10", "cg10_front", "cg12", "cg12_front", "cg13", "cg13_front", "cg14", "cg14_front", "doyun", "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full", "chaewon_front", "chaewon_stand", "soyul_front", "soyul_stand", "nayeon_front", "nayeon_stand", "jia_front", "jia_stand", "sofia_front", "sofia_stand"]
     loop = next(x for x in items if x["id"] == "seoa_3d")
     assert loop["loop"].endswith(".mp4") and loop["image"].endswith(".webp") and loop["fps"] == 24
     lp = SITE / loop["loop"]
@@ -1747,7 +1744,7 @@ def test_mtl_script_is_identical_in_both_languages():
 
 # --- video studio polish (2026-12-27): top tabs, hidden tilted cards, opt-in fox guide, calm resting-hands frontal loops ----------
 
-VISIBLE_ANNOUNCERS = ["seoa_3d", "cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front", "doyun", "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full", "chaewon_front", "chaewon_stand", "soyul_front", "soyul_stand", "nayeon_front", "nayeon_stand", "jia_front", "jia_stand", "lin_front", "lin_stand", "elena_front", "elena_stand", "sofia_front", "sofia_stand", "layla_front", "layla_stand"]
+VISIBLE_ANNOUNCERS = ["seoa_3d", "cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front", "doyun", "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full", "chaewon_front", "chaewon_stand", "soyul_front", "soyul_stand", "nayeon_front", "nayeon_stand", "jia_front", "jia_stand", "sofia_front", "sofia_stand"]
 HIDDEN_ANNOUNCERS = ["seoa", "cg17", "cg10", "cg12", "cg13", "cg14", "cg4"]
 
 
@@ -1765,7 +1762,7 @@ def test_announcer_manifest_hides_tilted_nonfrontal_cards():
     assert [x["id"] for x in items if x.get("loop") and not x.get("hidden")] == [
         "seoa_3d", "cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front", "doyun",
         "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full",
-        "chaewon_front", "chaewon_stand", "soyul_front", "soyul_stand", "nayeon_front", "nayeon_stand", "jia_front", "jia_stand", "lin_front", "lin_stand", "elena_front", "elena_stand", "sofia_front", "sofia_stand", "layla_front", "layla_stand"]
+        "chaewon_front", "chaewon_stand", "soyul_front", "soyul_stand", "nayeon_front", "nayeon_stand", "jia_front", "jia_stand", "sofia_front", "sofia_stand"]
     # the static seoa photo stays in the manifest (file and still reference untouched) but is hidden, and stays a still photo
     assert by_id["seoa"]["hidden"] is True and by_id["seoa"]["loop"] is None
     assert by_id["seoa"]["image"] == "assets/announcers/seoa_studio_closed_mouth_16x9.webp"
@@ -1859,7 +1856,7 @@ def test_front_loops_full_studio_16x9_breathe_blink_with_steady_head_and_hands()
     if ff is None or fp is None:
         pytest.skip("ffmpeg/ffprobe is not installed on this machine")
     cards = [x for x in _manifest() if x["id"].endswith("_front")]
-    assert [c["id"] for c in cards] == ["cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front", "chaewon_front", "soyul_front", "nayeon_front", "jia_front", "lin_front", "elena_front", "sofia_front", "layla_front"]
+    assert [c["id"] for c in cards] == ["cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front", "chaewon_front", "soyul_front", "nayeon_front", "jia_front", "sofia_front"]
     # gray 160x90 bands (1/8 scale of 1280x720): both eyes, hair crown (head), chest, lower face (nose/cheeks/mouth/chin), both hands
     bands = {
         "cg17_front": dict(eye=(22, 27, 72, 87), head=(10, 18, 68, 88), chest=(52, 64, 68, 92), mouth=(30, 34, 74, 86), hands=(77, 85, 71, 91)),
@@ -1873,11 +1870,8 @@ def test_front_loops_full_studio_16x9_breathe_blink_with_steady_head_and_hands()
         "soyul_front": dict(eye=(20, 24, 72, 87), head=(6, 16, 72, 90), chest=(50, 62, 68, 92), mouth=(30, 34, 74, 87), hands=(76, 84, 68, 92)),
         "nayeon_front": dict(eye=(22, 26, 73, 86), head=(8, 18, 70, 90), chest=(52, 64, 68, 92), mouth=(32, 36, 74, 86), hands=(76, 84, 68, 92)),
         "jia_front": dict(eye=(20, 25, 73, 85), head=(6, 16, 70, 88), chest=(50, 62, 68, 92), mouth=(30, 34, 74, 85), hands=(76, 84, 68, 92)),
-        # 2027-01-02 (later): four added announcers with distinct faces (Lin/Elena/Sofia/Layla), bands measured on their stills
-        "lin_front": dict(eye=(21, 26, 72, 88), head=(6, 16, 70, 90), chest=(50, 62, 68, 92), mouth=(30, 36, 74, 86), hands=(76, 84, 68, 92)),
-        "elena_front": dict(eye=(20, 25, 72, 87), head=(6, 16, 70, 90), chest=(50, 62, 68, 92), mouth=(29, 35, 74, 86), hands=(76, 84, 68, 92)),
+        # 2027-01-02 (later): Sofia frontal card (Lin/Elena/Layla removed same day), bands measured on her still
         "sofia_front": dict(eye=(20, 24, 72, 86), head=(8, 18, 70, 90), chest=(52, 64, 68, 92), mouth=(30, 36, 74, 86), hands=(76, 84, 68, 92)),
-        "layla_front": dict(eye=(20, 24, 71, 88), head=(6, 16, 70, 90), chest=(50, 62, 68, 92), mouth=(30, 35, 74, 86), hands=(76, 84, 68, 92)),
     }
     blink_frames = set(list(range(45, 52)) + list(range(141, 148)))
     W, H = 160, 90
@@ -1952,10 +1946,7 @@ def test_new_announcer_standing_loops_breathe_and_blink_square_on():
         "soyul_stand": dict(eye=(17, 21, 74, 86), chest=(40, 52, 68, 92)),
         "nayeon_stand": dict(eye=(19, 23, 74, 85), chest=(42, 54, 68, 92)),
         "jia_stand": dict(eye=(18, 22, 74, 84), chest=(40, 52, 68, 92)),
-        "lin_stand": dict(eye=(20, 25, 72, 88), chest=(46, 58, 68, 92)),
-        "elena_stand": dict(eye=(20, 25, 72, 87), chest=(40, 52, 68, 92)),
         "sofia_stand": dict(eye=(20, 24, 72, 87), chest=(42, 54, 68, 92)),
-        "layla_stand": dict(eye=(19, 24, 72, 87), chest=(40, 52, 68, 92)),
     }
     by_id = {x["id"]: x for x in _manifest()}
     W, H = 160, 90
