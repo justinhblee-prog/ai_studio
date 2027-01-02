@@ -990,8 +990,8 @@
       "origin": "ai-generated",
       "gesturesVerified": false,
       "unlockNote": {
-        "ko": "소유자 특별 지시로 사용이 허용됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
-        "en": "Allowed by owner special instruction. The rights check is not filled automatically."
+        "ko": "소유자 지시로 잠금이 해제됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
+        "en": "Unlocked by owner instruction. The rights check is not filled automatically."
       }
     },
     {
@@ -1036,8 +1036,8 @@
       "origin": "ai-generated",
       "gesturesVerified": false,
       "unlockNote": {
-        "ko": "소유자 특별 지시로 사용이 허용됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
-        "en": "Allowed by owner special instruction. The rights check is not filled automatically."
+        "ko": "소유자 지시로 잠금이 해제됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
+        "en": "Unlocked by owner instruction. The rights check is not filled automatically."
       }
     },
     {
@@ -1082,8 +1082,8 @@
       "origin": "ai-generated",
       "gesturesVerified": false,
       "unlockNote": {
-        "ko": "소유자 특별 지시로 사용이 허용됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
-        "en": "Allowed by owner special instruction. The rights check is not filled automatically."
+        "ko": "소유자 지시로 잠금이 해제됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
+        "en": "Unlocked by owner instruction. The rights check is not filled automatically."
       }
     },
     {
@@ -1128,8 +1128,8 @@
       "origin": "ai-generated",
       "gesturesVerified": false,
       "unlockNote": {
-        "ko": "소유자 특별 지시로 사용이 허용됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
-        "en": "Allowed by owner special instruction. The rights check is not filled automatically."
+        "ko": "소유자 지시로 잠금이 해제됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
+        "en": "Unlocked by owner instruction. The rights check is not filled automatically."
       }
     },
     {
@@ -1147,11 +1147,7 @@
         "en": "Monica Bellucci"
       },
       "zone": "special",
-      "locked": true,
-      "lockReason": {
-        "ko": "실존 인물과 흡사해 특별 지시 전에는 사용할 수 없습니다",
-        "en": "Closely resembles a real person; unavailable without special instruction"
-      },
+      "locked": false,
       "impressionTags": [
         {
           "ko": "성숙한 인상",
@@ -1177,7 +1173,11 @@
       "voice": "mari",
       "origin": "ai-generated",
       "gesturesVerified": false,
-      "hidden": true
+      "hidden": false,
+      "unlockNote": {
+        "ko": "소유자 지시로 잠금이 해제됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
+        "en": "Unlocked by owner instruction. The rights check is not filled automatically."
+      }
     },
     {
       "id": "mari_stand",
@@ -1194,11 +1194,7 @@
         "en": "Monica Bellucci"
       },
       "zone": "special",
-      "locked": true,
-      "lockReason": {
-        "ko": "실존 인물과 흡사해 특별 지시 전에는 사용할 수 없습니다",
-        "en": "Closely resembles a real person; unavailable without special instruction"
-      },
+      "locked": false,
       "impressionTags": [
         {
           "ko": "성숙한 인상",
@@ -1224,7 +1220,11 @@
       "voice": "mari",
       "origin": "ai-generated",
       "gesturesVerified": false,
-      "hidden": true
+      "hidden": false,
+      "unlockNote": {
+        "ko": "소유자 지시로 잠금이 해제됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
+        "en": "Unlocked by owner instruction. The rights check is not filled automatically."
+      }
     },
     {
       "id": "thea_front",
@@ -1241,11 +1241,7 @@
         "en": "Elizabeth Taylor"
       },
       "zone": "special",
-      "locked": true,
-      "lockReason": {
-        "ko": "실존 인물과 흡사해 특별 지시 전에는 사용할 수 없습니다",
-        "en": "Closely resembles a real person; unavailable without special instruction"
-      },
+      "locked": false,
       "impressionTags": [
         {
           "ko": "클래식한 인상",
@@ -1271,7 +1267,11 @@
       "voice": "thea",
       "origin": "ai-generated",
       "gesturesVerified": false,
-      "hidden": true
+      "hidden": false,
+      "unlockNote": {
+        "ko": "소유자 지시로 잠금이 해제됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
+        "en": "Unlocked by owner instruction. The rights check is not filled automatically."
+      }
     },
     {
       "id": "thea_stand",
@@ -1288,11 +1288,7 @@
         "en": "Elizabeth Taylor"
       },
       "zone": "special",
-      "locked": true,
-      "lockReason": {
-        "ko": "실존 인물과 흡사해 특별 지시 전에는 사용할 수 없습니다",
-        "en": "Closely resembles a real person; unavailable without special instruction"
-      },
+      "locked": false,
       "impressionTags": [
         {
           "ko": "클래식한 인상",
@@ -1318,7 +1314,11 @@
       "voice": "thea",
       "origin": "ai-generated",
       "gesturesVerified": false,
-      "hidden": true
+      "hidden": false,
+      "unlockNote": {
+        "ko": "소유자 지시로 잠금이 해제됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
+        "en": "Unlocked by owner instruction. The rights check is not filled automatically."
+      }
     },
     {
       "id": "adele_front",
@@ -1335,11 +1335,7 @@
         "en": "Audrey Hepburn"
       },
       "zone": "special",
-      "locked": true,
-      "lockReason": {
-        "ko": "실존 인물과 흡사해 특별 지시 전에는 사용할 수 없습니다",
-        "en": "Closely resembles a real person; unavailable without special instruction"
-      },
+      "locked": false,
       "impressionTags": [
         {
           "ko": "우아한 인상",
@@ -1365,7 +1361,11 @@
       "voice": "adele",
       "origin": "ai-generated",
       "gesturesVerified": false,
-      "hidden": true
+      "hidden": false,
+      "unlockNote": {
+        "ko": "소유자 지시로 잠금이 해제됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
+        "en": "Unlocked by owner instruction. The rights check is not filled automatically."
+      }
     },
     {
       "id": "adele_stand",
@@ -1382,11 +1382,7 @@
         "en": "Audrey Hepburn"
       },
       "zone": "special",
-      "locked": true,
-      "lockReason": {
-        "ko": "실존 인물과 흡사해 특별 지시 전에는 사용할 수 없습니다",
-        "en": "Closely resembles a real person; unavailable without special instruction"
-      },
+      "locked": false,
       "impressionTags": [
         {
           "ko": "우아한 인상",
@@ -1412,7 +1408,11 @@
       "voice": "adele",
       "origin": "ai-generated",
       "gesturesVerified": false,
-      "hidden": true
+      "hidden": false,
+      "unlockNote": {
+        "ko": "소유자 지시로 잠금이 해제됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
+        "en": "Unlocked by owner instruction. The rights check is not filled automatically."
+      }
     },
     {
       "id": "sera_front",
@@ -1456,8 +1456,8 @@
       "origin": "ai-generated",
       "gesturesVerified": false,
       "unlockNote": {
-        "ko": "소유자 특별 지시로 사용이 허용됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
-        "en": "Allowed by owner special instruction. The rights check is not filled automatically."
+        "ko": "소유자 지시로 잠금이 해제됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
+        "en": "Unlocked by owner instruction. The rights check is not filled automatically."
       }
     },
     {
@@ -1502,8 +1502,8 @@
       "origin": "ai-generated",
       "gesturesVerified": false,
       "unlockNote": {
-        "ko": "소유자 특별 지시로 사용이 허용됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
-        "en": "Allowed by owner special instruction. The rights check is not filled automatically."
+        "ko": "소유자 지시로 잠금이 해제됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
+        "en": "Unlocked by owner instruction. The rights check is not filled automatically."
       }
     },
     {
@@ -1548,8 +1548,8 @@
       "origin": "ai-generated",
       "gesturesVerified": false,
       "unlockNote": {
-        "ko": "소유자 특별 지시로 사용이 허용됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
-        "en": "Allowed by owner special instruction. The rights check is not filled automatically."
+        "ko": "소유자 지시로 잠금이 해제됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
+        "en": "Unlocked by owner instruction. The rights check is not filled automatically."
       }
     },
     {
@@ -1594,8 +1594,8 @@
       "origin": "ai-generated",
       "gesturesVerified": false,
       "unlockNote": {
-        "ko": "소유자 특별 지시로 사용이 허용됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
-        "en": "Allowed by owner special instruction. The rights check is not filled automatically."
+        "ko": "소유자 지시로 잠금이 해제됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
+        "en": "Unlocked by owner instruction. The rights check is not filled automatically."
       }
     },
     {

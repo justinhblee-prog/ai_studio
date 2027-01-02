@@ -741,7 +741,7 @@ function annPane(){
     zoneHead(T('특별 구역','Special zone'),special.length,'special');
     var note=document.createElement('p'); note.className='mtl-zonenote';
     var allowed=special.filter(function(it){return !isLocked(it)}).map(function(it){return L(it.originalName||it.name)+(it.alias?'('+L(it.alias)+')':'')});
-    note.textContent=allowed.length?T('실존 인물과 흡사한 아나운서입니다. 사용 허용: '+allowed.join(', ')+'. 나머지는 특별 지시 전에는 선택할 수 없습니다. 카드를 누르면 크게 볼 수 있습니다.','These announcers closely resemble real people. Allowed: '+allowed.join(', ')+'. The rest cannot be selected without special instruction. Tap a card to view it large.'):T('실존 인물과 흡사한 아나운서입니다. 특별 지시 전에는 선택할 수 없습니다. 카드를 누르면 크게 볼 수 있습니다.','These announcers closely resemble real people and cannot be selected without special instruction. Tap a card to view it large.');
+    note.textContent=T('실존 인물과 흡사한 아나운서입니다. 소유자 지시로 잠금이 해제되어 모두 선택할 수 있습니다. 카드를 누르면 크게 볼 수 있습니다.','These announcers closely resemble real people. Unlocked by owner instruction; all can be selected. Tap a card to view it large.');
     w.appendChild(note);
     special.forEach(function(it){ w.appendChild(annCard(it)); });
   }

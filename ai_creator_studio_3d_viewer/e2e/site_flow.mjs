@@ -322,10 +322,10 @@ try {
       harinCard: document.querySelector('#mtl-ann .mtl-annc[data-id="harin_front"]').textContent,
     }));
     assert.equal(zones.special, 14, 'fourteen special-zone cards');
-    assert.equal(zones.specialLocked, 6, 'six special cards stay locked');
-    assert.equal(zones.specialUnlocked, 8, 'Harin/Rua/Sera/Ria front+standing unlocked');
-    assert.equal(zones.lockBadges, 6);
-    assert.equal(zones.allowBadges, 8);
+    assert.equal(zones.specialLocked, 0, 'no special card stays locked');
+    assert.equal(zones.specialUnlocked, 14, 'all seven special announcers front+standing unlocked');
+    assert.equal(zones.lockBadges, 0);
+    assert.equal(zones.allowBadges, 14);
     assert.ok(zones.general >= 37, 'general zone keeps its cards plus the adjusted ones: ' + zones.general);
     assert.ok(zones.tagChips > 0, 'impression tag chips on cards');
     assert.ok(zones.heads.some(t => t.includes('일반 구역')) && zones.heads.some(t => t.includes('특별 구역')), zones.heads.join('|'));
@@ -345,7 +345,7 @@ try {
       pos: document.getElementById('mtl-av-pos').textContent,
     }));
     assert.ok(av.name.includes('지수 정면') && av.zone.includes('특별 구역') && av.zone.includes('사용 허용') && av.alias.includes('하린'), JSON.stringify(av));
-    assert.equal(av.lockHidden, false); assert.ok(av.lock.includes('사용이 허용'), av.lock);
+    assert.equal(av.lockHidden, false); assert.ok(av.lock.includes('잠금이 해제'), av.lock);
     assert.equal(av.pickDisabled, false); assert.equal(av.voiceDisabled, false);
     assert.ok(av.tags.includes('청순한 인상'), av.tags);
     assert.equal(av.pos, '1 / 14');
@@ -360,7 +360,7 @@ try {
     await page.waitForFunction(() => !document.getElementById('mtl-annview').open, null, { timeout: 10000 });
     assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-id')), 'harin_front');
     assert.ok((await page.evaluate(() => document.getElementById('mtl-anpv-name').textContent)).includes('서린 전신'), 'closing the special large view keeps the selection');
-    // locked special card: select disabled, voice preview still audible
+    // formerly locked special card (Mari): now selectable, voice preview audible
     await page.locator('#mtl-ann .mtl-annc[data-id="mari_front"]').evaluate(e => e.click());
     await page.waitForFunction(() => document.getElementById('mtl-annview').open && document.getElementById('mtl-av-name').textContent.includes('모니카 벨루치'), null, { timeout: 10000 });
     av = await page.evaluate(() => ({
@@ -368,8 +368,8 @@ try {
       pickDisabled: document.getElementById('mtl-av-pick').disabled,
       voiceDisabled: document.getElementById('mtl-av-voice').disabled,
     }));
-    assert.ok(av.zone.includes('잠금'), JSON.stringify(av));
-    assert.equal(av.pickDisabled, true); assert.equal(av.voiceDisabled, false);
+    assert.ok(av.zone.includes('특별 구역') && av.zone.includes('사용 허용'), JSON.stringify(av));
+    assert.equal(av.pickDisabled, false); assert.equal(av.voiceDisabled, false);
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.getElementById('mtl-annview').open, null, { timeout: 10000 });
     // backdrop click closes too
@@ -397,14 +397,14 @@ try {
     await page.locator('#mtl-av-close').evaluate(e => e.click());
     await page.waitForFunction(() => !document.getElementById('mtl-annview').open, null, { timeout: 10000 });
     assert.ok((await page.evaluate(() => document.getElementById('mtl-anpv-name').textContent)).includes('카리나 정면'));
-    // a locked special id left in the session is never restored as the selection
+    // an unlocked special id left in the session is restored as the selection
     await page.evaluate(() => sessionStorage.setItem('ais_vid_sel_v1', JSON.stringify({ ann: 'mari_front' })));
     await page.goto(`${ORIGIN}/ko/studio-video.html`);
     await page.waitForFunction(() => document.querySelectorAll('#mtl-ann .mtl-annc').length > 0, null, { timeout: 30000 });
-    await page.waitForTimeout(800);
-    assert.equal(await page.evaluate(() => document.getElementById('mtl-anpv').hidden), true, 'special session id is not restored');
-    assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('ais_vid_sel_v1') || '{}').ann), '');
-    console.log('      zones: 14 special (8 unlocked Harin/Rua/Sera/Ria selectable, 6 locked view-only), adjusted general selectable, session guard ok');
+    await page.waitForFunction(() => !document.getElementById('mtl-anpv').hidden, null, { timeout: 30000 });
+    assert.equal(await page.evaluate(() => document.getElementById('mtl-anpv').hidden), false, 'unlocked special session id is restored');
+    assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('ais_vid_sel_v1') || '{}').ann), 'mari_front');
+    console.log('      zones: 14 special (all seven announcers selectable, zone marking kept), adjusted general selectable, session restore ok');
   });
 
   await run('nothing left this machine, and no script error on either screen', async () => {
