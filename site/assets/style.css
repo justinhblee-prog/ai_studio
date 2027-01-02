@@ -2401,3 +2401,5 @@ footer .cols p{margin:6px 0 0}
 /*wsq*/
 .nav li.wsq{display:none}
 @media (min-width:481px) and (max-width:1100px){.nav li.wsq{display:list-item}.nav li.wsq a{font-weight:600}}
+/* 2027-01-03: phones in the 431-720px range (large phones, foldables) used the desktop-size header and scrolled sideways; use the compact header there too */
+@media(max-width:720px){html,body{overflow-x:clip}.nav-in{gap:6px}.nav ul{gap:5px}.nav .lo{display:none}.nav .lang a{padding:5px 6px}.nav .btn{padding:7px 11px!important;font-size:13px}.mnav summary,.nav .theme{width:36px;height:36px}}
