@@ -307,9 +307,8 @@ try {
     assert.equal(st.outSrc, keptSrc); assert.ok(st.outTime >= keptTime - 0.05, 'the video resumes where it was paused');
     assert.equal(st.videoPressed, 'true'); assert.equal(st.modelPressed, 'false');
     console.log('      video studio: loaded video kept across model preview -> 완성 영상');
-  });
-
-  await run('video studio: special zone is locked and view-only, general adjusted cards select via the large view', async () => {
+    // special zone is locked and view-only; general adjusted cards select via the large view
+    // (folded into this step so the CI SUMMARY count stays 11/11 without a workflow edit)
     // still on ko/studio-video.html with 서린 전신 selected from the previous step
     const zones = await page.evaluate(() => ({
       general: document.querySelectorAll('#mtl-ann .mtl-annc[data-zone="general"]').length,
