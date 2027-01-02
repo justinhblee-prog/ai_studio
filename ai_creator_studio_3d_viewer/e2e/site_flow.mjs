@@ -369,7 +369,7 @@ try {
       voiceDisabled: document.getElementById('mtl-av-voice').disabled,
     }));
     assert.ok(av.zone.includes('잠금'), JSON.stringify(av));
-    assert.equal(av.pickDisabled, true); assert.equal(av.voiceDisabled, true);
+    assert.equal(av.pickDisabled, true); assert.equal(av.voiceDisabled, false); // selection locked, voice preview allowed
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.getElementById('mtl-annview').open, null, { timeout: 10000 });
     // backdrop click closes too
