@@ -1,7 +1,7 @@
 {
   "version": 1,
   "updated": "2027-01-02",
-  "note": "Video Studio AI announcer library (site/ko|en/studio-video.html, section #lipsync). Paths start with '/' at the site root, otherwise they are relative to site/. One click on a card selects the item and auto-satisfies the rights checkbox (every item is in-house AI-generated). To turn a card into a loop-video card, set \"loop\" to an .mp4/.webm/.mov path: the card then shows the Loop video badge and the loop is used instead of the still image (the still stays as its poster). Items without \"loop\" are still photos. \"thumb\" is optional (falls back to \"image\"). \"voice\" is a preset id from voices.json suggested for that announcer. Loop files ending in .mp4.b64 are base64 text copies of the MP4 (decoded in the browser by blobOf); replacing one with a plain .mp4 and updating \"loop\" also works. Frontal-card thumbs ending in .webp.b64 are base64 text copies of a WebP frame taken from that card's frontal loop (decoded by blobOf in annPane), so the frontal cards show a frontal photo instead of the original card photo. Frontal cards may carry a \"gestures\" map (greet/point/explain/question/closing -> silent 4 s 720x960 24 fps clips, neutral pose at both ends, .mp4.b64 like the loops): with a script the worker assembles the base video per sentence from those clips and the loop (\"loop\" stays the neutral fallback). Older pages ignore \"gestures\" and keep using the loop alone. A card's \"gesturesVerified\" flag is true only when its five clips are distinct, real gesture clips; while they are placeholder front breathing loops (one card's five files are byte-identical) the flag stays false and the page hides the gesture badge (제스처 5 / Gesture 5). A card with \"hidden\": true stays in this manifest with all of its asset files, but the page leaves it out of the default announcer grid: the tilted/clapping non-frontal loop cards (cg17, cg10, cg12, cg13, cg14), the tilted still (cg4) and the redundant static seoa photo card (seoa_3d is the animated 3D Seoa) are hidden, so only the five straight-on frontal loop cards (cg17_front, cg10_front, cg12_front, cg13_front, cg14_front), the Doyun loop card and Seoa 3D are offered. Each of the five straight-on frontal loops (loop = *_front_loop_8s.mp4.b64) is a high-contrast 16:9 full-studio broadcast shot (1280x720, 24 fps, 192 frames = 8 s) like Seoa 3D and Doyun, replacing the old 720x960 plain-backdrop clip frames. Each base still was made with images --edit from the cleanest centred open-eyed frame of the old loop: the exact same face, closed-mouth gentle smile, hair, accessories, outfit and calm hands resting on the curved anchor desk, placed in its own studio chosen to match the outfit tone (light outfits -> deep cool slate blue, muted sage-teal or dark walnut & charcoal glass; dark or medium outfits -> mid-bright crisp ice-blue or steel-blue glass), strongly blurred with a shallow depth of field so the figure pops crisply out of the frame; no text, logos, readable signage or background people. Each loop animates that still with a subtle vertical chest-breathing warp only (3 px peak, zero at the head/neck and zero on the desk/hands, so there is zero left-right head sway) plus two natural masked blinks at t = 2.0 s (f48) and t = 6.0 s (f144), 7 frames = 0.29 s each (40% half -> half -> closed -> closed -> closed -> half -> 40% half), made from a half-closed and a fully-closed eyelid edit (images --edit) of the new still applied only inside a tight feathered eye mask (outside the eye mask the mouth, cheeks, hair, hands, desk and studio background stay the still's own pixels); it is a 96-frame (4 s) ping-pong cycle (0..48, 47..1) repeated 2x. Their placeholder gesture clips still repeat the old 720x960 base cycles for 4 s. Each frontal card's thumb (720x540 .webp.b64, the 4:3 card crop) is taken from frame 0 of the new 16:9 loop. The Seoa 3D loop (seoa_3d_base_loop_6s.mp4) keeps that calm ping-pong base from the settled resting-hands segment of the original 144-frame clip (frames 119..143 then 142..120 = 48 frames = 2 s cycle repeated 3x to 144 frames = 6 s at 24 fps, 1280x720), so both hands stay calmly on the desk (right hand on the tablet) for the whole loop instead of the right hand lifting from about 1.25 s to 4.0 s, and restores two natural eye blinks on top of it (frames 40..45 at about 1.7 s and 112..117 at about 4.7 s: narrow, half, closed x3, half, open): three eyelid-state edits of the calm frame are pasted only inside a feathered eye-socket mask, so the mouth, cheeks, pose and both hands remain the calm loop's own pixels. The Doyun loop (loop = doyun_studio_front_loop_8s.mp4.b64) is built from his exact studio still instead of a generative video: a subtle chest-breathing warp (3 px peak, zero at the neck/head and on the hands) plus a gentle blink (a half-closed and a closed eyelid edit of the same still blended inside a feathered eye mask) on a 96-frame ping-pong cycle (frames 0..48, then 47..1 = 4 s, no blending between poses) repeated 2x to 192 frames = 8 s at 24 fps (1280x720, no ghosting, hands stay resting on the desk). The four 16:9 broadcast-only cards cg10_ots (Yujin OTS), seorin_ots (Seorin OTS), cg10_stand (Yujin Standing) and seorin_stand (Seorin Standing) keep Justin's exact ChatGPT-generated 16:9 portraits (only cropped/resized to 1280x720, left-1/3 anchor + clean right-2/3 bokeh studio panel) and animate them without any generative video: a 96-frame (4 s) ping-pong cycle (0..48, 47..1) repeated 2x to 192 frames = 8 s at 24 fps (H.264 High@3.1, yuv420p, CRF 19, GOP 48, silent, faststart), each loop a subtle vertical chest-breathing warp only (3 px peak, zero at the head/neck and zero on the hands/desk/background) plus two natural masked blinks at t = 2.0 s (f48) and t = 6.0 s (f144), 7 frames = 0.29 s each (40% half -> half -> closed -> closed -> closed -> half -> 40% half), made from a half-closed and a fully-closed eyelid edit (images --edit) of the same still applied only inside a tight feathered eye-socket mask. Their thumbs are 720x540 (4:3) .webp.b64 crops of frame 0 of each loop, and the same 720x540 thumb serves as the still/poster fallback; they carry no gesture clips (gesturesVerified false) and use the existing yujin voice (Yujin cards) and the dedicated seorin voice (Seorin cards). The two 16:9 full-body weather-anchor cards cg10_full (Yujin Full) and seorin_full (Seorin Full) use Justin's headroom-fixed 1672x941 full-body studio masters (only cropped to 1672x940 and resized to 1280x720: the whole figure from hair crown to shoes and floor reflection, with the sky-blue LED weather wall on the right two-thirds) and animate them with the same pixel-locked loop pipeline as the four OTS/standing cards: a 96-frame (4 s) ping-pong cycle (0..48, 47..1) repeated 2x to 192 frames = 8 s at 24 fps (H.264 High@3.1, yuv420p, CRF 19, GOP 48, silent, faststart), each loop a subtle vertical chest-breathing warp only (2.5 px peak at t = 2.0 s, zero at the head/neck and zero on the clasped hands, skirt/pants, legs, shoes, floor reflection and background) plus two natural masked blinks at t = 2.0 s (f48) and t = 6.0 s (f144), 7 frames = 0.29 s each (40% half -> half -> closed -> closed -> closed -> half -> 40% half), made from a half-closed and a fully-closed eyelid edit (images --edit) of the same still applied only inside a tight feathered eye-socket mask. Their thumbs are 720x540 (4:3) .webp.b64 crops of frame 0 (full figure, generous headroom), the same thumb serving as the still/poster fallback; they carry no gesture clips (gesturesVerified false) and use the existing yujin voice (cg10_full) and the dedicated seorin voice (seorin_full). 2027-01-02: Hayeon Front (cg12_front) and Yujin Front (cg10_front) loops/thumbs were remade because the seated torso was angled (one shoulder forward, asymmetric hands); the new stills sit squarely facing the camera (level shoulders, symmetrical arms, hands side by side on the desk) with the same face, hair, outfit, studio and desk, animated with the same breathing-warp + masked-blink ping-pong pipeline. Four new announcers were added, each with a seated frontal card and a standing frontal card (same face/hair/outfit in both): Chaewon (navy suit, chin-length bob), Soyul (burgundy bow blouse, low ponytail), Nayeon (mint knit, long light-brown waves) and Jia (charcoal jacket, long straight center-part hair). Their 1280x720 24fps 8s silent loops use the same pipeline (chest-breathing warp, two masked blinks at t=2.0s/6.0s, 96-frame ping-pong x2, start=end neutral), thumbs are 720x540 frame-0 crops, they carry no gesture clips (gesturesVerified false, no script-matched gestures yet) and reuse existing voice presets (chaewon=seoa, soyul=dana, nayeon=hayeon, jia=yurim) until dedicated voices exist. 2027-01-02 (later): Sofia (Latina impression, heart-shaped face, long chestnut waves, mint knit) was added with a seated frontal card and a standing frontal card (same face/hair/outfit in both), 1280x720 24fps 8s silent loops with the same breathing-warp + masked-blink ping-pong pipeline, 720x540 frame-0 thumbs, no gesture clips (gesturesVerified false) and a reused voice preset (sofia=dana) until a dedicated voice exists. Lin/Elena/Layla, added the same day, were removed from the library the same day at the owner's request and their asset files were deleted.",
+  "note": "Video Studio AI announcer library (site/ko|en/studio-video.html, section #lipsync). Paths start with '/' at the site root, otherwise they are relative to site/. One click on a card selects the item and auto-satisfies the rights checkbox (every item is in-house AI-generated). To turn a card into a loop-video card, set \"loop\" to an .mp4/.webm/.mov path: the card then shows the Loop video badge and the loop is used instead of the still image (the still stays as its poster). Items without \"loop\" are still photos. \"thumb\" is optional (falls back to \"image\"). \"voice\" is a preset id from voices.json suggested for that announcer. Loop files ending in .mp4.b64 are base64 text copies of the MP4 (decoded in the browser by blobOf); replacing one with a plain .mp4 and updating \"loop\" also works. Frontal-card thumbs ending in .webp.b64 are base64 text copies of a WebP frame taken from that card's frontal loop (decoded by blobOf in annPane), so the frontal cards show a frontal photo instead of the original card photo. Frontal cards may carry a \"gestures\" map (greet/point/explain/question/closing -> silent 4 s 720x960 24 fps clips, neutral pose at both ends, .mp4.b64 like the loops): with a script the worker assembles the base video per sentence from those clips and the loop (\"loop\" stays the neutral fallback). Older pages ignore \"gestures\" and keep using the loop alone. A card's \"gesturesVerified\" flag is true only when its five clips are distinct, real gesture clips; while they are placeholder front breathing loops (one card's five files are byte-identical) the flag stays false and the page hides the gesture badge (제스처 5 / Gesture 5). A card with \"hidden\": true stays in this manifest with all of its asset files, but the page leaves it out of the default announcer grid: the tilted/clapping non-frontal loop cards (cg17, cg10, cg12, cg13, cg14), the tilted still (cg4) and the redundant static seoa photo card (seoa_3d is the animated 3D Seoa) are hidden, so only the five straight-on frontal loop cards (cg17_front, cg10_front, cg12_front, cg13_front, cg14_front), the Doyun loop card and Seoa 3D are offered. Each of the five straight-on frontal loops (loop = *_front_loop_8s.mp4.b64) is a high-contrast 16:9 full-studio broadcast shot (1280x720, 24 fps, 192 frames = 8 s) like Seoa 3D and Doyun, replacing the old 720x960 plain-backdrop clip frames. Each base still was made with images --edit from the cleanest centred open-eyed frame of the old loop: the exact same face, closed-mouth gentle smile, hair, accessories, outfit and calm hands resting on the curved anchor desk, placed in its own studio chosen to match the outfit tone (light outfits -> deep cool slate blue, muted sage-teal or dark walnut & charcoal glass; dark or medium outfits -> mid-bright crisp ice-blue or steel-blue glass), strongly blurred with a shallow depth of field so the figure pops crisply out of the frame; no text, logos, readable signage or background people. Each loop animates that still with a subtle vertical chest-breathing warp only (3 px peak, zero at the head/neck and zero on the desk/hands, so there is zero left-right head sway) plus two natural masked blinks at t = 2.0 s (f48) and t = 6.0 s (f144), 7 frames = 0.29 s each (40% half -> half -> closed -> closed -> closed -> half -> 40% half), made from a half-closed and a fully-closed eyelid edit (images --edit) of the new still applied only inside a tight feathered eye mask (outside the eye mask the mouth, cheeks, hair, hands, desk and studio background stay the still's own pixels); it is a 96-frame (4 s) ping-pong cycle (0..48, 47..1) repeated 2x. Their placeholder gesture clips still repeat the old 720x960 base cycles for 4 s. Each frontal card's thumb (720x540 .webp.b64, the 4:3 card crop) is taken from frame 0 of the new 16:9 loop. The Seoa 3D loop (seoa_3d_base_loop_6s.mp4) keeps that calm ping-pong base from the settled resting-hands segment of the original 144-frame clip (frames 119..143 then 142..120 = 48 frames = 2 s cycle repeated 3x to 144 frames = 6 s at 24 fps, 1280x720), so both hands stay calmly on the desk (right hand on the tablet) for the whole loop instead of the right hand lifting from about 1.25 s to 4.0 s, and restores two natural eye blinks on top of it (frames 40..45 at about 1.7 s and 112..117 at about 4.7 s: narrow, half, closed x3, half, open): three eyelid-state edits of the calm frame are pasted only inside a feathered eye-socket mask, so the mouth, cheeks, pose and both hands remain the calm loop's own pixels. The Doyun loop (loop = doyun_studio_front_loop_8s.mp4.b64) is built from his exact studio still instead of a generative video: a subtle chest-breathing warp (3 px peak, zero at the neck/head and on the hands) plus a gentle blink (a half-closed and a closed eyelid edit of the same still blended inside a feathered eye mask) on a 96-frame ping-pong cycle (frames 0..48, then 47..1 = 4 s, no blending between poses) repeated 2x to 192 frames = 8 s at 24 fps (1280x720, no ghosting, hands stay resting on the desk). The four 16:9 broadcast-only cards cg10_ots (Yujin OTS), seorin_ots (Seorin OTS), cg10_stand (Yujin Standing) and seorin_stand (Seorin Standing) keep Justin's exact ChatGPT-generated 16:9 portraits (only cropped/resized to 1280x720, left-1/3 anchor + clean right-2/3 bokeh studio panel) and animate them without any generative video: a 96-frame (4 s) ping-pong cycle (0..48, 47..1) repeated 2x to 192 frames = 8 s at 24 fps (H.264 High@3.1, yuv420p, CRF 19, GOP 48, silent, faststart), each loop a subtle vertical chest-breathing warp only (3 px peak, zero at the head/neck and zero on the hands/desk/background) plus two natural masked blinks at t = 2.0 s (f48) and t = 6.0 s (f144), 7 frames = 0.29 s each (40% half -> half -> closed -> closed -> closed -> half -> 40% half), made from a half-closed and a fully-closed eyelid edit (images --edit) of the same still applied only inside a tight feathered eye-socket mask. Their thumbs are 720x540 (4:3) .webp.b64 crops of frame 0 of each loop, and the same 720x540 thumb serves as the still/poster fallback; they carry no gesture clips (gesturesVerified false) and use the existing yujin voice (Yujin cards) and the dedicated seorin voice (Seorin cards). The two 16:9 full-body weather-anchor cards cg10_full (Yujin Full) and seorin_full (Seorin Full) use Justin's headroom-fixed 1672x941 full-body studio masters (only cropped to 1672x940 and resized to 1280x720: the whole figure from hair crown to shoes and floor reflection, with the sky-blue LED weather wall on the right two-thirds) and animate them with the same pixel-locked loop pipeline as the four OTS/standing cards: a 96-frame (4 s) ping-pong cycle (0..48, 47..1) repeated 2x to 192 frames = 8 s at 24 fps (H.264 High@3.1, yuv420p, CRF 19, GOP 48, silent, faststart), each loop a subtle vertical chest-breathing warp only (2.5 px peak at t = 2.0 s, zero at the head/neck and zero on the clasped hands, skirt/pants, legs, shoes, floor reflection and background) plus two natural masked blinks at t = 2.0 s (f48) and t = 6.0 s (f144), 7 frames = 0.29 s each (40% half -> half -> closed -> closed -> closed -> half -> 40% half), made from a half-closed and a fully-closed eyelid edit (images --edit) of the same still applied only inside a tight feathered eye-socket mask. Their thumbs are 720x540 (4:3) .webp.b64 crops of frame 0 (full figure, generous headroom), the same thumb serving as the still/poster fallback; they carry no gesture clips (gesturesVerified false) and use the existing yujin voice (cg10_full) and the dedicated seorin voice (seorin_full). 2027-01-02: Hayeon Front (cg12_front) and Yujin Front (cg10_front) loops/thumbs were remade because the seated torso was angled (one shoulder forward, asymmetric hands); the new stills sit squarely facing the camera (level shoulders, symmetrical arms, hands side by side on the desk) with the same face, hair, outfit, studio and desk, animated with the same breathing-warp + masked-blink ping-pong pipeline. Four new announcers were added, each with a seated frontal card and a standing frontal card (same face/hair/outfit in both): Chaewon (navy suit, chin-length bob), Soyul (burgundy bow blouse, low ponytail), Nayeon (mint knit, long light-brown waves) and Jia (charcoal jacket, long straight center-part hair). Their 1280x720 24fps 8s silent loops use the same pipeline (chest-breathing warp, two masked blinks at t=2.0s/6.0s, 96-frame ping-pong x2, start=end neutral), thumbs are 720x540 frame-0 crops, they carry no gesture clips (gesturesVerified false, no script-matched gestures yet) and reuse existing voice presets (chaewon=seoa, soyul=dana, nayeon=hayeon, jia=yurim) until dedicated voices exist. 2027-01-02 (later): Sofia (Latina impression, heart-shaped face, long chestnut waves, mint knit) was added with a seated frontal card and a standing frontal card (same face/hair/outfit in both), 1280x720 24fps 8s silent loops with the same breathing-warp + masked-blink ping-pong pipeline, 720x540 frame-0 thumbs, no gesture clips (gesturesVerified false) and a reused voice preset (sofia=dana) until a dedicated voice exists. Lin/Elena/Layla, added the same day, were removed from the library the same day at the owner's request and their asset files were deleted. 2027-01-02 (later still): seven new announcers were added from owner-supplied portrait images, each with a seated frontal card and a standing frontal card (same face/hair/outfit in both): Harin (navy jacket, long waves), Rua (black jacket, cat-like eyes), Mari (burgundy jacket, long waves), Thea (emerald jacket, short curls), Adele (black jacket, updo), Sera (black jacket, Seoul night view) and Ria (cream tweed jacket, Seoul night view). Their 1280x720 24fps 8s silent loops use the same pipeline (chest-breathing warp, two masked blinks at t=2.0s/6.0s, 96-frame ping-pong x2, start=end neutral), thumbs are 720x540 frame-0 crops, they carry no gesture clips (gesturesVerified false, no script-matched gestures yet) and reuse existing voice presets (harin=seoa, rua=yujin, mari=dana, thea=yurim, adele=hayeon, sera=dain, ria=seoa) until dedicated voices exist.",
   "items": [
     {
       "id": "seoa_3d",
@@ -541,6 +541,258 @@
       "loop": "assets/announcers/sofia_stand_loop_8s.mp4.b64",
       "fps": 24,
       "voice": "dana",
+      "origin": "ai-generated",
+      "gesturesVerified": false
+    },
+    {
+      "id": "harin_front",
+      "name": {
+        "ko": "하린 정면",
+        "en": "Harin Front"
+      },
+      "role": {
+        "ko": "여 · 네이비 재킷 · 긴 웨이브 · 정면 루프 영상(몸통 정면·호흡·눈깜빡임)",
+        "en": "Navy jacket · long waves · frontal loop video (square-on torso, breathing & blink)"
+      },
+      "image": "assets/announcers/harin_front_thumb.webp.b64",
+      "thumb": "assets/announcers/harin_front_thumb.webp.b64",
+      "loop": "assets/announcers/harin_front_loop_8s.mp4.b64",
+      "fps": 24,
+      "voice": "seoa",
+      "origin": "ai-generated",
+      "gesturesVerified": false
+    },
+    {
+      "id": "harin_stand",
+      "name": {
+        "ko": "하린 스탠딩",
+        "en": "Harin Standing"
+      },
+      "role": {
+        "ko": "여 · 네이비 재킷 · 긴 웨이브 · 스탠딩 루프 영상(몸통 정면·호흡·눈깜빡임)",
+        "en": "Navy jacket · long waves · standing loop video (square-on torso, breathing & blink)"
+      },
+      "image": "assets/announcers/harin_stand_thumb.webp.b64",
+      "thumb": "assets/announcers/harin_stand_thumb.webp.b64",
+      "loop": "assets/announcers/harin_stand_loop_8s.mp4.b64",
+      "fps": 24,
+      "voice": "seoa",
+      "origin": "ai-generated",
+      "gesturesVerified": false
+    },
+    {
+      "id": "rua_front",
+      "name": {
+        "ko": "루아 정면",
+        "en": "Rua Front"
+      },
+      "role": {
+        "ko": "여 · 블랙 재킷 · 고양이상 눈매 · 정면 루프 영상(몸통 정면·호흡·눈깜빡임)",
+        "en": "Black jacket · cat-like eyes · frontal loop video (square-on torso, breathing & blink)"
+      },
+      "image": "assets/announcers/rua_front_thumb.webp.b64",
+      "thumb": "assets/announcers/rua_front_thumb.webp.b64",
+      "loop": "assets/announcers/rua_front_loop_8s.mp4.b64",
+      "fps": 24,
+      "voice": "yujin",
+      "origin": "ai-generated",
+      "gesturesVerified": false
+    },
+    {
+      "id": "rua_stand",
+      "name": {
+        "ko": "루아 스탠딩",
+        "en": "Rua Standing"
+      },
+      "role": {
+        "ko": "여 · 블랙 재킷 · 고양이상 눈매 · 스탠딩 루프 영상(몸통 정면·호흡·눈깜빡임)",
+        "en": "Black jacket · cat-like eyes · standing loop video (square-on torso, breathing & blink)"
+      },
+      "image": "assets/announcers/rua_stand_thumb.webp.b64",
+      "thumb": "assets/announcers/rua_stand_thumb.webp.b64",
+      "loop": "assets/announcers/rua_stand_loop_8s.mp4.b64",
+      "fps": 24,
+      "voice": "yujin",
+      "origin": "ai-generated",
+      "gesturesVerified": false
+    },
+    {
+      "id": "mari_front",
+      "name": {
+        "ko": "마리 정면",
+        "en": "Mari Front"
+      },
+      "role": {
+        "ko": "여 · 버건디 재킷 · 긴 웨이브 · 정면 루프 영상(몸통 정면·호흡·눈깜빡임)",
+        "en": "Burgundy jacket · long waves · frontal loop video (square-on torso, breathing & blink)"
+      },
+      "image": "assets/announcers/mari_front_thumb.webp.b64",
+      "thumb": "assets/announcers/mari_front_thumb.webp.b64",
+      "loop": "assets/announcers/mari_front_loop_8s.mp4.b64",
+      "fps": 24,
+      "voice": "dana",
+      "origin": "ai-generated",
+      "gesturesVerified": false
+    },
+    {
+      "id": "mari_stand",
+      "name": {
+        "ko": "마리 스탠딩",
+        "en": "Mari Standing"
+      },
+      "role": {
+        "ko": "여 · 버건디 재킷 · 긴 웨이브 · 스탠딩 루프 영상(몸통 정면·호흡·눈깜빡임)",
+        "en": "Burgundy jacket · long waves · standing loop video (square-on torso, breathing & blink)"
+      },
+      "image": "assets/announcers/mari_stand_thumb.webp.b64",
+      "thumb": "assets/announcers/mari_stand_thumb.webp.b64",
+      "loop": "assets/announcers/mari_stand_loop_8s.mp4.b64",
+      "fps": 24,
+      "voice": "dana",
+      "origin": "ai-generated",
+      "gesturesVerified": false
+    },
+    {
+      "id": "thea_front",
+      "name": {
+        "ko": "테아 정면",
+        "en": "Thea Front"
+      },
+      "role": {
+        "ko": "여 · 에메랄드 재킷 · 짧은 컬 · 정면 루프 영상(몸통 정면·호흡·눈깜빡임)",
+        "en": "Emerald jacket · short curls · frontal loop video (square-on torso, breathing & blink)"
+      },
+      "image": "assets/announcers/thea_front_thumb.webp.b64",
+      "thumb": "assets/announcers/thea_front_thumb.webp.b64",
+      "loop": "assets/announcers/thea_front_loop_8s.mp4.b64",
+      "fps": 24,
+      "voice": "yurim",
+      "origin": "ai-generated",
+      "gesturesVerified": false
+    },
+    {
+      "id": "thea_stand",
+      "name": {
+        "ko": "테아 스탠딩",
+        "en": "Thea Standing"
+      },
+      "role": {
+        "ko": "여 · 에메랄드 재킷 · 짧은 컬 · 스탠딩 루프 영상(몸통 정면·호흡·눈깜빡임)",
+        "en": "Emerald jacket · short curls · standing loop video (square-on torso, breathing & blink)"
+      },
+      "image": "assets/announcers/thea_stand_thumb.webp.b64",
+      "thumb": "assets/announcers/thea_stand_thumb.webp.b64",
+      "loop": "assets/announcers/thea_stand_loop_8s.mp4.b64",
+      "fps": 24,
+      "voice": "yurim",
+      "origin": "ai-generated",
+      "gesturesVerified": false
+    },
+    {
+      "id": "adele_front",
+      "name": {
+        "ko": "아델 정면",
+        "en": "Adele Front"
+      },
+      "role": {
+        "ko": "여 · 블랙 재킷 · 업스타일 · 정면 루프 영상(몸통 정면·호흡·눈깜빡임)",
+        "en": "Black jacket · updo · frontal loop video (square-on torso, breathing & blink)"
+      },
+      "image": "assets/announcers/adele_front_thumb.webp.b64",
+      "thumb": "assets/announcers/adele_front_thumb.webp.b64",
+      "loop": "assets/announcers/adele_front_loop_8s.mp4.b64",
+      "fps": 24,
+      "voice": "hayeon",
+      "origin": "ai-generated",
+      "gesturesVerified": false
+    },
+    {
+      "id": "adele_stand",
+      "name": {
+        "ko": "아델 스탠딩",
+        "en": "Adele Standing"
+      },
+      "role": {
+        "ko": "여 · 블랙 재킷 · 업스타일 · 스탠딩 루프 영상(몸통 정면·호흡·눈깜빡임)",
+        "en": "Black jacket · updo · standing loop video (square-on torso, breathing & blink)"
+      },
+      "image": "assets/announcers/adele_stand_thumb.webp.b64",
+      "thumb": "assets/announcers/adele_stand_thumb.webp.b64",
+      "loop": "assets/announcers/adele_stand_loop_8s.mp4.b64",
+      "fps": 24,
+      "voice": "hayeon",
+      "origin": "ai-generated",
+      "gesturesVerified": false
+    },
+    {
+      "id": "sera_front",
+      "name": {
+        "ko": "세라 정면",
+        "en": "Sera Front"
+      },
+      "role": {
+        "ko": "여 · 검은 재킷 · 서울 야경 · 정면 루프 영상(몸통 정면·호흡·눈깜빡임)",
+        "en": "Black jacket · Seoul night view · frontal loop video (square-on torso, breathing & blink)"
+      },
+      "image": "assets/announcers/sera_front_thumb.webp.b64",
+      "thumb": "assets/announcers/sera_front_thumb.webp.b64",
+      "loop": "assets/announcers/sera_front_loop_8s.mp4.b64",
+      "fps": 24,
+      "voice": "dain",
+      "origin": "ai-generated",
+      "gesturesVerified": false
+    },
+    {
+      "id": "sera_stand",
+      "name": {
+        "ko": "세라 스탠딩",
+        "en": "Sera Standing"
+      },
+      "role": {
+        "ko": "여 · 검은 재킷 · 서울 야경 · 스탠딩 루프 영상(몸통 정면·호흡·눈깜빡임)",
+        "en": "Black jacket · Seoul night view · standing loop video (square-on torso, breathing & blink)"
+      },
+      "image": "assets/announcers/sera_stand_thumb.webp.b64",
+      "thumb": "assets/announcers/sera_stand_thumb.webp.b64",
+      "loop": "assets/announcers/sera_stand_loop_8s.mp4.b64",
+      "fps": 24,
+      "voice": "dain",
+      "origin": "ai-generated",
+      "gesturesVerified": false
+    },
+    {
+      "id": "ria_front",
+      "name": {
+        "ko": "리아 정면",
+        "en": "Ria Front"
+      },
+      "role": {
+        "ko": "여 · 크림 트위드 재킷 · 서울 야경 · 정면 루프 영상(몸통 정면·호흡·눈깜빡임)",
+        "en": "Cream tweed jacket · Seoul night view · frontal loop video (square-on torso, breathing & blink)"
+      },
+      "image": "assets/announcers/ria_front_thumb.webp.b64",
+      "thumb": "assets/announcers/ria_front_thumb.webp.b64",
+      "loop": "assets/announcers/ria_front_loop_8s.mp4.b64",
+      "fps": 24,
+      "voice": "seoa",
+      "origin": "ai-generated",
+      "gesturesVerified": false
+    },
+    {
+      "id": "ria_stand",
+      "name": {
+        "ko": "리아 스탠딩",
+        "en": "Ria Standing"
+      },
+      "role": {
+        "ko": "여 · 크림 트위드 재킷 · 서울 야경 · 스탠딩 루프 영상(몸통 정면·호흡·눈깜빡임)",
+        "en": "Cream tweed jacket · Seoul night view · standing loop video (square-on torso, breathing & blink)"
+      },
+      "image": "assets/announcers/ria_stand_thumb.webp.b64",
+      "thumb": "assets/announcers/ria_stand_thumb.webp.b64",
+      "loop": "assets/announcers/ria_stand_loop_8s.mp4.b64",
+      "fps": 24,
+      "voice": "seoa",
       "origin": "ai-generated",
       "gesturesVerified": false
     }
