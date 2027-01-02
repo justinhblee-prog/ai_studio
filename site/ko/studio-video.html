@@ -800,10 +800,7 @@ function avShow(it){
   pk.textContent=locked?T('잠금 — 선택할 수 없음','Locked — cannot select'):T('이 아나운서 선택','Select this announcer');
   $('mtl-av-pos').textContent=(avIdx+1)+' / '+avList.length;
   avSyncVoice();
-  /* the loop video is silent, so the announcer's voice sample plays with the
-     large view (the card click is the user gesture browsers require);
-     selection lock does not block hearing the voice */
-  if(v&&typeof playSample==='function') playSample(v,true);
+  /* the loop video is silent; the voice plays only from the voice preview button, not when the large view opens */
   var vid=$('mtl-av-vid'), img=$('mtl-av-img');
   try{vid.pause()}catch(e){} vid.hidden=true; vid.removeAttribute('src'); img.hidden=true; img.removeAttribute('src');
   if(avUrl){ try{URL.revokeObjectURL(avUrl)}catch(e){} avUrl=null; }
@@ -913,14 +910,8 @@ function setSel(blob,name,kind,label,libId,preset,restore){
   var pv=$('mtl-pv'); pv.innerHTML=''; var u=URL.createObjectURL(blob);
   var med;
   if(kind==='video'){ med=document.createElement('video'); med.muted=true; med.loop=true; med.autoplay=true; med.playsInline=true; med.controls=true;
-    /* the preview loop itself is silent: its play/pause drives the announcer's
-       voice sample, so pressing play is heard, not just seen */
-    if(preset&&preset.voice&&!isLocked(preset)){ var _pvT=0;
-      med.addEventListener('pointerdown',function(){ _pvT=Date.now(); });
-      med.addEventListener('keydown',function(){ _pvT=Date.now(); });
-      med.addEventListener('play',function(){ if(Date.now()-_pvT<1500&&typeof playSample==='function'){ var _v=VOICES.filter(function(x){return x.id===preset.voice})[0]; if(_v) playSample(_v,false); } });
-      med.addEventListener('pause',function(){ if(typeof pvId!=='undefined'&&pvId===preset.voice&&typeof stopPreview==='function') stopPreview(); });
-    } }
+    /* the preview loop is silent; the voice plays only from the voice preview button */
+    }
   else { med=document.createElement('img'); med.alt=''; }
   med.src=u; med.className='mtl-pvmedia'; pv.appendChild(med);
   $('mtl-name').textContent=label||name;
@@ -940,9 +931,7 @@ function setSel(blob,name,kind,label,libId,preset,restore){
   mmsg('');
   selSave({ann:(preset&&preset.id)||''});
   libPane(); annSel(); busyNote();
-  /* selecting an announcer plays her voice sample with the silent preview;
-     a restored selection (page load, no click) stays silent until play is pressed */
-  if(preset&&preset.voice&&!restore&&!isLocked(preset)&&typeof playSample==='function'){ var _sv=VOICES.filter(function(x){return x.id===preset.voice})[0]; if(_sv) playSample(_sv,true); }
+  /* selecting an announcer stays silent; the voice plays only from the voice preview button */
 }
 $('mtl-clear').onclick=function(){ if(typeof stopPreview==='function') stopPreview(); sel=null; selSave({ann:''}); $('mtl-picked').hidden=true; $('mtl-pv').innerHTML=''; $('mtl-fps').disabled=false; var ap=$('mtl-anpv'); if(ap){ ap.hidden=true; var av=$('mtl-anpv-v'), ai=$('mtl-anpv-i'); if(av){ try{av.pause()}catch(_e){} av.removeAttribute('src'); av.hidden=true; } if(ai){ ai.hidden=true; ai.removeAttribute('src'); } } if(rightsAuto){$('mtl-rights').checked=false; rightsAuto=false;} syncNeed(); libPane(); annSel(); showView(hasOut()?'video':'model'); };
 $('mtl-pick').onclick=function(){ if(!$('mtl-rights').checked){ syncNeed(); return mmsg(T('먼저 사진·영상 사용 허락 칸에 체크해 주세요.','Please check the permission box first.')); } $('mtl-file').click(); };
