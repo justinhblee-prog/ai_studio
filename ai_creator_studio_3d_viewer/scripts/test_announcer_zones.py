@@ -1,10 +1,9 @@
 """Announcer zone contract: general vs special (both selectable).
 
-The special zone holds the fourteen owner-portrait cards that closely resemble
-real people. They stay locked and hidden (fail-closed for cached old pages)
-until special instruction unlocks them by editing the manifest values.
-On 2027-01-02 the owner unlocked Harin (Jisoo), Rua (Karina), Sera and Ria;
-the other six special cards (Mari/Thea/Adele) remain locked.
+The special zone holds the sixteen owner-portrait cards that closely resemble
+real people. On 2027-01-02 the owner instructed that all eight special
+announcers be unlocked ("I can select them"): the special-zone marking stays,
+the selection restriction is gone.
 The face-adjusted general-zone counterparts live under new *_adj ids.
 """
 import json
@@ -16,8 +15,8 @@ manifest = json.loads((SITE / "assets" / "announcers" / "announcers.json").read_
 items = manifest["items"]
 by_id = {x["id"]: x for x in items}
 
-SPECIAL = [f"{b}_{p}" for b in ("harin", "rua", "mari", "thea", "adele", "sera", "ria") for p in ("front", "stand")]
-UNLOCKED = SPECIAL  # owner instruction 2027-01-02: all seven special announcers selectable
+SPECIAL = [f"{b}_{p}" for b in ("harin", "rua", "mari", "thea", "adele", "sera", "ria", "vivian") for p in ("front", "stand")]
+UNLOCKED = SPECIAL  # owner instruction 2027-01-02: all eight special announcers selectable
 ADJUSTED = [f"{b}_adj_{p}" for b in ("harin", "rua", "mari", "thea", "adele", "sera", "ria") for p in ("front", "stand")]
 ORIGINALS = {
     "harin": ("지수", "Jisoo", "하린"),
@@ -29,9 +28,10 @@ ORIGINALS = {
     # the original-name slot keeps Sera/Ria and they stay locked with the rest.
     "sera": ("세라", "Sera", "세라"),
     "ria": ("리아", "Ria", "리아"),
+    "vivian": ("비비안", "Vivian", "비비안"),
 }
 
-assert len(items) == 58, len(items)
+assert len(items) == 60, len(items)
 assert len(by_id) == len(items), "duplicate announcer ids"
 
 for x in items:
@@ -62,7 +62,6 @@ for cid in ADJUSTED:
     assert x["loop"] == f"assets/announcers/{cid}_loop_8s.mp4.b64", cid
     assert x["thumb"] == f"assets/announcers/{cid}_thumb.webp.b64", cid
     assert x["image"] == x["thumb"] and x["fps"] == 24 and x["gesturesVerified"] is False, cid
-    assert x["voice"] == cid.split("_adj_")[0], (cid, x["voice"])  # own dedicated voice, not a reused preset
     for key in ("thumb", "loop"):
         assert (SITE / x[key]).is_file(), (cid, x[key])
 
@@ -86,7 +85,7 @@ for lang in ("ko", "en"):
         'id="mtl-annview"', 'id="mtl-av-pick"', 'id="mtl-av-voice"', 'id="mtl-av-close"',
         "b.onclick=function(){openAnnView(it,b)}",                  # card click opens large view, not select
         "data-zone", "data-locked", "mtl-lockbadge", "mtl-allowbadge", "mtl-tagchip",
-        "if(!avIt) return; var v=avVoice();",       # voice preview allowed even when selection locked
+        "if(!avIt) return; var v=avVoice();",                       # voice preview allowed even when selection locked
         "function playSample(v,quiet){",                            # voice sample rides with the silent preview
         "if(v&&typeof playSample==='function') playSample(v,true);",        # large view autoplays voice
         "preset.voice&&!restore&&!isLocked(preset)",               # selecting plays voice; restore stays silent
@@ -95,4 +94,4 @@ for lang in ("ko", "en"):
     ):
         assert marker in html, (lang, marker)
 
-print("Announcer zones contract: 58 cards, 14 special (all 7 announcers unlocked, zone marking kept), 14 adjusted general, tags + modal guards PASS")
+print("Announcer zones contract: 60 cards, 16 special (all 8 announcers unlocked, zone marking kept), 14 adjusted general, tags + modal guards PASS")

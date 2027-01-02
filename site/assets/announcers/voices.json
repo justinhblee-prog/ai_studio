@@ -617,6 +617,31 @@
       "style": "F5",
       "timbre": 1.0,
       "pitch_shift": 2
+    },
+    {
+      "id": "vivian",
+      "name": {
+        "ko": "비비안",
+        "en": "Vivian"
+      },
+      "gender": "f",
+      "lang": "ko",
+      "tone": {
+        "ko": "우아하고 클래식한 뉴스 톤",
+        "en": "Elegant, classic news tone"
+      },
+      "desc": {
+        "ko": "젊고 우아하게 또렷한 발음으로 — 메인 뉴스·인터뷰에",
+        "en": "Young and elegant with clear diction — main news and interviews"
+      },
+      "voice": "ko-KR-SunHiNeural",
+      "rate": "-4%",
+      "pitch": "+1Hz",
+      "sample": "/assets/announcers/samples/vivian.mp3.b64",
+      "engine": "supertonic",
+      "style": "F3",
+      "timbre": 1.0,
+      "pitch_shift": 2
     }
   ]
 }
