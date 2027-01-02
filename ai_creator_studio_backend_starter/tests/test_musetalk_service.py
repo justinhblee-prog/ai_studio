@@ -1150,14 +1150,14 @@ def test_pages_wire_announcer_library_tts_and_the_two_ux_fixes(path, lang):
                    'id="mtl-vlist"', 'id="mtl-vcur"', 'id="mtl-script"', 'id="mtl-tts-mk"', 'id="mtl-tts-audio"', 'id="mtl-tts-info"',
                    'id="mtl-apick"', 'id="mtl-audio"', 'id="mtl-aname"'):
         assert marker in section, marker
-    # one click selects an announcer; the loop badge name is in the page and the manifest holds the data
+    # a card click opens the large view and its select button picks; the loop badge name is in the page and the manifest holds the data
     assert "announcers.json" in script and "voices.json" in script
     assert "'루프 영상','Loop video'" in script and "mtl-badge" in script and "mtl-annc" in script
     # a card whose manifest entry has a loop is a loop card: the loop is fetched instead of the still and selected at once
     assert "var useLoop=!!it.loop;" in script and "useLoop?blobOf(it.loop,'video/mp4'):blobOf(it.image,'image/webp')" in script
     # a .b64 card thumb (frontal cards) is decoded via blobOf; plain thumbs load directly
     assert "var tp=it.thumb||it.image;" in script and "blobOf(tp,'image/webp')" in script
-    assert "if(preset){ $('mtl-rights').checked=true; rightsAuto=true; }" in script          # AI preset auto-satisfies
+    assert "if(preset&&!isLocked(preset)){ $('mtl-rights').checked=true; rightsAuto=true; }" in script  # general-zone AI preset auto-satisfies; special zone never does
     assert "if(!lib && rightsAuto){ $('mtl-rights').checked=false; rightsAuto=false; }" in script   # own uploads still need the tick
     assert "if(!$('mtl-rights').checked){ syncNeed(); return mmsg(" in script
     assert "if(!$('mtl-rights').checked) return mmsg(" in script
