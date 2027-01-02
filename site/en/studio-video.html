@@ -32,6 +32,7 @@
 #lipsync .mtl-annc.locked{background:#fffdf5}
 #lipsync .mtl-annc.locked .mtl-annimg img{filter:saturate(.55)}
 #lipsync .mtl-lockbadge{position:absolute;left:6px;top:6px;z-index:2;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;background:#b45309;color:#fff;line-height:1.5}
+#lipsync .mtl-allowbadge{position:absolute;left:6px;top:6px;z-index:2;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;background:#15803d;color:#fff;line-height:1.5}
 #lipsync .mtl-alias{font-size:11px;color:var(--muted);line-height:1.35}
 #lipsync .mtl-tags{display:flex;flex-wrap:wrap;gap:3px;margin-top:2px}
 #lipsync .mtl-tagchip{font-style:normal;font-size:10px;font-weight:700;line-height:1.5;padding:0 6px;border-radius:999px;background:color-mix(in srgb,var(--violet) 10%,var(--paper));color:var(--violet);white-space:nowrap}
@@ -662,9 +663,10 @@ function thumbUrl(it){
   } else THUMBS[tp]=Promise.resolve(assetUrl(tp));
   return THUMBS[tp];
 }
-/* announcer zones: general cards are selectable; special-zone cards (real-person look-alikes) are view-only.
+/* announcer zones: general cards are selectable; special-zone cards (real-person look-alikes) are view-only
+   unless the owner unlocked them in the manifest (locked:false, e.g. Harin/Rua by special instruction).
    Fail-closed: a card whose zone is missing or unknown counts as locked, so a manifest mistake can never make it selectable. */
-function isLocked(it){ return !it || it.zone!=='general' || it.locked===true; }
+function isLocked(it){ return !it || (it.zone!=='general' && it.zone!=='special') || it.locked===true; }
 function lockMsg(it){ return (it&&it.lockReason)?L(it.lockReason):T('특별 구역 아나운서는 특별 지시 전에는 사용할 수 없습니다.','Special-zone announcers are unavailable without special instruction.'); }
 function tagChips(it,max){
   var w=document.createElement('span'); w.className='mtl-tags';
@@ -688,11 +690,11 @@ function annSel(){
   for(var i=0;i<cs.length;i++) cs[i].setAttribute('aria-pressed',(sel&&sel.presetId===cs[i].getAttribute('data-id'))?'true':'false');
 }
 function annCard(it){
-  var locked=isLocked(it), loop=!!it.loop;
+  var locked=isLocked(it), special=it.zone==='special', loop=!!it.loop;
   var b=document.createElement('button'); b.type='button'; b.className='mtl-annc'+(locked?' locked':'');
   b.setAttribute('data-id',it.id); b.setAttribute('data-zone',it.zone||'special'); b.setAttribute('data-locked',locked?'true':'false');
   b.setAttribute('aria-pressed',(!locked&&sel&&sel.presetId===it.id)?'true':'false'); b.title=L(it.name);
-  b.setAttribute('aria-label',L(it.name)+(locked?T(', 특별 구역, 잠금, 선택할 수 없음, 크게 보기',', special zone, locked, cannot be selected, view large'):T(', 일반 구역, 크게 보기',', general zone, view large')));
+  b.setAttribute('aria-label',L(it.name)+(locked?T(', 특별 구역, 잠금, 선택할 수 없음, 크게 보기',', special zone, locked, cannot be selected, view large'):(special?T(', 특별 구역, 사용 허용, 크게 보기',', special zone, allowed, view large'):T(', 일반 구역, 크게 보기',', general zone, view large'))));
   var box=document.createElement('span'); box.className='mtl-annimg';
   var im=document.createElement('img'); im.alt=''; im.decoding='async'; im.loading='eager';
   im.onload=function(){ box.classList.add('is-ready'); };
@@ -700,15 +702,16 @@ function annCard(it){
   thumbUrl(it).then(function(u){ if(u){ im.src=u; if(im.complete&&im.naturalWidth) box.classList.add('is-ready'); } else box.classList.add('is-ready'); });
   box.appendChild(im);
   if(locked){ var lb=document.createElement('span'); lb.className='mtl-lockbadge'; lb.textContent=T('잠금','Locked'); box.appendChild(lb); }
+  else if(special){ var ab=document.createElement('span'); ab.className='mtl-allowbadge'; ab.textContent=T('사용 허용','Allowed'); box.appendChild(ab); }
   /* loop cards carry no badge over the portrait: a tiny inline play dot beside the name says loop; only the rare verified gesture cards keep an image badge */
   if(it.gestures && it.gesturesVerified){ var gb=document.createElement('span'); gb.className='mtl-badge'; gb.textContent=T('제스처 5','Gesture 5'); box.appendChild(gb); }
   var mt=document.createElement('span'); mt.className='mtl-annmeta';
   var nm=document.createElement('b');
   if(loop){ var dot=document.createElement('i'); dot.className='mtl-loopdot'; dot.textContent='▶'; dot.title=T('루프 영상','Loop video'); dot.setAttribute('aria-label',T('루프 영상','Loop video')); nm.appendChild(dot); }
-  var nx=document.createElement('span'); nx.className='mtl-annname'; nx.textContent=locked?L(it.name):annLabel(it); nm.appendChild(nx);
+  var nx=document.createElement('span'); nx.className='mtl-annname'; nx.textContent=special?L(it.name):annLabel(it); nm.appendChild(nx);
   if(!loop){ var st=document.createElement('em'); st.className='mtl-stilltag'; st.textContent=T('정지 사진','Still photo'); nm.appendChild(st); }
   mt.appendChild(nm);
-  if(locked&&it.alias){ var al=document.createElement('span'); al.className='mtl-alias'; al.textContent=T('가명 ','Alias ')+L(it.alias); mt.appendChild(al); }
+  if(special&&it.alias){ var al=document.createElement('span'); al.className='mtl-alias'; al.textContent=T('가명 ','Alias ')+L(it.alias); mt.appendChild(al); }
   if(it.impressionTags&&it.impressionTags.length) mt.appendChild(tagChips(it,2));
   var rl=document.createElement('small'); rl.textContent=L(it.role); mt.appendChild(rl);
   b.appendChild(box); b.appendChild(mt); b.onclick=function(){openAnnView(it,b)};
@@ -716,7 +719,7 @@ function annCard(it){
 }
 function annPane(){
   var w=$('mtl-ann'); w.innerHTML='';
-  var general=ANNS.filter(function(it){return !isLocked(it)}), special=ANNS.filter(function(it){return isLocked(it)});
+  var general=ANNS.filter(function(it){return it.zone==='general'}), special=ANNS.filter(function(it){return it.zone!=='general'});
   function zoneHead(label,count,cls){
     var h=document.createElement('div'); h.className='mtl-zonehead'+(cls?' '+cls:''); h.setAttribute('role','presentation');
     var ht=document.createElement('span'); ht.textContent=label; h.appendChild(ht);
@@ -735,9 +738,10 @@ function annPane(){
     list.forEach(function(it){ w.appendChild(annCard(it)); });
   });
   if(special.length){
-    zoneHead(T('특별 구역 · 잠금','Special zone · Locked'),special.length,'special');
+    zoneHead(T('특별 구역','Special zone'),special.length,'special');
     var note=document.createElement('p'); note.className='mtl-zonenote';
-    note.textContent=T('실존 인물과 흡사한 아나운서입니다. 특별 지시 전에는 선택할 수 없습니다. 카드를 누르면 크게 볼 수 있습니다.','These announcers closely resemble real people and cannot be selected without special instruction. Tap a card to view it large.');
+    var allowed=special.filter(function(it){return !isLocked(it)}).map(function(it){return L(it.originalName||it.name)+(it.alias?'('+L(it.alias)+')':'')});
+    note.textContent=allowed.length?T('실존 인물과 흡사한 아나운서입니다. 사용 허용: '+allowed.join(', ')+'. 나머지는 특별 지시 전에는 선택할 수 없습니다. 카드를 누르면 크게 볼 수 있습니다.','These announcers closely resemble real people. Allowed: '+allowed.join(', ')+'. The rest cannot be selected without special instruction. Tap a card to view it large.'):T('실존 인물과 흡사한 아나운서입니다. 특별 지시 전에는 선택할 수 없습니다. 카드를 누르면 크게 볼 수 있습니다.','These announcers closely resemble real people and cannot be selected without special instruction. Tap a card to view it large.');
     w.appendChild(note);
     special.forEach(function(it){ w.appendChild(annCard(it)); });
   }
@@ -757,14 +761,15 @@ function avShow(it){
   avIt=it; var tok=++avTok, locked=isLocked(it);
   if(typeof stopPreview==='function') stopPreview();
   $('mtl-av-name').textContent=L(it.name);
-  var zb=$('mtl-av-zone'); zb.className='mtl-zonebadge'+(locked?' special':'');
-  zb.textContent=locked?T('특별 구역 · 잠금','Special zone · Locked'):T('일반 구역','General zone');
-  $('mtl-av-alias').textContent=(locked&&it.alias)?(T('가명 ','Alias ')+L(it.alias)):'';
+  var special=it.zone==='special';
+  var zb=$('mtl-av-zone'); zb.className='mtl-zonebadge'+(special?' special':'');
+  zb.textContent=locked?T('특별 구역 · 잠금','Special zone · Locked'):(special?T('특별 구역 · 사용 허용','Special zone · Allowed'):T('일반 구역','General zone'));
+  $('mtl-av-alias').textContent=(special&&it.alias)?(T('가명 ','Alias ')+L(it.alias)):'';
   var tg=$('mtl-av-tags'); tg.innerHTML=''; tg.appendChild(tagChips(it,3));
   var v=avVoice();
   var pose=/_stand$/.test(it.id)?T('스탠딩','Standing'):(/_ots$/.test(it.id)?'OTS':(/_full$/.test(it.id)?T('전신','Full body'):T('정면','Front')));
   $('mtl-av-desc').textContent=[L(it.role),pose,it.loop?T('루프 영상','Loop video'):T('정지 사진','Still photo'),v?(T('추천 목소리 ','Recommended voice ')+L(v.name)):''].filter(Boolean).join(' · ');
-  var lk=$('mtl-av-lock'); lk.hidden=!locked; lk.textContent=locked?('🔒 '+lockMsg(it)):'';
+  var lk=$('mtl-av-lock'); lk.hidden=!(locked||(special&&it.unlockNote)); lk.textContent=locked?('🔒 '+lockMsg(it)):((special&&it.unlockNote)?('🔓 '+L(it.unlockNote)):'');
   var pk=$('mtl-av-pick'); pk.disabled=locked;
   pk.textContent=locked?T('잠금 — 선택할 수 없음','Locked — cannot select'):T('이 아나운서 선택','Select this announcer');
   $('mtl-av-pos').textContent=(avIdx+1)+' / '+avList.length;
@@ -783,7 +788,7 @@ function avShow(it){
 }
 function openAnnView(it,cardEl){
   var locked=isLocked(it);
-  avList=ANNS.filter(function(x){return isLocked(x)===locked});
+  avList=ANNS.filter(function(x){return (x.zone==='special')===(it.zone==='special')});
   avIdx=Math.max(0,avList.indexOf(it)); avReturn=cardEl||null;
   var d=$('mtl-annview'); if(!d) return;
   avShow(it);
@@ -891,7 +896,7 @@ function setSel(blob,name,kind,label,libId,preset){
   showView('model');
   $('mtl-picked').hidden=false;
   $('mtl-fps').disabled=(kind==='video');
-  if(preset&&!isLocked(preset)){ $('mtl-rights').checked=true; rightsAuto=true; }
+  if(preset&&preset.zone==='general'&&!isLocked(preset)){ $('mtl-rights').checked=true; rightsAuto=true; }
   else if(rightsAuto){ $('mtl-rights').checked=false; rightsAuto=false; }
   syncNeed();
   mmsg('');

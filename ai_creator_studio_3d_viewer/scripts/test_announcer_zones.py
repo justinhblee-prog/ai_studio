@@ -1,8 +1,10 @@
 """Announcer zone contract: general (selectable) vs special (locked, view-only).
 
 The special zone holds the fourteen owner-portrait cards that closely resemble
-real people. They must stay locked and hidden (fail-closed for cached old
-pages) until special instruction unlocks them by editing the manifest values.
+real people. They stay locked and hidden (fail-closed for cached old pages)
+until special instruction unlocks them by editing the manifest values.
+On 2027-01-02 the owner unlocked Harin (Jisoo) and Rua (Karina) only;
+the other ten special cards remain locked.
 The face-adjusted general-zone counterparts live under new *_adj ids.
 """
 import json
@@ -15,6 +17,7 @@ items = manifest["items"]
 by_id = {x["id"]: x for x in items}
 
 SPECIAL = [f"{b}_{p}" for b in ("harin", "rua", "mari", "thea", "adele", "sera", "ria") for p in ("front", "stand")]
+UNLOCKED = [f"{b}_{p}" for b in ("harin", "rua") for p in ("front", "stand")]  # owner special instruction 2027-01-02
 ADJUSTED = [f"{b}_adj_{p}" for b in ("harin", "rua", "mari", "thea", "adele", "sera", "ria") for p in ("front", "stand")]
 ORIGINALS = {
     "harin": ("지수", "Jisoo", "하린"),
@@ -45,11 +48,16 @@ for cid in SPECIAL:
     x = by_id[cid]
     base = cid.rsplit("_", 1)[0]
     ko, en, alias_ko = ORIGINALS[base]
-    assert x["locked"] is True and x["hidden"] is True, cid
+    if cid in UNLOCKED:
+        assert x["locked"] is False and not x.get("hidden"), cid
+        assert x["unlockNote"]["ko"] and x["unlockNote"]["en"], cid
+    else:
+        assert x["locked"] is True and x["hidden"] is True, cid
     assert x["originalName"] == {"ko": ko, "en": en}, cid
     assert x["alias"]["ko"] == alias_ko and x["alias"]["en"], cid
     assert x["name"]["ko"].startswith(ko + " ") and x["name"]["en"].startswith(en + " "), cid
-    assert x["lockReason"]["ko"] and x["lockReason"]["en"], cid
+    if cid not in UNLOCKED:
+        assert x["lockReason"]["ko"] and x["lockReason"]["en"], cid
     for key in ("thumb", "loop"):
         assert (SITE / x[key]).is_file(), (cid, x[key])
 
@@ -73,17 +81,17 @@ for base in ("mari", "thea", "adele"):
 for lang in ("ko", "en"):
     html = (SITE / lang / "studio-video.html").read_text(encoding="utf-8")
     for marker in (
-        "function isLocked(it){ return !it || it.zone!=='general' || it.locked===true; }",
+        "function isLocked(it){ return !it || (it.zone!=='general' && it.zone!=='special') || it.locked===true; }",
         "filter(function(x){return !x.hidden||x.zone==='special';})",
         "if(isLocked(it)){ mmsg(lockMsg(it)); return; }",          # pickAnn guard
         "if(preset&&isLocked(preset)){ mmsg(lockMsg(preset)); return; }",  # setSel guard
-        "if(preset&&!isLocked(preset)){ $('mtl-rights').checked=true;",    # rights auto-check: general only
+        "if(preset&&preset.zone==='general'&&!isLocked(preset)){ $('mtl-rights').checked=true;",  # rights auto-check: general only, never unlocked special
         "if(_it&&!isLocked(_it)) pickAnn(_it,true); else selSave({ann:''});",  # session restore drops locked ids
         'id="mtl-annview"', 'id="mtl-av-pick"', 'id="mtl-av-voice"', 'id="mtl-av-close"',
         "b.onclick=function(){openAnnView(it,b)}",                  # card click opens large view, not select
-        "data-zone", "data-locked", "mtl-lockbadge", "mtl-tagchip",
+        "data-zone", "data-locked", "mtl-lockbadge", "mtl-allowbadge", "mtl-tagchip",
         "if(!avIt||isLocked(avIt)) return; var v=avVoice();",       # voice preview blocked when locked
     ):
         assert marker in html, (lang, marker)
 
-print("Announcer zones contract: 58 cards, 14 special locked+hidden, 14 adjusted general, tags + modal guards PASS")
+print("Announcer zones contract: 58 cards, 14 special (4 unlocked Harin/Rua, 10 locked+hidden), 14 adjusted general, tags + modal guards PASS")
