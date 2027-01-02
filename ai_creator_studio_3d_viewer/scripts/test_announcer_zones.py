@@ -1,10 +1,9 @@
-"""Announcer zone contract: general (selectable) vs special (locked, view-only).
+"""Announcer zone contract: general vs special (both selectable).
 
 The special zone holds the fourteen owner-portrait cards that closely resemble
-real people. They stay locked and hidden (fail-closed for cached old pages)
-until special instruction unlocks them by editing the manifest values.
-On 2027-01-02 the owner unlocked Harin (Jisoo), Rua (Karina), Sera and Ria;
-the other six special cards (Mari/Thea/Adele) remain locked.
+real people. On 2027-01-02 the owner instructed that all seven special
+announcers be unlocked ("I can select them"): the special-zone marking stays,
+the selection restriction is gone.
 The face-adjusted general-zone counterparts live under new *_adj ids.
 """
 import json
@@ -17,7 +16,7 @@ items = manifest["items"]
 by_id = {x["id"]: x for x in items}
 
 SPECIAL = [f"{b}_{p}" for b in ("harin", "rua", "mari", "thea", "adele", "sera", "ria") for p in ("front", "stand")]
-UNLOCKED = [f"{b}_{p}" for b in ("harin", "rua", "sera", "ria") for p in ("front", "stand")]  # owner special instruction 2027-01-02
+UNLOCKED = SPECIAL  # owner instruction 2027-01-02: all seven special announcers selectable
 ADJUSTED = [f"{b}_adj_{p}" for b in ("harin", "rua", "mari", "thea", "adele", "sera", "ria") for p in ("front", "stand")]
 ORIGINALS = {
     "harin": ("지수", "Jisoo", "하린"),
@@ -48,16 +47,11 @@ for cid in SPECIAL:
     x = by_id[cid]
     base = cid.rsplit("_", 1)[0]
     ko, en, alias_ko = ORIGINALS[base]
-    if cid in UNLOCKED:
-        assert x["locked"] is False and not x.get("hidden"), cid
-        assert x["unlockNote"]["ko"] and x["unlockNote"]["en"], cid
-    else:
-        assert x["locked"] is True and x["hidden"] is True, cid
+    assert x["locked"] is False and not x.get("hidden"), cid
+    assert x["unlockNote"]["ko"] and x["unlockNote"]["en"], cid
     assert x["originalName"] == {"ko": ko, "en": en}, cid
     assert x["alias"]["ko"] == alias_ko and x["alias"]["en"], cid
     assert x["name"]["ko"].startswith(ko + " ") and x["name"]["en"].startswith(en + " "), cid
-    if cid not in UNLOCKED:
-        assert x["lockReason"]["ko"] and x["lockReason"]["en"], cid
     for key in ("thumb", "loop"):
         assert (SITE / x[key]).is_file(), (cid, x[key])
 
@@ -99,4 +93,4 @@ for lang in ("ko", "en"):
     ):
         assert marker in html, (lang, marker)
 
-print("Announcer zones contract: 58 cards, 14 special (8 unlocked Harin/Rua/Sera/Ria, 6 locked+hidden), 14 adjusted general, tags + modal guards PASS")
+print("Announcer zones contract: 58 cards, 14 special (all 7 announcers unlocked, zone marking kept), 14 adjusted general, tags + modal guards PASS")
