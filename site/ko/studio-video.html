@@ -23,6 +23,7 @@
 /* rights checkbox: reuse the site's existing rt-need shake + rtGlow pulse (assets/style.css), warning colour while unchecked */
 #lipsync label.mtl-rt{border-radius:10px;padding:6px 8px;margin:4px 0 8px;transition:background .15s,color .15s}#lipsync label.mtl-rt.mtl-need{outline:2px solid #c2410c;outline-offset:3px;background:var(--warn-bg);color:var(--warn);font-weight:700;animation:rtShake .5s ease 2,rtGlow 1.6s ease infinite}#lipsync label.mtl-rt.mtl-need input{accent-color:#c2410c;width:18px;height:18px}#lipsync label.mtl-rt.mtl-need::after{content:attr(data-need);margin-left:4px;font-weight:800;color:#c2410c;white-space:nowrap}
 /* announcer zones: general / special(locked) sections, impression-tag chips, large-view modal */
+#lipsync .mtl-annfilter{display:flex;flex-wrap:wrap;gap:6px;margin:8px 2px 6px}#lipsync .mtl-annfilter .chip{padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--muted);font:inherit;font-size:12px;font-weight:700;cursor:pointer}#lipsync .mtl-annfilter .chip[aria-pressed="true"]{background:var(--violet);color:#fff;border-color:var(--violet)}#lipsync .mtl-annfilter .mtl-fsep{width:1px;background:var(--line);margin:2px 2px}
 #lipsync .mtl-zonehead{grid-column:1/-1;display:flex;align-items:center;gap:6px;margin:8px 2px 0;font-size:12.5px;font-weight:800;color:var(--ink)}
 #lipsync .mtl-zonehead:first-child{margin-top:0}
 #lipsync .mtl-zonehead i{font-style:normal;font-size:10.5px;font-weight:700;color:var(--muted)}
@@ -293,6 +294,7 @@ body.mtl-fit #aisCmd .cm-ex{display:none}
     <button type="button" id="mtl-tab-up" class="chip" aria-pressed="false">내 파일 올리기</button>
    </div>
    <div id="mtl-libpane">
+    <div id="mtl-annfilter" class="mtl-annfilter" role="group" aria-label="filter"></div>
     <div id="mtl-ann" class="mtl-ann" aria-label="아나운서 프리셋"></div>
     <p class="fine" id="mtl-annnote">아나운서 목록을 불러오는 중…</p>
     <dialog id="mtl-annview" aria-labelledby="mtl-av-name">
@@ -678,6 +680,22 @@ function annGroup(id){
   if(/_(ots|stand)$/.test(id||'')) return 'side';
   return 'front';
 }
+function annKind(id){ if(/_stand$/.test(id||'')) return 'stand'; if(/_ots$/.test(id||'')) return 'ots'; if(/_full$/.test(id||'')) return 'full'; return 'front'; }
+var annZoneFilter='all', annKindFilter='all';
+function annFiltered(){ return ANNS.filter(function(it){ return (annZoneFilter==='all'||(annZoneFilter==='special')===(it.zone==='special'))&&(annKindFilter==='all'||annKind(it.id)===annKindFilter); }); }
+function annFilterBar(){
+  var w=$('mtl-annfilter'); if(!w) return; w.innerHTML='';
+  function chip(label,val,cur,fn){ var b=document.createElement('button'); b.type='button'; b.className='chip'; b.textContent=label; b.setAttribute('aria-pressed',val===cur?'true':'false'); b.onclick=function(){ fn(val); annPane(); }; w.appendChild(b); }
+  chip(T('전체 구역','All zones'),'all',annZoneFilter,function(v){annZoneFilter=v});
+  chip(T('일반 구역','General'),'general',annZoneFilter,function(v){annZoneFilter=v});
+  chip(T('특별 구역','Special'),'special',annZoneFilter,function(v){annZoneFilter=v});
+  var sep=document.createElement('span'); sep.className='mtl-fsep'; w.appendChild(sep);
+  chip(T('전체 종류','All types'),'all',annKindFilter,function(v){annKindFilter=v});
+  chip(T('정면','Front'),'front',annKindFilter,function(v){annKindFilter=v});
+  chip('OTS','ots',annKindFilter,function(v){annKindFilter=v});
+  chip(T('스탠딩','Standing'),'stand',annKindFilter,function(v){annKindFilter=v});
+  chip(T('전신','Full body'),'full',annKindFilter,function(v){annKindFilter=v});
+}
 function annGroupLabel(g){ return g==='full'?T('전신 날씨','Full-body weather'):(g==='side'?T('OTS · 스탠딩','OTS · Standing'):T('정면(데스크)','Front desk')); }
 function annLabel(it){
   var n=L(it.name);
@@ -718,8 +736,10 @@ function annCard(it){
   return b;
 }
 function annPane(){
+  annFilterBar();
   var w=$('mtl-ann'); w.innerHTML='';
-  var general=ANNS.filter(function(it){return it.zone==='general'}), special=ANNS.filter(function(it){return it.zone!=='general'});
+  var shown=annFiltered();
+  var general=shown.filter(function(it){return it.zone==='general'}), special=shown.filter(function(it){return it.zone!=='general'});
   function zoneHead(label,count,cls){
     var h=document.createElement('div'); h.className='mtl-zonehead'+(cls?' '+cls:''); h.setAttribute('role','presentation');
     var ht=document.createElement('span'); ht.textContent=label; h.appendChild(ht);
@@ -743,7 +763,13 @@ function annPane(){
     var allowed=special.filter(function(it){return !isLocked(it)}).map(function(it){return L(it.originalName||it.name)+(it.alias?'('+L(it.alias)+')':'')});
     note.textContent=T('실존 인물과 흡사한 아나운서입니다. 소유자 지시로 잠금이 해제되어 모두 선택할 수 있습니다. 카드를 누르면 크게 볼 수 있습니다.','These announcers closely resemble real people. Unlocked by owner instruction; all can be selected. Tap a card to view it large.');
     w.appendChild(note);
-    special.forEach(function(it){ w.appendChild(annCard(it)); });
+    ['front','ots','stand','full'].forEach(function(k){
+      var list=special.filter(function(it){return annKind(it.id)===k}); if(!list.length) return;
+      var h=document.createElement('div'); h.className='mtl-aghead'; h.setAttribute('role','presentation');
+      var ht=document.createElement('span'); ht.textContent=k==='stand'?T('스탠딩','Standing'):(k==='ots'?'OTS':(k==='full'?T('전신','Full body'):T('정면(데스크)','Front desk'))); h.appendChild(ht);
+      var hc=document.createElement('i'); hc.textContent=String(list.length); h.appendChild(hc); w.appendChild(h);
+      list.forEach(function(it){ w.appendChild(annCard(it)); });
+    });
   }
   $('mtl-annnote').textContent = ANNS.length ? T('카드를 누르면 크게 보고 선택할 수 있습니다. 일반 구역 아나운서는 AI 생성 자산이라 선택하면 권리 확인이 자동으로 채워집니다.','Tap a card to view it large and select it. General-zone announcers are AI-generated, so selecting one fills the rights check automatically.') : annErr;
 }
@@ -792,7 +818,7 @@ function avShow(it){
 }
 function openAnnView(it,cardEl){
   var locked=isLocked(it);
-  avList=ANNS.filter(function(x){return (x.zone==='special')===(it.zone==='special')});
+  avList=annFiltered(); if(avList.indexOf(it)<0) avList=ANNS.filter(function(x){return (x.zone==='special')===(it.zone==='special')&&annKind(x.id)===annKind(it.id)});
   avIdx=Math.max(0,avList.indexOf(it)); avReturn=cardEl||null;
   var d=$('mtl-annview'); if(!d) return;
   avShow(it);
