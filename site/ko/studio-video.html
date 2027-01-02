@@ -56,6 +56,8 @@
 #lipsync .mtl-av-desc{margin:0;font-size:13px;line-height:1.55;color:var(--muted)}
 #lipsync .mtl-lkic{display:inline-block;vertical-align:-0.15em;margin-right:5px;flex:none}
 #lipsync .mtl-av-lock{margin:0;font-size:13px;line-height:1.55;font-weight:700;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:9px 12px}
+#lipsync .mtl-aibadge{position:absolute;right:6px;bottom:6px;z-index:2;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:800;background:#7f1d1d;color:#fff;line-height:1.5}
+#lipsync .mtl-av-ailock{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0;font-size:13px;line-height:1.5;padding:8px 12px;border:1px solid var(--line);border-radius:10px}#lipsync .mtl-av-ailock[hidden]{display:none}#lipsync .mtl-av-ailock.on{border-color:#fca5a5;background:color-mix(in srgb,#ef4444 7%,var(--paper))}
 #lipsync .mtl-av-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 #lipsync .mtl-av-btns .btn{min-height:42px;padding:0 18px;font-size:14px}
 #lipsync #mtl-av-pick:disabled,#lipsync #mtl-av-voice:disabled{opacity:.55;cursor:not-allowed}
@@ -316,6 +318,7 @@ body.mtl-fit #aisCmd .cm-ex{display:none}
       <span class="mtl-tags" id="mtl-av-tags"></span>
       <p class="mtl-av-desc" id="mtl-av-desc"></p>
       <p class="mtl-av-lock" id="mtl-av-lock" hidden></p>
+      <div class="mtl-av-ailock" id="mtl-av-ailock" hidden><span id="mtl-av-ailock-t"></span><button class="btn btn-ghost sm" id="mtl-av-ailock-b" type="button" hidden></button></div>
       <div class="mtl-av-btns">
        <button type="button" class="btn btn-ghost" id="mtl-av-voice">▶ 음성 미리듣기</button>
        <button type="button" class="btn btn-primary" id="mtl-av-pick" style="color:var(--violet-ink)">이 아나운서 선택</button>
@@ -659,6 +662,7 @@ function assetUrl(p){return /^\//.test(p)?p:'../'+p}
 function loadLib(){
   fetch('../assets/announcers/announcers.json').then(function(r){if(!r.ok)throw new Error('HTTP '+r.status); return r.json()}).then(function(j){ANNS=((j&&j.items)||[]).filter(function(x){return !x.hidden||x.zone==='special';}); annErr=ANNS.length?'':T('아나운서 목록이 비어 있습니다.','The announcer list is empty.'); ANNS.forEach(function(it){thumbUrl(it)}); annPane(); var _s=selGet(); if(_s.ann&&!sel){var _it=ANNS.filter(function(x){return x.id===_s.ann})[0]; if(_it&&!isLocked(_it)) pickAnn(_it,true); else selSave({ann:''});}})
   .catch(function(){ANNS=[]; annErr=T('아나운서 목록을 불러오지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.','Could not load the announcer list. Refresh and try again.'); annPane();});
+  aiLocksLoad();
   fetch('../assets/announcers/voices.json').then(function(r){if(!r.ok)throw new Error('HTTP '+r.status); return r.json()}).then(function(j){VOICES=(j&&j.presets)||[]; var _v=selGet(); if(_v.voice&&VOICES.some(function(v){return v.id===_v.voice})) voiceId=_v.voice; voicePane(); if(_v.vopen){var _p=$('mtl-ttspane'); if(_p){_p.classList.add('vopen'); var _b=$('mtl-vchange'); if(_b)_b.setAttribute('aria-expanded','true');}}})
   .catch(function(){VOICES=[]; $('mtl-vcur').textContent=T('목소리 목록을 불러오지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.','Could not load the voice list. Refresh and try again.');});
 }
@@ -678,6 +682,35 @@ function thumbUrl(it){
    unless the owner unlocked them in the manifest (locked:false, e.g. Harin/Rua by special instruction).
    Fail-closed: a card whose zone is missing or unknown counts as locked, so a manifest mistake can never make it selectable. */
 function isLocked(it){ return !it || (it.zone!=='general' && it.zone!=='special') || it.locked===true; }
+/* owner's AI lock (2027-01-03): announcers the owner locks here are not used by AI / automatic production (NEXUS etc.).
+   Picking by hand on this page still works, for the owner and everyone else. The list lives on the engine server;
+   only the owner's token (engine panel) can change it, and the switch shows only for that token. */
+var AI_LOCKS={}, aiLockEdit=false, aiLockBusy=false;
+function aiConn(){ var c=null; try{c=JSON.parse(localStorage.getItem('ais_engine_conn')||'null')}catch(e){} var base=(c&&c.base)?String(c.base).replace(/\/+$/,''):'https://ai-studio-api.onrender.com'; if(!/^https:\/\/[^\s\/]+$/.test(base)&&!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) base=''; return {base:base,token:(c&&c.token)||''}; }
+function isAiLocked(it){ return !!(it&&(AI_LOCKS[it.id]||it.aiLocked===true)); }
+function avSyncAiLock(){
+  var box=$('mtl-av-ailock'); if(!box||!avIt) return;
+  var on=isAiLocked(avIt), b=$('mtl-av-ailock-b');
+  box.hidden=!(on||aiLockEdit); box.classList.toggle('on',on);
+  $('mtl-av-ailock-t').textContent=on?T('AI 사용 금지 · 자동 제작(NEXUS 등)에는 쓰이지 않습니다. 직접 선택은 됩니다.','AI use blocked · automatic production (NEXUS etc.) will not use this announcer. Picking it by hand still works.'):T('AI 사용 허용 · 자동 제작에도 쓰일 수 있습니다.','AI use allowed · automatic production may use this announcer.');
+  b.hidden=!aiLockEdit||avIt.aiLocked===true; b.disabled=aiLockBusy;
+  b.textContent=on?T('AI 사용 허용','Allow AI use'):T('AI 사용 금지','Block AI use');
+}
+function aiLocksLoad(){
+  var c=aiConn(); if(!c.base||!window.fetch) return;
+  fetch(c.base+'/v1/announcers/ai-locks').then(function(r){return r.ok?r.json():null}).then(function(j){ if(!j||!Array.isArray(j.ai_locked)) return; AI_LOCKS={}; j.ai_locked.forEach(function(id){AI_LOCKS[String(id)]=true}); if(ANNS.length) annPane(); avSyncAiLock(); }).catch(function(){});
+  if(c.token) fetch(c.base+'/v1/announcers/ai-locks/me',{headers:{Authorization:'Bearer '+c.token}}).then(function(r){return r.ok?r.json():null}).then(function(j){ aiLockEdit=!!(j&&j.can_edit===true); avSyncAiLock(); }).catch(function(){});
+}
+function aiLockToggle(){
+  if(!avIt||!aiLockEdit||aiLockBusy) return;
+  var c=aiConn(), it=avIt, want=!AI_LOCKS[it.id]; if(!c.base||!c.token) return;
+  aiLockBusy=true; avSyncAiLock();
+  fetch(c.base+'/v1/announcers/'+encodeURIComponent(it.id)+'/ai-lock',{method:'PUT',headers:{'Content-Type':'application/json',Authorization:'Bearer '+c.token},body:JSON.stringify({ai_locked:want})})
+   .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
+   .then(function(j){ if(j&&j.ai_locked===true) AI_LOCKS[it.id]=true; else delete AI_LOCKS[it.id]; annPane(); })
+   .catch(function(){ mmsg(T('AI 사용 잠금을 바꾸지 못했습니다. 엔진 서버 연결과 주인 토큰을 확인해 주세요.','Could not change the AI lock. Check the engine server connection and the owner token.')); })
+   .then(function(){ aiLockBusy=false; if(avIt===it) avSyncAiLock(); });
+}
 /* lock icons drawn as inline SVG: emoji locks render differently per phone (Samsung's open-lock emoji reads as closed) */
 var UNLOCK_SVG='<svg class="mtl-lkic" viewBox="0 0 24 24" width="1.05em" height="1.05em" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" fill="currentColor"/><path d="M8 11V7a4 4 0 0 1 7.5-1.9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>', LOCK_SVG='<svg class="mtl-lkic" viewBox="0 0 24 24" width="1.05em" height="1.05em" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" fill="currentColor"/><path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
 function lockMsg(it){ return (it&&it.lockReason)?L(it.lockReason):T('특별 구역 아나운서는 특별 지시 전에는 사용할 수 없습니다.','Special-zone announcers are unavailable without special instruction.'); }
@@ -723,7 +756,7 @@ function annCard(it){
   var b=document.createElement('button'); b.type='button'; b.className='mtl-annc'+(locked?' locked':'');
   b.setAttribute('data-id',it.id); b.setAttribute('data-zone',it.zone||'special'); b.setAttribute('data-locked',locked?'true':'false');
   b.setAttribute('aria-pressed',(!locked&&sel&&sel.presetId===it.id)?'true':'false'); b.title=L(it.name);
-  b.setAttribute('aria-label',L(it.name)+(locked?T(', 특별 구역, 잠금, 선택할 수 없음, 크게 보기',', special zone, locked, cannot be selected, view large'):(special?T(', 특별 구역, 사용 허용, 크게 보기',', special zone, allowed, view large'):T(', 일반 구역, 크게 보기',', general zone, view large'))));
+  b.setAttribute('aria-label',L(it.name)+(isAiLocked(it)?T(', AI 사용 금지',', AI use blocked'):'')+(locked?T(', 특별 구역, 잠금, 선택할 수 없음, 크게 보기',', special zone, locked, cannot be selected, view large'):(special?T(', 특별 구역, 사용 허용, 크게 보기',', special zone, allowed, view large'):T(', 일반 구역, 크게 보기',', general zone, view large'))));
   var box=document.createElement('span'); box.className='mtl-annimg';
   var im=document.createElement('img'); im.alt=''; im.decoding='async'; im.loading='eager';
   im.onload=function(){ box.classList.add('is-ready'); };
@@ -732,6 +765,7 @@ function annCard(it){
   box.appendChild(im);
   if(locked){ var lb=document.createElement('span'); lb.className='mtl-lockbadge'; lb.textContent=T('잠금','Locked'); lb.insertAdjacentHTML('afterbegin',LOCK_SVG); box.appendChild(lb); }
   else if(special){ var ab=document.createElement('span'); ab.className='mtl-allowbadge'; ab.textContent=T('사용 허용','Allowed'); ab.insertAdjacentHTML('afterbegin',UNLOCK_SVG); box.appendChild(ab); }
+  if(isAiLocked(it)){ var xb=document.createElement('span'); xb.className='mtl-aibadge'; xb.textContent=T('AI 금지','No AI'); xb.title=T('AI 사용 금지 · 직접 선택은 됩니다','AI use blocked · picking by hand still works'); box.appendChild(xb); }
   /* loop cards carry no badge over the portrait: a tiny inline play dot beside the name says loop; only the rare verified gesture cards keep an image badge */
   if(it.gestures && it.gesturesVerified){ var gb=document.createElement('span'); gb.className='mtl-badge'; gb.textContent=T('제스처 5','Gesture 5'); box.appendChild(gb); }
   var mt=document.createElement('span'); mt.className='mtl-annmeta';
@@ -811,7 +845,7 @@ function avShow(it){
   var pk=$('mtl-av-pick'); pk.disabled=locked;
   pk.textContent=locked?T('잠금 — 선택할 수 없음','Locked — cannot select'):T('이 아나운서 선택','Select this announcer');
   $('mtl-av-pos').textContent=(avIdx+1)+' / '+avList.length;
-  avSyncVoice();
+  avSyncVoice(); avSyncAiLock();
   /* the loop video is silent; the voice plays only from the voice preview button, not when the large view opens */
   var vid=$('mtl-av-vid'), img=$('mtl-av-img');
   try{vid.pause()}catch(e){} vid.hidden=true; vid.removeAttribute('src'); img.hidden=true; img.removeAttribute('src');
@@ -853,6 +887,7 @@ function avCloseCleanup(){
   $('mtl-av-prev').onclick=function(){ avStep(-1); };
   $('mtl-av-next').onclick=function(){ avStep(1); };
   $('mtl-av-pick').onclick=function(){ if(!avIt||isLocked(avIt)) return; var it=avIt; d.close(); pickAnn(it); };
+  $('mtl-av-ailock-b').onclick=aiLockToggle;
   $('mtl-av-voice').onclick=function(){ if(!avIt) return; var v=avVoice(); if(v) togglePreview(v); };
   d.addEventListener('click',function(e){ if(e.target===d) d.close(); });
   d.addEventListener('keydown',function(e){ if(e.key==='ArrowLeft'){ e.preventDefault(); avStep(-1); } else if(e.key==='ArrowRight'){ e.preventDefault(); avStep(1); } });

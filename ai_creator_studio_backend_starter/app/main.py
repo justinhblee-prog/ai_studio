@@ -56,6 +56,7 @@ from app.story_video_jobs import router as story_video_router
 from app.edit_provenance import router as edit_provenance_router
 from app.ops_usage import router as ops_usage_router
 from app.customers import router as customers_router
+from app.announcer_locks import router as announcer_locks_router
 from app.image_thumbs import router as image_thumbs_router
 from app.reviews import router as reviews_router, settings_router as review_settings_router
 from app.ops_audit import router as ops_audit_router
@@ -179,6 +180,7 @@ app.include_router(edit_provenance_router)
 app.include_router(model_export_router)
 app.include_router(ops_usage_router)
 app.include_router(customers_router)
+app.include_router(announcer_locks_router)
 app.include_router(image_thumbs_router)
 app.include_router(reviews_router)
 app.include_router(review_settings_router)

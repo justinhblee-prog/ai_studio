@@ -52,6 +52,7 @@ def test_every_api_route_is_authenticated_or_explicitly_public():
         ("GET", "/v1/assets/{asset_id}/thumb/{size}"),   # R-061: signed, short-lived display picture
         ("GET", "/v1/assets/{asset_id}/versions/{version_id}/preview"),
         ("GET", "/v1/library/items/{item_id}/versions/{version}/preview"),  # R-032: signed, short-lived link
+        ("GET", "/v1/announcers/ai-locks"),   # 2027-01-03: announcer ids the owner locked for AI use, nothing personal
     }
     seen_public = set()
     unclassified = []
