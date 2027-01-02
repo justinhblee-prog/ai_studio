@@ -22,6 +22,39 @@
 #lipsync .mtl-ann{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:2px 0 4px;padding:4px}#lipsync .mtl-aghead{grid-column:1/-1;display:flex;align-items:center;gap:6px;margin:5px 2px 0;padding:0 2px;font-size:11.5px;font-weight:800;letter-spacing:.01em;color:var(--muted)}#lipsync .mtl-aghead:first-child{margin-top:0}#lipsync .mtl-aghead::after{content:"";flex:1;height:1px;background:var(--line)}#lipsync .mtl-aghead i{font-style:normal;font-size:10.5px;font-weight:700;opacity:.7}#lipsync .mtl-annc{position:relative;border:2px solid var(--line);border-radius:12px;background:var(--paper);color:var(--ink);cursor:pointer;padding:0;overflow:hidden;text-align:left;font:inherit;display:flex;flex-direction:column;min-width:0;transition:border-color .15s,box-shadow .15s,background .15s}@media(hover:hover){#lipsync .mtl-annc:hover{border-color:color-mix(in srgb,var(--violet) 45%,var(--line))}}#lipsync .mtl-annc:focus-visible{outline:2px solid var(--violet);outline-offset:2px}#lipsync .mtl-annc[aria-pressed="true"]{border-color:var(--violet);background:color-mix(in srgb,var(--violet) 7%,var(--paper));box-shadow:0 0 0 3px color-mix(in srgb,var(--violet) 38%,transparent),0 8px 18px color-mix(in srgb,var(--violet) 26%,transparent)}#lipsync .mtl-annc[aria-pressed="true"]::after{content:"\2713";position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--violet);color:#fff;font-size:12px;font-weight:800;line-height:1;border:2px solid var(--paper);box-shadow:0 2px 6px rgba(40,25,100,.3);z-index:2}#lipsync .mtl-annc[aria-pressed="true"] .mtl-annmeta b{color:var(--violet)}#lipsync .mtl-annimg{position:relative;display:block;aspect-ratio:4/3;background:var(--chip);overflow:hidden}#lipsync .mtl-annimg:not(.is-ready){background:linear-gradient(100deg,var(--chip) 30%,color-mix(in srgb,var(--violet) 10%,var(--paper)) 50%,var(--chip) 70%) 0 0/200% 100%;animation:mtlShim 1.1s linear infinite}@keyframes mtlShim{0%{background-position:200% 0}100%{background-position:-200% 0}}#lipsync .mtl-annimg img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block;opacity:0;transition:opacity .16s}#lipsync .mtl-annimg.is-ready img{opacity:1}#lipsync .mtl-badge{position:absolute;left:6px;top:6px;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;background:#1f1b3a;color:#fff;line-height:1.5}#lipsync .mtl-badge+.mtl-badge{top:30px}#lipsync .mtl-annmeta{display:flex;flex-direction:column;gap:1px;padding:6px 8px 8px;min-width:0}#lipsync .mtl-annmeta b{display:flex;align-items:center;gap:4px;font-size:13px;white-space:nowrap;overflow:hidden;min-width:0}#lipsync .mtl-annname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#lipsync .mtl-loopdot{flex:none;display:inline-grid;place-items:center;width:13px;height:13px;border-radius:50%;background:color-mix(in srgb,var(--violet) 15%,var(--paper));color:var(--violet);font-style:normal;font-size:6.5px;line-height:1;padding-left:1px}#lipsync .mtl-stilltag{flex:none;font-style:normal;font-size:9.5px;font-weight:700;line-height:1.5;padding:0 5px;border-radius:999px;background:var(--chip);color:var(--muted)}#lipsync .mtl-annmeta small{font-size:11px;color:var(--muted);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#lipsync .mtl-subh{margin:12px 0 6px;font-size:13px;color:var(--muted)}#lipsync .mtl-lib-fold{margin:12px 0 0;padding:0 12px;border-radius:12px}#lipsync .mtl-lib-fold>summary{min-height:40px;padding:10px 0;font-size:13px;font-weight:700;color:var(--muted)}#lipsync .mtl-lib-fold>summary:hover{color:var(--ink)}#lipsync .mtl-lib-fold>summary:focus-visible{outline:2px solid var(--violet);outline-offset:2px;border-radius:8px}#lipsync .mtl-lib-fold>summary::after{content:'\25BE';font-size:11px;color:currentColor;transition:transform .15s}#lipsync .mtl-lib-fold[open]>summary::after{content:'\25BE';transform:rotate(180deg)}#lipsync .mtl-lib-fold[open]{padding-bottom:12px}#lipsync .mtl-lib-fold .mtl-subh{margin:0 0 6px}#lipsync .mtl-lib-fold>p.fine{margin-bottom:4px}
 /* rights checkbox: reuse the site's existing rt-need shake + rtGlow pulse (assets/style.css), warning colour while unchecked */
 #lipsync label.mtl-rt{border-radius:10px;padding:6px 8px;margin:4px 0 8px;transition:background .15s,color .15s}#lipsync label.mtl-rt.mtl-need{outline:2px solid #c2410c;outline-offset:3px;background:var(--warn-bg);color:var(--warn);font-weight:700;animation:rtShake .5s ease 2,rtGlow 1.6s ease infinite}#lipsync label.mtl-rt.mtl-need input{accent-color:#c2410c;width:18px;height:18px}#lipsync label.mtl-rt.mtl-need::after{content:attr(data-need);margin-left:4px;font-weight:800;color:#c2410c;white-space:nowrap}
+/* announcer zones: general / special(locked) sections, impression-tag chips, large-view modal */
+#lipsync .mtl-zonehead{grid-column:1/-1;display:flex;align-items:center;gap:6px;margin:8px 2px 0;font-size:12.5px;font-weight:800;color:var(--ink)}
+#lipsync .mtl-zonehead:first-child{margin-top:0}
+#lipsync .mtl-zonehead i{font-style:normal;font-size:10.5px;font-weight:700;color:var(--muted)}
+#lipsync .mtl-zonehead::after{content:"";flex:1;height:1px;background:var(--line)}
+#lipsync .mtl-zonehead.special{color:#b45309}
+#lipsync .mtl-zonenote{grid-column:1/-1;margin:0 2px 2px;font-size:11px;line-height:1.45;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:6px 8px}
+#lipsync .mtl-annc.locked{background:#fffdf5}
+#lipsync .mtl-annc.locked .mtl-annimg img{filter:saturate(.55)}
+#lipsync .mtl-lockbadge{position:absolute;left:6px;top:6px;z-index:2;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;background:#b45309;color:#fff;line-height:1.5}
+#lipsync .mtl-alias{font-size:11px;color:var(--muted);line-height:1.35}
+#lipsync .mtl-tags{display:flex;flex-wrap:wrap;gap:3px;margin-top:2px}
+#lipsync .mtl-tagchip{font-style:normal;font-size:10px;font-weight:700;line-height:1.5;padding:0 6px;border-radius:999px;background:color-mix(in srgb,var(--violet) 10%,var(--paper));color:var(--violet);white-space:nowrap}
+#lipsync .mtl-annc.locked .mtl-tagchip{background:#fef3c7;color:#92400e}
+#lipsync #mtl-annview{width:min(920px,94vw);max-height:92vh;overflow:auto;border:0;border-radius:18px;padding:0;background:var(--paper);color:var(--ink);box-shadow:0 24px 64px rgba(20,18,40,.35)}
+#lipsync #mtl-annview::backdrop{background:rgba(20,18,40,.55)}
+#lipsync .mtl-av-media{position:relative;aspect-ratio:16/9;background:#111;border-radius:18px 18px 0 0;overflow:hidden}
+#lipsync .mtl-av-media video,#lipsync .mtl-av-media img{width:100%;height:100%;object-fit:contain;display:block}
+#lipsync .mtl-av-nav{position:absolute;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:0;background:rgba(20,18,40,.55);color:#fff;font-size:20px;line-height:1;cursor:pointer;z-index:2}
+#lipsync .mtl-av-nav:hover{background:rgba(20,18,40,.8)}
+#lipsync #mtl-av-prev{left:10px}#lipsync #mtl-av-next{right:10px}
+#lipsync .mtl-av-pos{position:absolute;right:10px;bottom:10px;padding:2px 9px;border-radius:999px;background:rgba(20,18,40,.6);color:#fff;font-size:11.5px;font-weight:700}
+#lipsync .mtl-av-body{padding:14px 18px 18px;display:flex;flex-direction:column;gap:8px}
+#lipsync .mtl-av-titlerow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#lipsync .mtl-av-titlerow h3{margin:0;font-size:20px}
+#lipsync .mtl-zonebadge{font-size:11px;font-weight:800;line-height:1.5;padding:2px 9px;border-radius:999px;background:#dcfce7;color:#166534}
+#lipsync .mtl-zonebadge.special{background:#fef3c7;color:#92400e}
+#lipsync .mtl-av-alias{font-size:12.5px;color:var(--muted)}
+#lipsync .mtl-av-desc{margin:0;font-size:13px;line-height:1.55;color:var(--muted)}
+#lipsync .mtl-av-lock{margin:0;font-size:13px;line-height:1.55;font-weight:700;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:9px 12px}
+#lipsync .mtl-av-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+#lipsync .mtl-av-btns .btn{min-height:42px;padding:0 18px;font-size:14px}
+#lipsync #mtl-av-pick:disabled,#lipsync #mtl-av-voice:disabled{opacity:.55;cursor:not-allowed}
 /* voice presets (script to voice) */
 #lipsync .mtl-vfilt{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
 #lipsync .mtl-vfilt .chip{margin:0;min-height:30px;padding:0 12px;font-size:12.5px;font-weight:700;transition:background .15s,color .15s,border-color .15s}
@@ -245,7 +278,7 @@ body.mtl-fit #aisCmd .cm-ex{display:none}
 <div class="mtl" id="mtlroot">
  <div class="mtl-head">
   <h2>AI 아나운서 립싱크 <span class="mtl-tag">MuseTalk 1.5</span></h2>
-  <p>아나운서(사진 또는 루프 영상)와 음성을 넣으면, 음성에 맞춰 입 모양을 다시 그려 MP4로 만듭니다. 아나운서는 아래 라이브러리에서 클릭 한 번으로 고르고, 대본을 적고 목소리를 고르면 음성까지 만들 수 있습니다. 집 PC의 GPU에서 실행됩니다.</p>
+  <p>아나운서(사진 또는 루프 영상)와 음성을 넣으면, 음성에 맞춰 입 모양을 다시 그려 MP4로 만듭니다. 아나운서는 아래 라이브러리에서 카드를 눌러 크게 보고 고르고, 대본을 적고 목소리를 고르면 음성까지 만들 수 있습니다. 집 PC의 GPU에서 실행됩니다.</p>
  </div>
  <div class="mtl-grid">
   <div class="mtl-card" id="mtl-c1">
@@ -261,6 +294,23 @@ body.mtl-fit #aisCmd .cm-ex{display:none}
    <div id="mtl-libpane">
     <div id="mtl-ann" class="mtl-ann" aria-label="아나운서 프리셋"></div>
     <p class="fine" id="mtl-annnote">아나운서 목록을 불러오는 중…</p>
+    <dialog id="mtl-annview" aria-labelledby="mtl-av-name">
+     <div class="mtl-av-media"><img id="mtl-av-img" alt="" hidden><video id="mtl-av-vid" muted loop autoplay playsinline hidden></video>
+      <button type="button" class="mtl-av-nav" id="mtl-av-prev" aria-label="이전 아나운서">‹</button>
+      <button type="button" class="mtl-av-nav" id="mtl-av-next" aria-label="다음 아나운서">›</button>
+      <span class="mtl-av-pos" id="mtl-av-pos"></span></div>
+     <div class="mtl-av-body">
+      <div class="mtl-av-titlerow"><h3 id="mtl-av-name"></h3><span class="mtl-zonebadge" id="mtl-av-zone"></span><span class="mtl-av-alias" id="mtl-av-alias"></span></div>
+      <span class="mtl-tags" id="mtl-av-tags"></span>
+      <p class="mtl-av-desc" id="mtl-av-desc"></p>
+      <p class="mtl-av-lock" id="mtl-av-lock" hidden></p>
+      <div class="mtl-av-btns">
+       <button type="button" class="btn btn-ghost" id="mtl-av-voice">▶ 음성 미리듣기</button>
+       <button type="button" class="btn btn-primary" id="mtl-av-pick" style="color:var(--violet-ink)">이 아나운서 선택</button>
+       <button type="button" class="btn btn-ghost" id="mtl-av-close">닫기</button>
+      </div>
+     </div>
+    </dialog>
     <details class="mtl-lib-fold">
      <summary>다른 모델·작업 결과에서 고르기</summary>
      <h4 class="mtl-subh">내 라이브러리에서 고르기</h4>
@@ -454,7 +504,7 @@ function pick(list,sel,key){var box=$(list);if(!box)return;var want=d[key],tries
 box.addEventListener('click',function(e){var c=e.target.closest(sel);if(c&&!e.target.closest('.mtl-vplay')&&e.isTrusted){want=null;d[key]=c.getAttribute(ATTR[key]);save()}},true);
 var t=setInterval(function(){if(++tries>60||!want)return clearInterval(t);var c=box.querySelector(sel+'['+ATTR[key]+'="'+CSS.escape(want)+'"]');if(c){c.click();want=null}},250)}
 var ATTR={ann:'data-id',voice:'data-vid'};
-pick('mtl-ann','.mtl-annc','ann');pick('mtl-vlist','.mtl-vc','voice')})();</script>
+if(d.ann){delete d.ann;save()}pick('mtl-vlist','.mtl-vc','voice')})();</script>
 <script src="../assets/app.js" defer></script>
 <script src="../assets/cmd.js" defer></script>
 <script>/*v146 전체 화면*/(function(){function go(){if(!window.AISLIB||!AISLIB.fullstage)return setTimeout(go,150);var $=function(i){return document.getElementById(i)};var root=document.querySelector('.mb.vd');if(!root)return;
@@ -595,7 +645,7 @@ $('mtl-tab-up').onclick=function(){tab('up')};
 $('mtl-rights').addEventListener('change',function(){rightsAuto=false; syncNeed();});
 function assetUrl(p){return /^\//.test(p)?p:'../'+p}
 function loadLib(){
-  fetch('../assets/announcers/announcers.json').then(function(r){if(!r.ok)throw new Error('HTTP '+r.status); return r.json()}).then(function(j){ANNS=((j&&j.items)||[]).filter(function(x){return !x.hidden;}); annErr=ANNS.length?'':T('아나운서 목록이 비어 있습니다.','The announcer list is empty.'); ANNS.forEach(function(it){thumbUrl(it)}); annPane(); var _s=selGet(); if(_s.ann&&!sel){var _it=ANNS.filter(function(x){return x.id===_s.ann})[0]; if(_it) pickAnn(_it,true);}})
+  fetch('../assets/announcers/announcers.json').then(function(r){if(!r.ok)throw new Error('HTTP '+r.status); return r.json()}).then(function(j){ANNS=((j&&j.items)||[]).filter(function(x){return !x.hidden||x.zone==='special';}); annErr=ANNS.length?'':T('아나운서 목록이 비어 있습니다.','The announcer list is empty.'); ANNS.forEach(function(it){thumbUrl(it)}); annPane(); var _s=selGet(); if(_s.ann&&!sel){var _it=ANNS.filter(function(x){return x.id===_s.ann})[0]; if(_it&&!isLocked(_it)) pickAnn(_it,true); else selSave({ann:''});}})
   .catch(function(){ANNS=[]; annErr=T('아나운서 목록을 불러오지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.','Could not load the announcer list. Refresh and try again.'); annPane();});
   fetch('../assets/announcers/voices.json').then(function(r){if(!r.ok)throw new Error('HTTP '+r.status); return r.json()}).then(function(j){VOICES=(j&&j.presets)||[]; var _v=selGet(); if(_v.voice&&VOICES.some(function(v){return v.id===_v.voice})) voiceId=_v.voice; voicePane(); if(_v.vopen){var _p=$('mtl-ttspane'); if(_p){_p.classList.add('vopen'); var _b=$('mtl-vchange'); if(_b)_b.setAttribute('aria-expanded','true');}}})
   .catch(function(){VOICES=[]; $('mtl-vcur').textContent=T('목소리 목록을 불러오지 못했습니다. 새로고침한 뒤 다시 시도해 주세요.','Could not load the voice list. Refresh and try again.');});
@@ -611,6 +661,15 @@ function thumbUrl(it){
       .catch(function(){ return assetUrl(it.image); });
   } else THUMBS[tp]=Promise.resolve(assetUrl(tp));
   return THUMBS[tp];
+}
+/* announcer zones: general cards are selectable; special-zone cards (real-person look-alikes) are view-only.
+   Fail-closed: a card whose zone is missing or unknown counts as locked, so a manifest mistake can never make it selectable. */
+function isLocked(it){ return !it || it.zone!=='general' || it.locked===true; }
+function lockMsg(it){ return (it&&it.lockReason)?L(it.lockReason):T('특별 구역 아나운서는 특별 지시 전에는 사용할 수 없습니다.','Special-zone announcers are unavailable without special instruction.'); }
+function tagChips(it,max){
+  var w=document.createElement('span'); w.className='mtl-tags';
+  (it.impressionTags||[]).slice(0,max||3).forEach(function(t){ var c=document.createElement('i'); c.className='mtl-tagchip'; c.textContent=L(t); w.appendChild(c); });
+  return w;
 }
 function annGroup(id){
   if(/_full$/.test(id||'')) return 'full';
@@ -628,43 +687,138 @@ function annSel(){
   var cs=document.querySelectorAll('#mtl-ann .mtl-annc');
   for(var i=0;i<cs.length;i++) cs[i].setAttribute('aria-pressed',(sel&&sel.presetId===cs[i].getAttribute('data-id'))?'true':'false');
 }
+function annCard(it){
+  var locked=isLocked(it), loop=!!it.loop;
+  var b=document.createElement('button'); b.type='button'; b.className='mtl-annc'+(locked?' locked':'');
+  b.setAttribute('data-id',it.id); b.setAttribute('data-zone',it.zone||'special'); b.setAttribute('data-locked',locked?'true':'false');
+  b.setAttribute('aria-pressed',(!locked&&sel&&sel.presetId===it.id)?'true':'false'); b.title=L(it.name);
+  b.setAttribute('aria-label',L(it.name)+(locked?T(', 특별 구역, 잠금, 선택할 수 없음, 크게 보기',', special zone, locked, cannot be selected, view large'):T(', 일반 구역, 크게 보기',', general zone, view large')));
+  var box=document.createElement('span'); box.className='mtl-annimg';
+  var im=document.createElement('img'); im.alt=''; im.decoding='async'; im.loading='eager';
+  im.onload=function(){ box.classList.add('is-ready'); };
+  im.onerror=function(){ box.classList.add('is-ready'); };
+  thumbUrl(it).then(function(u){ if(u){ im.src=u; if(im.complete&&im.naturalWidth) box.classList.add('is-ready'); } else box.classList.add('is-ready'); });
+  box.appendChild(im);
+  if(locked){ var lb=document.createElement('span'); lb.className='mtl-lockbadge'; lb.textContent=T('잠금','Locked'); box.appendChild(lb); }
+  /* loop cards carry no badge over the portrait: a tiny inline play dot beside the name says loop; only the rare verified gesture cards keep an image badge */
+  if(it.gestures && it.gesturesVerified){ var gb=document.createElement('span'); gb.className='mtl-badge'; gb.textContent=T('제스처 5','Gesture 5'); box.appendChild(gb); }
+  var mt=document.createElement('span'); mt.className='mtl-annmeta';
+  var nm=document.createElement('b');
+  if(loop){ var dot=document.createElement('i'); dot.className='mtl-loopdot'; dot.textContent='▶'; dot.title=T('루프 영상','Loop video'); dot.setAttribute('aria-label',T('루프 영상','Loop video')); nm.appendChild(dot); }
+  var nx=document.createElement('span'); nx.className='mtl-annname'; nx.textContent=locked?L(it.name):annLabel(it); nm.appendChild(nx);
+  if(!loop){ var st=document.createElement('em'); st.className='mtl-stilltag'; st.textContent=T('정지 사진','Still photo'); nm.appendChild(st); }
+  mt.appendChild(nm);
+  if(locked&&it.alias){ var al=document.createElement('span'); al.className='mtl-alias'; al.textContent=T('가명 ','Alias ')+L(it.alias); mt.appendChild(al); }
+  if(it.impressionTags&&it.impressionTags.length) mt.appendChild(tagChips(it,2));
+  var rl=document.createElement('small'); rl.textContent=L(it.role); mt.appendChild(rl);
+  b.appendChild(box); b.appendChild(mt); b.onclick=function(){openAnnView(it,b)};
+  return b;
+}
 function annPane(){
   var w=$('mtl-ann'); w.innerHTML='';
+  var general=ANNS.filter(function(it){return !isLocked(it)}), special=ANNS.filter(function(it){return isLocked(it)});
+  function zoneHead(label,count,cls){
+    var h=document.createElement('div'); h.className='mtl-zonehead'+(cls?' '+cls:''); h.setAttribute('role','presentation');
+    var ht=document.createElement('span'); ht.textContent=label; h.appendChild(ht);
+    var hc=document.createElement('i'); hc.textContent=String(count); h.appendChild(hc);
+    w.appendChild(h);
+  }
+  if(general.length) zoneHead(T('일반 구역','General zone'),general.length,'');
   var groups={front:[],side:[],full:[]};
-  ANNS.forEach(function(it){ groups[annGroup(it.id)].push(it); });
+  general.forEach(function(it){ groups[annGroup(it.id)].push(it); });
   ['front','side','full'].forEach(function(g){
     var list=groups[g]; if(!list.length) return;
     var h=document.createElement('div'); h.className='mtl-aghead'; h.setAttribute('role','presentation');
     var ht=document.createElement('span'); ht.textContent=annGroupLabel(g); h.appendChild(ht);
     var hc=document.createElement('i'); hc.textContent=String(list.length); h.appendChild(hc);
     w.appendChild(h);
-    list.forEach(function(it){
-      var loop=!!it.loop;
-      var b=document.createElement('button'); b.type='button'; b.className='mtl-annc'; b.setAttribute('data-id',it.id); b.setAttribute('aria-pressed',(sel&&sel.presetId===it.id)?'true':'false'); b.title=L(it.name);
-      var box=document.createElement('span'); box.className='mtl-annimg';
-      var im=document.createElement('img'); im.alt=''; im.decoding='async'; im.loading='eager';
-      im.onload=function(){ box.classList.add('is-ready'); };
-      im.onerror=function(){ box.classList.add('is-ready'); };
-      thumbUrl(it).then(function(u){ if(u){ im.src=u; if(im.complete&&im.naturalWidth) box.classList.add('is-ready'); } else box.classList.add('is-ready'); });
-      box.appendChild(im);
-      /* loop cards carry no badge over the portrait: a tiny inline play dot beside the name says loop; only the rare verified gesture cards keep an image badge */
-      if(it.gestures && it.gesturesVerified){ var gb=document.createElement('span'); gb.className='mtl-badge'; gb.textContent=T('제스처 5','Gesture 5'); box.appendChild(gb); }
-      var mt=document.createElement('span'); mt.className='mtl-annmeta';
-      var nm=document.createElement('b');
-      if(loop){ var dot=document.createElement('i'); dot.className='mtl-loopdot'; dot.textContent='▶'; dot.title=T('루프 영상','Loop video'); dot.setAttribute('aria-label',T('루프 영상','Loop video')); nm.appendChild(dot); }
-      var nx=document.createElement('span'); nx.className='mtl-annname'; nx.textContent=annLabel(it); nm.appendChild(nx);
-      if(!loop){ var st=document.createElement('em'); st.className='mtl-stilltag'; st.textContent=T('정지 사진','Still photo'); nm.appendChild(st); }
-      mt.appendChild(nm);
-      var rl=document.createElement('small'); rl.textContent=L(it.role); mt.appendChild(rl);
-      b.appendChild(box); b.appendChild(mt); b.onclick=function(){pickAnn(it)};
-      w.appendChild(b);
-    });
+    list.forEach(function(it){ w.appendChild(annCard(it)); });
   });
-  $('mtl-annnote').textContent = ANNS.length ? T('AI가 직접 만든 아나운서 자산이라 클릭 한 번이면 선택되고 권리 확인이 자동으로 채워집니다.','In-house AI-generated announcers: one click selects one and fills the rights check automatically.') : annErr;
+  if(special.length){
+    zoneHead(T('특별 구역 · 잠금','Special zone · Locked'),special.length,'special');
+    var note=document.createElement('p'); note.className='mtl-zonenote';
+    note.textContent=T('실존 인물과 흡사한 아나운서입니다. 특별 지시 전에는 선택할 수 없습니다. 카드를 누르면 크게 볼 수 있습니다.','These announcers closely resemble real people and cannot be selected without special instruction. Tap a card to view it large.');
+    w.appendChild(note);
+    special.forEach(function(it){ w.appendChild(annCard(it)); });
+  }
+  $('mtl-annnote').textContent = ANNS.length ? T('카드를 누르면 크게 보고 선택할 수 있습니다. 일반 구역 아나운서는 AI 생성 자산이라 선택하면 권리 확인이 자동으로 채워집니다.','Tap a card to view it large and select it. General-zone announcers are AI-generated, so selecting one fills the rights check automatically.') : annErr;
 }
+/* ---- large view: card click opens the modal; only its select button picks the announcer ---- */
+var avIt=null, avList=[], avIdx=0, avTok=0, avUrl=null, avReturn=null;
+function avVoice(){ if(!avIt||!avIt.voice) return null; for(var i=0;i<VOICES.length;i++) if(VOICES[i].id===avIt.voice) return VOICES[i]; return null; }
+function avSyncVoice(){
+  var vb=$('mtl-av-voice'); if(!vb) return;
+  var locked=isLocked(avIt), v=avVoice(), on=!!(v&&typeof pvId!=='undefined'&&pvId===v.id);
+  vb.disabled=locked||!v;
+  vb.textContent=locked?T('🔒 음성 미리듣기 잠금','🔒 Voice preview locked'):(on?T('■ 음성 정지','■ Stop voice'):T('▶ 음성 미리듣기','▶ Preview voice'));
+  vb.setAttribute('aria-pressed',on?'true':'false');
+}
+function avShow(it){
+  avIt=it; var tok=++avTok, locked=isLocked(it);
+  if(typeof stopPreview==='function') stopPreview();
+  $('mtl-av-name').textContent=L(it.name);
+  var zb=$('mtl-av-zone'); zb.className='mtl-zonebadge'+(locked?' special':'');
+  zb.textContent=locked?T('특별 구역 · 잠금','Special zone · Locked'):T('일반 구역','General zone');
+  $('mtl-av-alias').textContent=(locked&&it.alias)?(T('가명 ','Alias ')+L(it.alias)):'';
+  var tg=$('mtl-av-tags'); tg.innerHTML=''; tg.appendChild(tagChips(it,3));
+  var v=avVoice();
+  var pose=/_stand$/.test(it.id)?T('스탠딩','Standing'):(/_ots$/.test(it.id)?'OTS':(/_full$/.test(it.id)?T('전신','Full body'):T('정면','Front')));
+  $('mtl-av-desc').textContent=[L(it.role),pose,it.loop?T('루프 영상','Loop video'):T('정지 사진','Still photo'),v?(T('추천 목소리 ','Recommended voice ')+L(v.name)):''].filter(Boolean).join(' · ');
+  var lk=$('mtl-av-lock'); lk.hidden=!locked; lk.textContent=locked?('🔒 '+lockMsg(it)):'';
+  var pk=$('mtl-av-pick'); pk.disabled=locked;
+  pk.textContent=locked?T('잠금 — 선택할 수 없음','Locked — cannot select'):T('이 아나운서 선택','Select this announcer');
+  $('mtl-av-pos').textContent=(avIdx+1)+' / '+avList.length;
+  avSyncVoice();
+  var vid=$('mtl-av-vid'), img=$('mtl-av-img');
+  try{vid.pause()}catch(e){} vid.hidden=true; vid.removeAttribute('src'); img.hidden=true; img.removeAttribute('src');
+  if(avUrl){ try{URL.revokeObjectURL(avUrl)}catch(e){} avUrl=null; }
+  thumbUrl(it).then(function(u){ if(tok===avTok&&u&&vid.hidden){ img.src=u; img.hidden=false; } });
+  var src=it.loop||it.image; if(!src) return;
+  blobOf(src,it.loop?'video/mp4':'image/webp').then(function(bl){
+    if(tok!==avTok) return;
+    avUrl=URL.createObjectURL(bl);
+    if(it.loop){ img.hidden=true; vid.src=avUrl; vid.hidden=false; var pr=vid.play(); if(pr&&pr.catch) pr.catch(function(){}); }
+    else { img.src=avUrl; img.hidden=false; }
+  }).catch(function(){ if(tok===avTok) mmsg(T('크게 보기 영상을 불러오지 못해 썸네일을 보여 드립니다.','Could not load the large-view video; showing the thumbnail.')); });
+}
+function openAnnView(it,cardEl){
+  var locked=isLocked(it);
+  avList=ANNS.filter(function(x){return isLocked(x)===locked});
+  avIdx=Math.max(0,avList.indexOf(it)); avReturn=cardEl||null;
+  var d=$('mtl-annview'); if(!d) return;
+  avShow(it);
+  if(!d.open){ if(d.showModal) d.showModal(); else d.setAttribute('open',''); }
+  var c=$('mtl-av-close'); if(c) c.focus();
+}
+function avStep(d){
+  if(!avList.length) return;
+  avIdx=(avIdx+d+avList.length)%avList.length;
+  avShow(avList[avIdx]);
+}
+function avCloseCleanup(){
+  avTok++;
+  var vid=$('mtl-av-vid'); if(vid){ try{vid.pause()}catch(e){} vid.removeAttribute('src'); vid.hidden=true; }
+  if(avUrl){ try{URL.revokeObjectURL(avUrl)}catch(e){} avUrl=null; }
+  if(typeof stopPreview==='function') stopPreview();
+  if(avReturn&&document.contains(avReturn)) avReturn.focus();
+  avReturn=null;
+}
+(function(){
+  var d=$('mtl-annview'); if(!d) return;
+  $('mtl-av-close').onclick=function(){ d.close(); };
+  $('mtl-av-prev').onclick=function(){ avStep(-1); };
+  $('mtl-av-next').onclick=function(){ avStep(1); };
+  $('mtl-av-pick').onclick=function(){ if(!avIt||isLocked(avIt)) return; var it=avIt; d.close(); pickAnn(it); };
+  $('mtl-av-voice').onclick=function(){ if(!avIt||isLocked(avIt)) return; var v=avVoice(); if(v) togglePreview(v); };
+  d.addEventListener('click',function(e){ if(e.target===d) d.close(); });
+  d.addEventListener('keydown',function(e){ if(e.key==='ArrowLeft'){ e.preventDefault(); avStep(-1); } else if(e.key==='ArrowRight'){ e.preventDefault(); avStep(1); } });
+  d.addEventListener('close',avCloseCleanup);
+})();
+
 function blobOf(url,wantType){return fetch(assetUrl(url)).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status); if(/\.b64$/.test(url)){return r.text().then(function(t){var bin=atob(t.replace(/\s+/g,''));var bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new Blob([bytes],{type:wantType})})} return r.blob()}).then(function(bl){return (bl.type||'').split(';')[0]===wantType?bl:new Blob([bl],{type:wantType})})}
 function pickAnn(it,restore){
   mmsg('');
+  if(isLocked(it)){ mmsg(lockMsg(it)); return; }
   /* a clicked announcer card always shows its own 16:9 preview right away; a playing generated video is paused, not cleared */
   showView('model');
   var useLoop=!!it.loop;
@@ -719,6 +873,7 @@ function pickLib(x){
   }).catch(function(){ mmsg(T('라이브러리 사진을 불러오지 못했습니다. 다른 사진을 골라 주세요.','Could not load that library photo. Try another one.')); });
 }
 function setSel(blob,name,kind,label,libId,preset){
+  if(preset&&isLocked(preset)){ mmsg(lockMsg(preset)); return; }
   sel={blob:blob,name:name,kind:kind,label:label||name,libId:libId||'',presetId:preset?preset.id:'',generated:!!(preset&&preset.origin==='ai-generated'),gestures:(preset&&kind==='video'&&preset.gestures)?preset.gestures:null};
   var pv=$('mtl-pv'); pv.innerHTML=''; var u=URL.createObjectURL(blob);
   var med;
@@ -736,7 +891,7 @@ function setSel(blob,name,kind,label,libId,preset){
   showView('model');
   $('mtl-picked').hidden=false;
   $('mtl-fps').disabled=(kind==='video');
-  if(preset){ $('mtl-rights').checked=true; rightsAuto=true; }
+  if(preset&&!isLocked(preset)){ $('mtl-rights').checked=true; rightsAuto=true; }
   else if(rightsAuto){ $('mtl-rights').checked=false; rightsAuto=false; }
   syncNeed();
   mmsg('');
@@ -813,6 +968,7 @@ function syncPreview(){
     bs[i].setAttribute('aria-pressed', on?'true':'false');
     bs[i].setAttribute('aria-label', (on?T('정지: ','Stop: '):T('미리듣기: ','Preview: '))+(v?L(v.name):id));
   }
+  if(typeof avSyncVoice==='function') avSyncVoice();
 }
 function stopPreview(){ var a=$('mtl-pv-audio'); if(a){ try{a.pause()}catch(e){} } if(pvId!==null){ pvId=null; syncPreview(); } }
 function previewFail(){ if(pvId!==null){ pvId=null; syncPreview(); } mmsg(T('샘플 음성을 재생하지 못했습니다. 잠시 뒤 다시 시도해 주세요.','Could not play the sample voice. Please try again.')); }
