@@ -1391,6 +1391,9 @@ $('mtl-save').onclick=function(){
 tab('lib'); aTab('tts'); syncNeed();
 (function(){ var bm=$('mtl-view-model'), bv=$('mtl-view-video'); if(bm) bm.onclick=function(){ showView('model'); }; if(bv) bv.onclick=function(){ if(!bv.disabled) showView('video'); }; })();
 /* result-panel announcer preview: click the video for picture-in-picture (PiP) */
+/* the silent announcer loops must keep looping on phones (some Android builds stop after one pass): muted + inline + loop, and restart on end */
+(function(){ ['mtl-av-vid','mtl-anpv-v'].forEach(function(id){ var v=$(id); if(!v) return; v.loop=true; v.muted=true; v.defaultMuted=true; v.playsInline=true; v.setAttribute('playsinline',''); v.setAttribute('muted','');
+  v.addEventListener('ended',function(){ try{ v.currentTime=0; var p=v.play(); if(p&&p.catch) p.catch(function(){}); }catch(_e){} }); }); })();
 (function(){ var av=$('mtl-anpv-v'); if(!av) return; av.title=T('눌러서 작은 창으로 띄우기 (PiP)','Click for picture-in-picture (PiP)'); av.style.cursor='pointer'; av.onclick=function(){ if(document.pictureInPictureElement){ document.exitPictureInPicture().catch(function(){}); } else if(av.requestPictureInPicture){ av.requestPictureInPicture().catch(function(){ var pr=av.play(); if(pr&&pr.catch) pr.catch(function(){}); }); } }; })();
 syncView();
 histLoad();
