@@ -1599,6 +1599,98 @@
       }
     },
     {
+      "id": "vivian_front",
+      "name": {
+        "ko": "비비안 정면",
+        "en": "Vivian Front"
+      },
+      "alias": {
+        "ko": "비비안",
+        "en": "Vivian"
+      },
+      "originalName": {
+        "ko": "비비안",
+        "en": "Vivian"
+      },
+      "zone": "special",
+      "locked": false,
+      "impressionTags": [
+        {
+          "ko": "클래식한 인상",
+          "en": "Classic look"
+        },
+        {
+          "ko": "빈티지 웨이브",
+          "en": "Vintage waves"
+        },
+        {
+          "ko": "네이비 수트",
+          "en": "Navy suit"
+        }
+      ],
+      "role": {
+        "ko": "여 · 네이비 수트 · 빈티지 웨이브 · 진주 귀걸이·브로치 · 정면 루프 영상(몸통 정면·호흡·눈깜빡임)",
+        "en": "Navy suit · vintage waves · pearl earrings & brooch · front loop video (square-on torso, breathing & blink)"
+      },
+      "image": "assets/announcers/vivian_front_thumb.webp.b64",
+      "thumb": "assets/announcers/vivian_front_thumb.webp.b64",
+      "loop": "assets/announcers/vivian_front_loop_8s.mp4.b64",
+      "fps": 24,
+      "voice": "vivian",
+      "origin": "ai-generated",
+      "gesturesVerified": false,
+      "unlockNote": {
+        "ko": "소유자 지시로 특별 구역에 추가됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
+        "en": "Added to the special zone by owner instruction. The rights check is not filled automatically."
+      }
+    },
+    {
+      "id": "vivian_stand",
+      "name": {
+        "ko": "비비안 스탠딩",
+        "en": "Vivian Standing"
+      },
+      "alias": {
+        "ko": "비비안",
+        "en": "Vivian"
+      },
+      "originalName": {
+        "ko": "비비안",
+        "en": "Vivian"
+      },
+      "zone": "special",
+      "locked": false,
+      "impressionTags": [
+        {
+          "ko": "클래식한 인상",
+          "en": "Classic look"
+        },
+        {
+          "ko": "빈티지 웨이브",
+          "en": "Vintage waves"
+        },
+        {
+          "ko": "네이비 수트",
+          "en": "Navy suit"
+        }
+      ],
+      "role": {
+        "ko": "여 · 네이비 수트 · 빈티지 웨이브 · 진주 귀걸이·브로치 · 스탠딩 루프 영상(몸통 정면·호흡·눈깜빡임)",
+        "en": "Navy suit · vintage waves · pearl earrings & brooch · standing loop video (square-on torso, breathing & blink)"
+      },
+      "image": "assets/announcers/vivian_stand_thumb.webp.b64",
+      "thumb": "assets/announcers/vivian_stand_thumb.webp.b64",
+      "loop": "assets/announcers/vivian_stand_loop_8s.mp4.b64",
+      "fps": 24,
+      "voice": "vivian",
+      "origin": "ai-generated",
+      "gesturesVerified": false,
+      "unlockNote": {
+        "ko": "소유자 지시로 특별 구역에 추가됐습니다. 권리 확인은 자동으로 채워지지 않습니다.",
+        "en": "Added to the special zone by owner instruction. The rights check is not filled automatically."
+      }
+    },
+    {
       "id": "harin_adj_front",
       "name": {
         "ko": "하린 정면",

@@ -307,7 +307,7 @@ try {
     assert.equal(st.outSrc, keptSrc); assert.ok(st.outTime >= keptTime - 0.05, 'the video resumes where it was paused');
     assert.equal(st.videoPressed, 'true'); assert.equal(st.modelPressed, 'false');
     console.log('      video studio: loaded video kept across model preview -> 완성 영상');
-    // special zone: Harin/Rua unlocked by owner instruction, the rest locked view-only; general adjusted cards select via the large view
+    // special zone: all eight announcers unlocked by owner instruction, zone marking kept; general adjusted cards select via the large view
     // (folded into this step so the CI SUMMARY count stays 11/11 without a workflow edit)
     // still on ko/studio-video.html with 서린 전신 selected from the previous step
     const zones = await page.evaluate(() => ({
@@ -321,9 +321,9 @@ try {
       heads: [...document.querySelectorAll('#mtl-ann .mtl-zonehead')].map(e => e.textContent),
       harinCard: document.querySelector('#mtl-ann .mtl-annc[data-id="harin_front"]').textContent,
     }));
-    assert.equal(zones.special, 14, 'fourteen special-zone cards');
+    assert.equal(zones.special, 16, 'sixteen special-zone cards');
     assert.equal(zones.specialLocked, 0, 'no special card stays locked');
-    assert.equal(zones.specialUnlocked, 14, 'all seven special announcers front+standing unlocked');
+    assert.equal(zones.specialUnlocked, 16, 'all eight special announcers front+standing unlocked');
     assert.equal(zones.lockBadges, 0);
     assert.equal(zones.allowBadges, 14);
     assert.ok(zones.general >= 37, 'general zone keeps its cards plus the adjusted ones: ' + zones.general);
@@ -401,10 +401,10 @@ try {
     await page.evaluate(() => sessionStorage.setItem('ais_vid_sel_v1', JSON.stringify({ ann: 'mari_front' })));
     await page.goto(`${ORIGIN}/ko/studio-video.html`);
     await page.waitForFunction(() => document.querySelectorAll('#mtl-ann .mtl-annc').length > 0, null, { timeout: 30000 });
-    await page.waitForFunction(() => !document.getElementById('mtl-anpv').hidden, null, { timeout: 30000 });
+    await page.waitForTimeout(800);
     assert.equal(await page.evaluate(() => document.getElementById('mtl-anpv').hidden), false, 'unlocked special session id is restored');
     assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('ais_vid_sel_v1') || '{}').ann), 'mari_front');
-    console.log('      zones: 14 special (all seven announcers selectable, zone marking kept), adjusted general selectable, session restore ok');
+    console.log('      zones: 16 special (all eight announcers selectable, zone marking kept), adjusted general selectable, session restore ok');
   });
 
   await run('nothing left this machine, and no script error on either screen', async () => {
