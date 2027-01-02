@@ -23,7 +23,8 @@
 /* rights checkbox: reuse the site's existing rt-need shake + rtGlow pulse (assets/style.css), warning colour while unchecked */
 #lipsync label.mtl-rt{border-radius:10px;padding:6px 8px;margin:4px 0 8px;transition:background .15s,color .15s}#lipsync label.mtl-rt.mtl-need{outline:2px solid #c2410c;outline-offset:3px;background:var(--warn-bg);color:var(--warn);font-weight:700;animation:rtShake .5s ease 2,rtGlow 1.6s ease infinite}#lipsync label.mtl-rt.mtl-need input{accent-color:#c2410c;width:18px;height:18px}#lipsync label.mtl-rt.mtl-need::after{content:attr(data-need);margin-left:4px;font-weight:800;color:#c2410c;white-space:nowrap}
 /* announcer zones: general / special(locked) sections, impression-tag chips, large-view modal */
-#lipsync .mtl-annfilter{display:flex;flex-wrap:wrap;gap:6px;margin:8px 2px 6px}#lipsync .mtl-annfilter .chip{padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--muted);font:inherit;font-size:12px;font-weight:700;cursor:pointer}#lipsync .mtl-annfilter .chip[aria-pressed="true"]{background:var(--violet);color:#fff;border-color:var(--violet)}#lipsync .mtl-annfilter .mtl-fsep{width:1px;background:var(--line);margin:2px 2px}
+#lipsync .mtl-annfilter{display:flex;flex-wrap:wrap;gap:6px;margin:8px 2px 6px}#lipsync .mtl-annfilter .chip{padding:5px 11px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--muted);font:inherit;font-size:12px;font-weight:700;cursor:pointer}#lipsync .mtl-annfilter .chip[aria-pressed="true"]{background:var(--violet);color:#fff;border-color:var(--violet)}#lipsync .mtl-annfilter .mtl-fsep{flex-basis:100%;width:auto;height:0;background:none;margin:0}
+@media(max-width:480px){#lipsync .mtl-annfilter{gap:5px}#lipsync .mtl-annfilter .chip{padding:5px 9px}}
 #lipsync .mtl-zonehead{grid-column:1/-1;display:flex;align-items:center;gap:6px;margin:8px 2px 0;font-size:12.5px;font-weight:800;color:var(--ink)}
 #lipsync .mtl-zonehead:first-child{margin-top:0}
 #lipsync .mtl-zonehead i{font-style:normal;font-size:10.5px;font-weight:700;color:var(--muted)}
@@ -1390,6 +1391,9 @@ $('mtl-save').onclick=function(){
 tab('lib'); aTab('tts'); syncNeed();
 (function(){ var bm=$('mtl-view-model'), bv=$('mtl-view-video'); if(bm) bm.onclick=function(){ showView('model'); }; if(bv) bv.onclick=function(){ if(!bv.disabled) showView('video'); }; })();
 /* result-panel announcer preview: click the video for picture-in-picture (PiP) */
+/* the silent announcer loops must keep looping on phones (some Android builds stop after one pass): muted + inline + loop, and restart on end */
+(function(){ ['mtl-av-vid','mtl-anpv-v'].forEach(function(id){ var v=$(id); if(!v) return; v.loop=true; v.muted=true; v.defaultMuted=true; v.playsInline=true; v.setAttribute('playsinline',''); v.setAttribute('muted','');
+  v.addEventListener('ended',function(){ try{ v.currentTime=0; var p=v.play(); if(p&&p.catch) p.catch(function(){}); }catch(_e){} }); }); })();
 (function(){ var av=$('mtl-anpv-v'); if(!av) return; av.title=T('눌러서 작은 창으로 띄우기 (PiP)','Click for picture-in-picture (PiP)'); av.style.cursor='pointer'; av.onclick=function(){ if(document.pictureInPictureElement){ document.exitPictureInPicture().catch(function(){}); } else if(av.requestPictureInPicture){ av.requestPictureInPicture().catch(function(){ var pr=av.play(); if(pr&&pr.catch) pr.catch(function(){}); }); } }; })();
 syncView();
 histLoad();
