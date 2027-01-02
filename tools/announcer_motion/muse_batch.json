@@ -1,0 +1,79 @@
+{
+ "tool": "Muse Video (muse-video-2.0-par), Muse 에이전트 내장 도구 media.generate_video",
+ "spec": {
+  "duration_s": 8,
+  "fps": 24,
+  "audio": false,
+  "aspect": "16:9 (시작 사진과 같음)",
+  "final": "1280x720 H.264 무음, ingest.py가 맞춤"
+ },
+ "start_stills": "tools/announcer_motion/extract_stills.py 로 현재 루프 첫 프레임에서 뽑음: work/muse_batch/stills/<card>.png",
+ "outputs": "Muse 결과를 work/muse_batch/raw/<card>.mp4 로 저장 -> ingest.py",
+ "prompt_ko": "첨부한 시작 사진을 첫 프레임으로 8초 무음 영상을 만들어 줘. 같은 인물·얼굴·머리·의상·배경·구도·조명을 그대로 유지하고, 출력 화면 비율은 시작 사진과 같은 16:9 가로로 해 줘. 카메라는 완전히 고정하고 줌·패닝 없이, 배경은 움직이지 않게 해 줘. 뉴스 앵커가 방송 직전 카메라를 보며 대기하는 모습처럼 8초 내내 끊김 없이 자연스럽게 살아 있어야 해: 가슴과 어깨가 보이게 천천히 숨쉬기, 눈은 자연스럽게 2~3번 깜빡이기, 고개는 아주 작게 끄덕이거나 살짝 기울였다가 돌아오기, 몸통은 미세하게만 흔들리기. 사진처럼 멈춰 있는 구간이 없어야 해. 입은 다문 채 옅은 미소를 유지하고 말하지 않아. 손은 처음 위치(책상 위에 모은 자세, 서 있으면 몸 앞에 모은 자세) 그대로 두고, 손을 들거나 턱을 괴거나 박수치거나 손짓하지 마. 고개를 크게 돌리거나 흔들지 마. 시선은 계속 정면 카메라. 마지막 프레임은 첫 프레임과 같은 자세로 돌아와 루프가 이어지게 해 줘. 얼굴 점·잡티·왜곡·글자·로고를 새로 만들지 마.",
+ "excluded": {
+  "harin/rua (지수·카리나) 특별 구역": "실존 인물 닮은 얼굴이라 생성하지 않음",
+  "mari/thea/adele/vivian/vivian_cream 특별 구역": "Lee 지시로 영상 유지",
+  "cg12_jeongyunhee_front (하연 정면)": "파일 이름상 실존 배우(정윤희) 닮은 얼굴이라 생성하지 않음"
+ },
+ "batches": [
+  {
+   "batch": 0,
+   "note": "시범. 이 1개가 승인되기 전에는 나머지를 만들지 않는다.",
+   "cards": [
+    "harin_adj_front"
+   ]
+  },
+  {
+   "batch": 1,
+   "cards": [
+    "harin_adj_stand",
+    "rua_adj_front",
+    "rua_adj_stand",
+    "mari_adj_front",
+    "mari_adj_stand",
+    "thea_adj_front"
+   ]
+  },
+  {
+   "batch": 2,
+   "cards": [
+    "thea_adj_stand",
+    "adele_adj_front",
+    "adele_adj_stand",
+    "sera_adj_front",
+    "sera_adj_stand",
+    "ria_adj_front"
+   ]
+  },
+  {
+   "batch": 3,
+   "cards": [
+    "ria_adj_stand",
+    "chaewon_front",
+    "chaewon_stand",
+    "soyul_front",
+    "soyul_stand",
+    "nayeon_front"
+   ]
+  },
+  {
+   "batch": 4,
+   "cards": [
+    "nayeon_stand",
+    "jia_front",
+    "jia_stand",
+    "sofia_front",
+    "sofia_stand",
+    "sera_front"
+   ]
+  },
+  {
+   "batch": 5,
+   "cards": [
+    "sera_stand",
+    "ria_front",
+    "ria_stand"
+   ]
+  }
+ ]
+}
