@@ -1041,7 +1041,7 @@ def _manifest():
 
 def test_announcer_manifest_has_the_presets_and_real_light_assets(service):
     items = _manifest()
-    assert [x["id"] for x in items] == ["seoa_3d", "seoa", "cg17", "cg17_front", "cg10", "cg10_front", "cg12", "cg12_front", "cg13", "cg13_front", "cg14", "cg14_front", "cg4", "doyun", "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full", "chaewon_front", "chaewon_stand", "soyul_front", "soyul_stand", "nayeon_front", "nayeon_stand", "jia_front", "jia_stand", "sofia_front", "sofia_stand"]
+    assert [x["id"] for x in items] == ["seoa_3d", "seoa", "cg17", "cg17_front", "cg10", "cg10_front", "cg12", "cg12_front", "cg13", "cg13_front", "cg14", "cg14_front", "cg4", "doyun", "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full", "chaewon_front", "chaewon_stand", "soyul_front", "soyul_stand", "nayeon_front", "nayeon_stand", "jia_front", "jia_stand", "sofia_front", "sofia_stand", "harin_front", "harin_stand", "rua_front", "rua_stand", "mari_front", "mari_stand", "thea_front", "thea_stand", "adele_front", "adele_stand", "sera_front", "sera_stand", "ria_front", "ria_stand"]
     names = {x["id"]: (x["name"]["ko"], x["name"]["en"]) for x in items}
     assert names["seoa_3d"] == ("서아 3D", "Seoa 3D") and names["seoa"] == ("서아", "Seoa")
     assert names["cg17"][0] == "다인" and names["cg10"][0] == "유진" and names["cg12"][0] == "하연"
@@ -1056,10 +1056,17 @@ def test_announcer_manifest_has_the_presets_and_real_light_assets(service):
     assert names["nayeon_front"] == ("나연 정면", "Nayeon Front") and names["nayeon_stand"] == ("나연 스탠딩", "Nayeon Standing")
     assert names["jia_front"] == ("지아 정면", "Jia Front") and names["jia_stand"] == ("지아 스탠딩", "Jia Standing")
     assert names["sofia_front"] == ("소피아 정면", "Sofia Front") and names["sofia_stand"] == ("소피아 스탠딩", "Sofia Standing")
+    assert names["harin_front"] == ("하린 정면", "Harin Front") and names["harin_stand"] == ("하린 스탠딩", "Harin Standing")
+    assert names["rua_front"] == ("루아 정면", "Rua Front") and names["rua_stand"] == ("루아 스탠딩", "Rua Standing")
+    assert names["mari_front"] == ("마리 정면", "Mari Front") and names["mari_stand"] == ("마리 스탠딩", "Mari Standing")
+    assert names["thea_front"] == ("테아 정면", "Thea Front") and names["thea_stand"] == ("테아 스탠딩", "Thea Standing")
+    assert names["adele_front"] == ("아델 정면", "Adele Front") and names["adele_stand"] == ("아델 스탠딩", "Adele Standing")
+    assert names["sera_front"] == ("세라 정면", "Sera Front") and names["sera_stand"] == ("세라 스탠딩", "Sera Standing")
+    assert names["ria_front"] == ("리아 정면", "Ria Front") and names["ria_stand"] == ("리아 스탠딩", "Ria Standing")
     assert names["cg12_front"][0] == "하연 정면" and names["cg13_front"][0] == "단아 정면" and names["cg14_front"][0] == "유림 정면"
-    # twenty-eight loop-video cards (the eighteen below plus Chaewon/Soyul/Nayeon/Jia/Sofia x frontal/standing) (3D Seoa + five cg announcers + their five frontal variants + the Doyun loop + 4 OTS/standing loops + 2 full-body weather-anchor loops); seoa / cg4 stay still photos
+    # forty-two loop-video cards (the eighteen below plus Chaewon/Soyul/Nayeon/Jia/Sofia/Harin/Rua/Mari/Thea/Adele/Sera/Ria x frontal/standing) (3D Seoa + five cg announcers + their five frontal variants + the Doyun loop + 4 OTS/standing loops + 2 full-body weather-anchor loops); seoa / cg4 stay still photos
     loops = [x["id"] for x in items if x.get("loop")]
-    assert loops == ["seoa_3d", "cg17", "cg17_front", "cg10", "cg10_front", "cg12", "cg12_front", "cg13", "cg13_front", "cg14", "cg14_front", "doyun", "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full", "chaewon_front", "chaewon_stand", "soyul_front", "soyul_stand", "nayeon_front", "nayeon_stand", "jia_front", "jia_stand", "sofia_front", "sofia_stand"]
+    assert loops == ["seoa_3d", "cg17", "cg17_front", "cg10", "cg10_front", "cg12", "cg12_front", "cg13", "cg13_front", "cg14", "cg14_front", "doyun", "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full", "chaewon_front", "chaewon_stand", "soyul_front", "soyul_stand", "nayeon_front", "nayeon_stand", "jia_front", "jia_stand", "sofia_front", "sofia_stand", "harin_front", "harin_stand", "rua_front", "rua_stand", "mari_front", "mari_stand", "thea_front", "thea_stand", "adele_front", "adele_stand", "sera_front", "sera_stand", "ria_front", "ria_stand"]
     loop = next(x for x in items if x["id"] == "seoa_3d")
     assert loop["loop"].endswith(".mp4") and loop["image"].endswith(".webp") and loop["fps"] == 24
     lp = SITE / loop["loop"]
@@ -1744,7 +1751,7 @@ def test_mtl_script_is_identical_in_both_languages():
 
 # --- video studio polish (2026-12-27): top tabs, hidden tilted cards, opt-in fox guide, calm resting-hands frontal loops ----------
 
-VISIBLE_ANNOUNCERS = ["seoa_3d", "cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front", "doyun", "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full", "chaewon_front", "chaewon_stand", "soyul_front", "soyul_stand", "nayeon_front", "nayeon_stand", "jia_front", "jia_stand", "sofia_front", "sofia_stand"]
+VISIBLE_ANNOUNCERS = ["seoa_3d", "cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front", "doyun", "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full", "chaewon_front", "chaewon_stand", "soyul_front", "soyul_stand", "nayeon_front", "nayeon_stand", "jia_front", "jia_stand", "sofia_front", "sofia_stand", "harin_front", "harin_stand", "rua_front", "rua_stand", "mari_front", "mari_stand", "thea_front", "thea_stand", "adele_front", "adele_stand", "sera_front", "sera_stand", "ria_front", "ria_stand"]
 HIDDEN_ANNOUNCERS = ["seoa", "cg17", "cg10", "cg12", "cg13", "cg14", "cg4"]
 
 
@@ -1762,7 +1769,7 @@ def test_announcer_manifest_hides_tilted_nonfrontal_cards():
     assert [x["id"] for x in items if x.get("loop") and not x.get("hidden")] == [
         "seoa_3d", "cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front", "doyun",
         "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full",
-        "chaewon_front", "chaewon_stand", "soyul_front", "soyul_stand", "nayeon_front", "nayeon_stand", "jia_front", "jia_stand", "sofia_front", "sofia_stand"]
+        "chaewon_front", "chaewon_stand", "soyul_front", "soyul_stand", "nayeon_front", "nayeon_stand", "jia_front", "jia_stand", "sofia_front", "sofia_stand", "harin_front", "harin_stand", "rua_front", "rua_stand", "mari_front", "mari_stand", "thea_front", "thea_stand", "adele_front", "adele_stand", "sera_front", "sera_stand", "ria_front", "ria_stand"]
     # the static seoa photo stays in the manifest (file and still reference untouched) but is hidden, and stays a still photo
     assert by_id["seoa"]["hidden"] is True and by_id["seoa"]["loop"] is None
     assert by_id["seoa"]["image"] == "assets/announcers/seoa_studio_closed_mouth_16x9.webp"
