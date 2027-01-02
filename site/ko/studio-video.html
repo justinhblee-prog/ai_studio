@@ -684,9 +684,10 @@ function thumbUrl(it){
 function isLocked(it){ return !it || (it.zone!=='general' && it.zone!=='special') || it.locked===true; }
 /* owner's AI lock (2027-01-03): announcers the owner locks here are not used by AI / automatic production (NEXUS etc.).
    Picking by hand on this page still works, for the owner and everyone else. The list lives on the engine server;
-   only the owner's token (engine panel) can change it, and the switch shows only for that token. */
+   only the owner's token (engine panel) can change it, and the switch shows only for that token.
+   The server address comes from the engine panel (ais_engine_conn); with none saved, no badge or switch is shown. */
 var AI_LOCKS={}, aiLockEdit=false, aiLockBusy=false;
-function aiConn(){ var c=null; try{c=JSON.parse(localStorage.getItem('ais_engine_conn')||'null')}catch(e){} var base=(c&&c.base)?String(c.base).replace(/\/+$/,''):'https://ai-studio-api.onrender.com'; if(!/^https:\/\/[^\s\/]+$/.test(base)&&!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) base=''; return {base:base,token:(c&&c.token)||''}; }
+function aiConn(){ var c=null; try{c=JSON.parse(localStorage.getItem('ais_engine_conn')||'null')}catch(e){} var lc=window.AIS_LIVE_CONFIG||{}; var base=String((c&&c.base)||lc.base||'').replace(/\/+$/,''); if(!/^https:\/\/[^\s\/]+$/.test(base)&&!/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(base)) base=''; return {base:base,token:(c&&c.token)||(typeof lc.token==='string'?lc.token:'')}; }
 function isAiLocked(it){ return !!(it&&(AI_LOCKS[it.id]||it.aiLocked===true)); }
 function avSyncAiLock(){
   var box=$('mtl-av-ailock'); if(!box||!avIt) return;
