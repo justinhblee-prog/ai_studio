@@ -1041,7 +1041,7 @@ def _manifest():
 
 def test_announcer_manifest_has_the_presets_and_real_light_assets(service):
     items = _manifest()
-    assert [x["id"] for x in items] == ["seoa_3d", "seoa", "cg17", "cg17_front", "cg10", "cg10_front", "cg12", "cg12_front", "cg13", "cg13_front", "cg14", "cg14_front", "cg4", "doyun", "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full"]
+    assert [x["id"] for x in items] == ["seoa_3d", "seoa", "cg17", "cg17_front", "cg10", "cg10_front", "cg12", "cg12_front", "cg13", "cg13_front", "cg14", "cg14_front", "cg4", "doyun", "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full", "chaewon_front", "chaewon_stand", "soyul_front", "soyul_stand", "nayeon_front", "nayeon_stand", "jia_front", "jia_stand"]
     names = {x["id"]: (x["name"]["ko"], x["name"]["en"]) for x in items}
     assert names["seoa_3d"] == ("서아 3D", "Seoa 3D") and names["seoa"] == ("서아", "Seoa")
     assert names["cg17"][0] == "다인" and names["cg10"][0] == "유진" and names["cg12"][0] == "하연"
@@ -1051,10 +1051,14 @@ def test_announcer_manifest_has_the_presets_and_real_light_assets(service):
     assert names["cg10_ots"] == ("유진 OTS", "Yujin OTS") and names["seorin_ots"] == ("서린 OTS", "Seorin OTS")
     assert names["cg10_stand"] == ("유진 스탠딩", "Yujin Standing") and names["seorin_stand"] == ("서린 스탠딩", "Seorin Standing")
     assert names["cg10_full"] == ("유진 전신", "Yujin Full") and names["seorin_full"] == ("서린 전신", "Seorin Full")
+    assert names["chaewon_front"] == ("채원 정면", "Chaewon Front") and names["chaewon_stand"] == ("채원 스탠딩", "Chaewon Standing")
+    assert names["soyul_front"] == ("소율 정면", "Soyul Front") and names["soyul_stand"] == ("소율 스탠딩", "Soyul Standing")
+    assert names["nayeon_front"] == ("나연 정면", "Nayeon Front") and names["nayeon_stand"] == ("나연 스탠딩", "Nayeon Standing")
+    assert names["jia_front"] == ("지아 정면", "Jia Front") and names["jia_stand"] == ("지아 스탠딩", "Jia Standing")
     assert names["cg12_front"][0] == "하연 정면" and names["cg13_front"][0] == "단아 정면" and names["cg14_front"][0] == "유림 정면"
-    # eighteen loop-video cards (3D Seoa + five cg announcers + their five frontal variants + the Doyun loop + 4 OTS/standing loops + 2 full-body weather-anchor loops); seoa / cg4 stay still photos
+    # twenty-six loop-video cards (the eighteen below plus four new announcers x frontal/standing) (3D Seoa + five cg announcers + their five frontal variants + the Doyun loop + 4 OTS/standing loops + 2 full-body weather-anchor loops); seoa / cg4 stay still photos
     loops = [x["id"] for x in items if x.get("loop")]
-    assert loops == ["seoa_3d", "cg17", "cg17_front", "cg10", "cg10_front", "cg12", "cg12_front", "cg13", "cg13_front", "cg14", "cg14_front", "doyun", "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full"]
+    assert loops == ["seoa_3d", "cg17", "cg17_front", "cg10", "cg10_front", "cg12", "cg12_front", "cg13", "cg13_front", "cg14", "cg14_front", "doyun", "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full", "chaewon_front", "chaewon_stand", "soyul_front", "soyul_stand", "nayeon_front", "nayeon_stand", "jia_front", "jia_stand"]
     loop = next(x for x in items if x["id"] == "seoa_3d")
     assert loop["loop"].endswith(".mp4") and loop["image"].endswith(".webp") and loop["fps"] == 24
     lp = SITE / loop["loop"]
@@ -1739,7 +1743,7 @@ def test_mtl_script_is_identical_in_both_languages():
 
 # --- video studio polish (2026-12-27): top tabs, hidden tilted cards, opt-in fox guide, calm resting-hands frontal loops ----------
 
-VISIBLE_ANNOUNCERS = ["seoa_3d", "cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front", "doyun", "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full"]
+VISIBLE_ANNOUNCERS = ["seoa_3d", "cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front", "doyun", "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full", "chaewon_front", "chaewon_stand", "soyul_front", "soyul_stand", "nayeon_front", "nayeon_stand", "jia_front", "jia_stand"]
 HIDDEN_ANNOUNCERS = ["seoa", "cg17", "cg10", "cg12", "cg13", "cg14", "cg4"]
 
 
@@ -1756,7 +1760,8 @@ def test_announcer_manifest_hides_tilted_nonfrontal_cards():
     # the visible loop cards are exactly the five frontal ones + Seoa 3D + the Doyun loop card + the 4 OTS/standing loop cards + the 2 full-body weather-anchor loop cards
     assert [x["id"] for x in items if x.get("loop") and not x.get("hidden")] == [
         "seoa_3d", "cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front", "doyun",
-        "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full"]
+        "cg10_ots", "seorin_ots", "cg10_stand", "seorin_stand", "cg10_full", "seorin_full",
+        "chaewon_front", "chaewon_stand", "soyul_front", "soyul_stand", "nayeon_front", "nayeon_stand", "jia_front", "jia_stand"]
     # the static seoa photo stays in the manifest (file and still reference untouched) but is hidden, and stays a still photo
     assert by_id["seoa"]["hidden"] is True and by_id["seoa"]["loop"] is None
     assert by_id["seoa"]["image"] == "assets/announcers/seoa_studio_closed_mouth_16x9.webp"
@@ -1850,15 +1855,20 @@ def test_front_loops_full_studio_16x9_breathe_blink_with_steady_head_and_hands()
     if ff is None or fp is None:
         pytest.skip("ffmpeg/ffprobe is not installed on this machine")
     cards = [x for x in _manifest() if x["id"].endswith("_front")]
-    assert [c["id"] for c in cards] == ["cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front"]
+    assert [c["id"] for c in cards] == ["cg17_front", "cg10_front", "cg12_front", "cg13_front", "cg14_front", "chaewon_front", "soyul_front", "nayeon_front", "jia_front"]
     # gray 160x90 bands (1/8 scale of 1280x720): both eyes, hair crown (head), chest, lower face (nose/cheeks/mouth/chin), both hands
     bands = {
         "cg17_front": dict(eye=(22, 27, 72, 87), head=(10, 18, 68, 88), chest=(52, 64, 68, 92), mouth=(30, 34, 74, 86), hands=(77, 85, 71, 91)),
-        "cg10_front": dict(eye=(16, 22, 71, 87), head=(5, 13, 70, 88), chest=(45, 60, 68, 92), mouth=(26, 30, 75, 85), hands=(77, 86, 61, 95)),
-        "cg12_front": dict(eye=(22, 27, 72, 87), head=(9, 18, 70, 92), chest=(52, 64, 72, 92), mouth=(29, 33, 74, 87), hands=(79, 86, 67, 87)),
+        "cg10_front": dict(eye=(16, 21, 72, 85), head=(4, 13, 70, 88), chest=(45, 58, 68, 92), mouth=(26, 30, 74, 85), hands=(77, 86, 68, 92)),  # 2027-01-02 remade square-on still, bands re-measured
+        "cg12_front": dict(eye=(22, 26, 73, 86), head=(8, 18, 70, 90), chest=(52, 64, 68, 92), mouth=(32, 36, 74, 86), hands=(77, 85, 68, 92)),  # 2027-01-02 remade square-on still, bands re-measured
         "cg13_front": dict(eye=(21, 27, 74, 90), head=(9, 17, 70, 92), chest=(45, 60, 68, 92), mouth=(32, 35, 75, 86), hands=(76, 86, 67, 95)),
         # 2026-12-29: 유림 정면 루프를 정면 5인 평균 높이(정수리·눈·어깨·책상/손)에 맞춰 재구도 → 밴드를 새 구도에서 재측정
         "cg14_front": dict(eye=(20, 25, 75, 89), head=(6, 15, 75, 90), chest=(52, 65, 68, 90), mouth=(29, 33, 76, 86), hands=(76, 84, 66, 95)),
+        # 2027-01-02: four new announcers (seated frontal cards), bands measured on their stills
+        "chaewon_front": dict(eye=(20, 24, 72, 86), head=(6, 16, 70, 88), chest=(50, 62, 68, 92), mouth=(30, 34, 74, 86), hands=(76, 84, 68, 92)),
+        "soyul_front": dict(eye=(20, 24, 72, 87), head=(6, 16, 72, 90), chest=(50, 62, 68, 92), mouth=(30, 34, 74, 87), hands=(76, 84, 68, 92)),
+        "nayeon_front": dict(eye=(22, 26, 73, 86), head=(8, 18, 70, 90), chest=(52, 64, 68, 92), mouth=(32, 36, 74, 86), hands=(76, 84, 68, 92)),
+        "jia_front": dict(eye=(20, 25, 73, 85), head=(6, 16, 70, 88), chest=(50, 62, 68, 92), mouth=(30, 34, 74, 85), hands=(76, 84, 68, 92)),
     }
     blink_frames = set(list(range(45, 52)) + list(range(141, 148)))
     W, H = 160, 90
@@ -1917,6 +1927,54 @@ def test_front_loops_full_studio_16x9_breathe_blink_with_steady_head_and_hands()
         assert max(mad(hands(frames[i]), hands(frames[i - 1])) for i in range(1, 192)) < 1.0, card["id"]
         assert max(mad(bg(frames[i]), bg(frames[0])) for i in range(192)) < 1.5, card["id"]
 
+
+
+def test_new_announcer_standing_loops_breathe_and_blink_square_on():
+    """2027-01-02: Chaewon/Soyul/Nayeon/Jia standing cards are square-on frontal 1280x720 24fps 8s silent loops
+    (96-frame ping-pong x2, start=end neutral) with chest-breathing warp and two masked blinks, no gesture clips."""
+    import shutil
+    import subprocess
+    import tempfile
+    ff, fp = shutil.which("ffmpeg"), shutil.which("ffprobe")
+    if ff is None or fp is None:
+        pytest.skip("ffmpeg/ffprobe is not installed on this machine")
+    bands = {
+        "chaewon_stand": dict(eye=(16, 20, 75, 85), chest=(38, 50, 68, 92)),
+        "soyul_stand": dict(eye=(17, 21, 74, 86), chest=(40, 52, 68, 92)),
+        "nayeon_stand": dict(eye=(19, 23, 74, 85), chest=(42, 54, 68, 92)),
+        "jia_stand": dict(eye=(18, 22, 74, 84), chest=(40, 52, 68, 92)),
+    }
+    by_id = {x["id"]: x for x in _manifest()}
+    W, H = 160, 90
+    for cid, b in bands.items():
+        card = by_id[cid]
+        assert "gestures" not in card and card["gesturesVerified"] is False, cid
+        raw = base64.b64decode((SITE / card["loop"]).read_text(encoding="ascii"))
+        assert 100_000 < len(raw) < 2_000_000 and raw[4:8] == b"ftyp", cid
+        with tempfile.TemporaryDirectory() as td:
+            path = Path(td) / "loop.mp4"; path.write_bytes(raw)
+            probe = json.loads(subprocess.run(
+                [fp, "-v", "error", "-show_entries", "stream=codec_type,width,height,r_frame_rate,nb_frames,pix_fmt", "-of", "json", str(path)],
+                capture_output=True, text=True, timeout=60).stdout)
+            assert len(probe["streams"]) == 1, cid  # silent: video stream only
+            st = probe["streams"][0]
+            assert (st["width"], st["height"], st["pix_fmt"], st["r_frame_rate"], int(st["nb_frames"])) == (1280, 720, "yuv420p", "24/1", 192), cid
+            y = subprocess.run([ff, "-v", "error", "-i", str(path), "-vf", "scale=%d:%d" % (W, H), "-f", "rawvideo", "-pix_fmt", "gray", "-"],
+                               capture_output=True, timeout=120).stdout
+        frames = [y[i * W * H:(i + 1) * W * H] for i in range(len(y) // (W * H))]
+        assert len(frames) == 192, cid
+        mad = lambda a, b2: sum(abs(x - z) for x, z in zip(a, b2)) / float(len(a))
+        band = lambda f, box: b"".join(f[row * W + box[2]:row * W + box[3]] for row in range(box[0], box[1]))
+        for i in range(192):
+            assert mad(frames[i], frames[i % 96]) < 1.5, (cid, "cycle96", i)
+            assert mad(frames[i % 96], frames[96 - (i % 96)]) < 1.5, (cid, "mirror96", i)
+        assert mad(band(frames[0], b["chest"]), band(frames[48], b["chest"])) > 0.8, cid
+        for center in (48, 144):
+            opened = band(frames[center - 4], b["eye"])
+            vals = [mad(opened, band(frames[q], b["eye"])) for q in range(center - 3, center + 4)]
+            assert vals[0] > 1.0 and vals[2] > 3.0 and vals[3] > vals[1] > vals[0], (cid, center, vals)
+            assert mad(opened, band(frames[center + 4], b["eye"])) < 1.0, (cid, center, "open again")
+        assert max(mad(frames[i], frames[i - 1]) for i in range(1, 192)) < 4.0, cid
 
 def test_doyun_loop_breathes_and_blinks_from_his_exact_studio_still():
     """The 8 s Doyun loop turns his still photo into a loop card without any generative video (the video model refuses a
