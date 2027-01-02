@@ -1870,7 +1870,7 @@ def test_front_loops_full_studio_16x9_breathe_blink_with_steady_head_and_hands()
         "soyul_front": dict(eye=(20, 24, 72, 87), head=(6, 16, 72, 90), chest=(50, 62, 68, 92), mouth=(30, 34, 74, 87), hands=(76, 84, 68, 92)),
         "nayeon_front": dict(eye=(22, 26, 73, 86), head=(8, 18, 70, 90), chest=(52, 64, 68, 92), mouth=(32, 36, 74, 86), hands=(76, 84, 68, 92)),
         "jia_front": dict(eye=(20, 25, 73, 85), head=(6, 16, 70, 88), chest=(50, 62, 68, 92), mouth=(30, 34, 74, 85), hands=(76, 84, 68, 92)),
-        # 2027-01-02 (later): Sofia frontal card (Lin/Elena/Layla removed same day), bands measured on her still
+        # 2027-01-02 (later): Sofia frontal card kept (Lin/Elena/Layla removed same day at owner request), bands measured on her still
         "sofia_front": dict(eye=(20, 24, 72, 86), head=(8, 18, 70, 90), chest=(52, 64, 68, 92), mouth=(30, 36, 74, 86), hands=(76, 84, 68, 92)),
     }
     blink_frames = set(list(range(45, 52)) + list(range(141, 148)))
