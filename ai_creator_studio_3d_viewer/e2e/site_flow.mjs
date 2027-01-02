@@ -360,7 +360,7 @@ try {
     await page.waitForFunction(() => !document.getElementById('mtl-annview').open, null, { timeout: 10000 });
     assert.equal(await page.evaluate(() => document.activeElement && document.activeElement.getAttribute('data-id')), 'harin_front');
     assert.ok((await page.evaluate(() => document.getElementById('mtl-anpv-name').textContent)).includes('서린 전신'), 'closing the special large view keeps the selection');
-    // locked special card stays view-only: select + voice preview disabled
+    // locked special card: select disabled, voice preview still audible
     await page.locator('#mtl-ann .mtl-annc[data-id="mari_front"]').evaluate(e => e.click());
     await page.waitForFunction(() => document.getElementById('mtl-annview').open && document.getElementById('mtl-av-name').textContent.includes('모니카 벨루치'), null, { timeout: 10000 });
     av = await page.evaluate(() => ({
@@ -369,7 +369,7 @@ try {
       voiceDisabled: document.getElementById('mtl-av-voice').disabled,
     }));
     assert.ok(av.zone.includes('잠금'), JSON.stringify(av));
-    assert.equal(av.pickDisabled, true); assert.equal(av.voiceDisabled, false); // selection locked, voice preview allowed
+    assert.equal(av.pickDisabled, true); assert.equal(av.voiceDisabled, false);
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.getElementById('mtl-annview').open, null, { timeout: 10000 });
     // backdrop click closes too
