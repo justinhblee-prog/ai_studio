@@ -89,6 +89,9 @@ for lang in ("ko", "en"):
         "if(!avIt) return; var v=avVoice();",                       # voice preview allowed even when selection locked
         "function playSample(v,quiet){",                            # voice preview button still plays the sample
         "mtl-annfilter", "function annFiltered()", "function annKind(id)", "avList=annFiltered()",
+        # owner AI lock (2027-01-03): badge + owner-only switch; the switch never touches hand selection
+        "function isAiLocked(it)", "mtl-aibadge", 'id="mtl-av-ailock-b"', "function aiLockToggle()",
+        "/v1/announcers/ai-locks/me", "avSyncVoice(); avSyncAiLock();",
     ):
         assert marker in html, (lang, marker)
     # the voice plays only from the voice preview button: no autoplay on opening the
@@ -100,6 +103,8 @@ for lang in ("ko", "en"):
         "med.addEventListener('pause'",
     ):
         assert gone not in html, (lang, gone)
+    # the AI lock never blocks picking by hand
+    assert "isAiLocked(it)) return" not in html and "isAiLocked(it)){ mmsg" not in html, lang
 
 for cid in ("cg12_front",):
     x = by_id[cid]

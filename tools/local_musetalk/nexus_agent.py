@@ -23,6 +23,9 @@ Environment (PowerShell, typed by the user):
   $env:NEXUS_API_BASE   = 'https://<the NEXUS API host>'        (https only; http only for localhost tests)
   $env:NEXUS_API_KEY    = 'nxk_...'                              (workspace key from NEXUS settings)
   $env:MUSETALK_SERVICE_TOKEN = '<the token the MuseTalk service was started with>'
+  $env:AIS_AI_LOCKS_URL = 'https://ai-studio-api.onrender.com/v1/announcers/ai-locks'   (optional; this is the default)
+AI lock (2027-01-03): an automatic order (order_spec.auto) for an announcer the owner locked for AI use is refused with a
+reason. Orders a person typed still work. If the lock list cannot be read, automatic orders are refused too (fail closed).
 Run:  <venv python> tools\\local_musetalk\\nexus_agent.py            (loop, every 15 min)
       <venv python> tools\\local_musetalk\\nexus_agent.py --once     (one pass, then exit)
 Standard library only.
@@ -45,6 +48,7 @@ from pathlib import Path
 
 DEFAULT_INTERVAL = 15 * 60
 DEFAULT_MUSE = "http://127.0.0.1:8902"
+DEFAULT_AI_LOCKS_URL = "https://ai-studio-api.onrender.com/v1/announcers/ai-locks"
 KEY_RE = re.compile(r"^nxk_[A-Za-z0-9_-]{40,}$")
 ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 JOB_TIMEOUT = 25 * 60
@@ -329,7 +333,8 @@ def _json_of(data: bytes) -> dict:
 
 class Agent:
     def __init__(self, nexus_base: str, api_key: str, site_dir, muse_url: str = DEFAULT_MUSE, muse_token: str = "",
-                 poll_seconds: float = 3.0, job_timeout: float = JOB_TIMEOUT, short_clip_composer=None):
+                 poll_seconds: float = 3.0, job_timeout: float = JOB_TIMEOUT, short_clip_composer=None,
+                 ai_locks_url: str | None = None):
         base = (nexus_base or "").strip().rstrip("/")
         parsed = urllib.parse.urlparse(base)
         local = parsed.hostname in ("127.0.0.1", "localhost", "::1")
@@ -345,6 +350,12 @@ class Agent:
         self.poll = poll_seconds
         self.job_timeout = job_timeout
         self.short_clip_composer = short_clip_composer if short_clip_composer is not None else SHORT_CLIP_COMPOSER
+        locks = (ai_locks_url or "").strip()
+        if locks:
+            lp = urllib.parse.urlparse(locks)
+            if lp.scheme != "https" and not (lp.scheme == "http" and lp.hostname in ("127.0.0.1", "localhost", "::1")):
+                raise SystemExit("AIS_AI_LOCKS_URL must be an https URL (http is allowed only for localhost tests).")
+        self.ai_locks_url = locks
 
     # ---- NEXUS (outbound only) -------------------------------------------------------------------------------
     def _nx(self, method, path, payload=None, raw=None, ctype=None, timeout=120.0):
@@ -374,6 +385,23 @@ class Agent:
         except Exception:
             return False
         return status == 200 and bool(_json_of(data).get("ok"))
+
+    # ---- owner's AI lock -----------------------------------------------------------------------------------------
+    def check_ai_lock(self, announcer_id: str, item: dict | None = None) -> None:
+        """Refuse an automatic (AI-picked) order for an announcer the owner locked for AI use. Fails closed."""
+        if item is not None and item.get("aiLocked") is True:
+            raise AgentError("the owner locked this announcer for AI use; automatic orders cannot use it")
+        if not self.ai_locks_url:
+            return
+        try:
+            status, data, _h = _http("GET", self.ai_locks_url, {"Accept": "application/json"}, None, 20)
+        except Exception:
+            status, data = 0, b""
+        ids = _json_of(data).get("ai_locked") if status == 200 else None
+        if not isinstance(ids, list):
+            raise AgentError("the owner's AI lock list could not be read; automatic order not made")
+        if announcer_id in [str(x) for x in ids]:
+            raise AgentError("the owner locked this announcer for AI use; automatic orders cannot use it")
 
     # ---- announcer lookup --------------------------------------------------------------------------------------
     def announcer(self, announcer_id: str) -> dict:
@@ -504,6 +532,8 @@ class Agent:
             auto = spec.get("auto") if isinstance(spec.get("auto"), dict) else None
             check = None
             if auto:
+                aid = str(spec.get("announcer") or "")
+                self.check_ai_lock(aid, self.announcer(aid))
                 script = str(spec.get("script") or "").strip()
                 script_source = "provided"
                 if not script:
@@ -564,7 +594,8 @@ def main():
     ap.add_argument("--muse-url", default=os.environ.get("MUSETALK_URL", DEFAULT_MUSE))
     a = ap.parse_args()
     agent = Agent(os.environ.get("NEXUS_API_BASE", ""), os.environ.get("NEXUS_API_KEY", ""), a.site, a.muse_url,
-                  os.environ.get("MUSETALK_SERVICE_TOKEN", ""))
+                  os.environ.get("MUSETALK_SERVICE_TOKEN", ""),
+                  ai_locks_url=os.environ.get("AIS_AI_LOCKS_URL", DEFAULT_AI_LOCKS_URL))
     log("started (%s); outbound requests only" % ("one pass" if a.once else "every %d s; Ctrl+C to stop" % a.interval))
     try:
         while True:

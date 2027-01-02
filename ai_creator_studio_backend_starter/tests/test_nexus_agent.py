@@ -352,3 +352,65 @@ def test_short_clip_composer_hook_is_validated_and_recorded(env, capsys):
     assert agent.run_once() == 1
     check = nexus.state["result"]["check"]
     assert not any("짧은 클립 후보" in r for r in check["reasons"])
+
+
+# ---- owner's AI lock (2027-01-03): automatic orders skip announcers the owner locked for AI use ----
+def _locks_server(ids, code=200):
+    return Fake(lambda outer, m, p, h, b: _j({"ai_locked": ids}, code))
+
+
+def test_auto_order_for_an_ai_locked_announcer_is_refused_before_any_work(env):
+    mod, agent, nexus, muse = env
+    locks = _locks_server(["a1"])
+    try:
+        agent.ai_locks_url = locks.url + "/v1/announcers/ai-locks"
+        nexus.state["orders"] = [_auto_order(dict(AUTO_FACTS, review_flag=False, clip_rules=[]))]
+        agent.run_once()
+        assert "result" not in nexus.state
+        assert "locked this announcer for AI use" in json.dumps(nexus.state["fail"])
+        assert not any(p in ("/tts", "/jobs") for _m, p in muse.paths())
+    finally:
+        locks.close()
+
+
+def test_manual_order_still_uses_an_ai_locked_announcer(env):
+    _mod, agent, nexus, _muse = env
+    locks = _locks_server(["a1"])
+    try:
+        agent.ai_locks_url = locks.url + "/v1/announcers/ai-locks"
+        assert agent.run_once() == 1
+        assert "fail" not in nexus.state and set(nexus.state["result"]) == {"request_id", "mp4", "srt"}
+        assert locks.calls == []   # a person's own order never asks the lock list
+    finally:
+        locks.close()
+
+
+def test_auto_order_is_refused_when_the_lock_list_cannot_be_read(env):
+    _mod, agent, nexus, _muse = env
+    locks = _locks_server([], code=503)
+    try:
+        agent.ai_locks_url = locks.url + "/v1/announcers/ai-locks"
+        nexus.state["orders"] = [_auto_order(dict(AUTO_FACTS, review_flag=False, clip_rules=[]))]
+        agent.run_once()
+        assert "result" not in nexus.state and "could not be read" in json.dumps(nexus.state["fail"])
+    finally:
+        locks.close()
+
+
+def test_auto_order_for_an_unlocked_announcer_goes_ahead(env):
+    _mod, agent, nexus, _muse = env
+    locks = _locks_server(["someone_else"])
+    try:
+        agent.ai_locks_url = locks.url + "/v1/announcers/ai-locks"
+        nexus.state["orders"] = [_auto_order(dict(AUTO_FACTS, review_flag=False, clip_rules=[]))]
+        assert agent.run_once() == 1
+        assert "fail" not in nexus.state and nexus.state["result"]["check"]["advice"] == "approve"
+    finally:
+        locks.close()
+
+
+def test_lock_list_address_must_be_https():
+    mod = _load()
+    with pytest.raises(SystemExit):
+        mod.Agent("https://nexus.example.com", KEY, ".", ai_locks_url="http://example.com/v1/announcers/ai-locks")
+    assert mod.Agent("https://nexus.example.com", KEY, ".").ai_locks_url == ""
