@@ -32,7 +32,7 @@ ORIGINALS = {
     "vivian_cream": ("비비안리", "Vivien Leigh", "비비안리"),
 }
 
-assert len(items) == 64, len(items)
+assert len(items) == 63, len(items)
 assert len(by_id) == len(items), "duplicate announcer ids"
 
 for x in items:
@@ -91,14 +91,15 @@ for lang in ("ko", "en"):
         "if(v&&typeof playSample==='function') playSample(v,true);",        # large view autoplays voice
         "preset.voice&&!restore&&!isLocked(preset)",               # selecting plays voice; restore stays silent
         "med.addEventListener('play'",                              # preview play button is heard
-        "med.addEventListener('pause'",                             # preview pause stops the voice
+        "med.addEventListener('pause'",
+        "mtl-annfilter", "function annFiltered()", "function annKind(id)", "avList=annFiltered()",                             # preview pause stops the voice
     ):
         assert marker in html, (lang, marker)
 
-for cid in ("jeongyunhee_front", "jeongyunhee_stand"):
+for cid in ("cg12_front", "jeongyunhee_stand"):
     x = by_id[cid]
     assert x["zone"] == "general" and x["locked"] is False and x["voice"] == "jeongyunhee", cid
     for key in ("thumb", "loop"):
         assert (SITE / x[key]).is_file(), (cid, x[key])
 
-print("Announcer zones contract: 64 cards, 18 special (all announcers unlocked, zone marking kept), 14 adjusted general, tags + modal guards PASS")
+print("Announcer zones contract: 63 cards, 18 special (all announcers unlocked, zone marking kept), 14 adjusted general, tags + modal guards PASS")

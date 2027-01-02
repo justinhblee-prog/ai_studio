@@ -216,30 +216,34 @@
   {
    "id": "cg12_front",
    "name": {
-    "ko": "하연 정면",
-    "en": "Hayeon Front"
+    "ko": "정윤희 정면",
+    "en": "Jeong Yun-hee Front"
    },
    "zone": "general",
    "locked": false,
    "impressionTags": [
     {
-     "ko": "맑은 인상",
-     "en": "Clear look"
+     "ko": "단아한 인상",
+     "en": "Graceful look"
     },
     {
-     "ko": "미니멀 스튜디오",
-     "en": "Minimal studio"
+     "ko": "단정한 목선",
+     "en": "Neat neckline"
+    },
+    {
+     "ko": "라벤더 재킷",
+     "en": "Lavender jacket"
     }
    ],
    "role": {
-    "ko": "여 · 화이트 티 · 미니멀 스튜디오 · 정면 루프 영상(정면 자세·눈·고개·손 움직임)",
-    "en": "White tee · minimal studio · frontal loop video (front-facing, blink, nod & hand motion)"
+    "ko": "여 · 라벤더 재킷 · 단정한 목선 · 단정하고 스마트한 방송 스타일 · 정면 루프 영상(몸통 정면·호흡·눈깜빡임)",
+    "en": "Lavender jacket · neat neckline · neat, smart broadcast style · front loop video (square-on torso, breathing & blink)"
    },
-   "image": "/_blob/65c37eeded423cb9a43274266e296bd7",
-   "thumb": "assets/announcers/cg12_hayeon_front_thumb.webp.b64",
-   "loop": "assets/announcers/cg12_hayeon_front_loop_8s.mp4.b64",
+   "image": "assets/announcers/cg12_jeongyunhee_front_thumb.webp.b64",
+   "thumb": "assets/announcers/cg12_jeongyunhee_front_thumb.webp.b64",
+   "loop": "assets/announcers/cg12_jeongyunhee_front_loop_8s.mp4.b64",
    "fps": 24,
-   "voice": "hayeon",
+   "voice": "jeongyunhee",
    "origin": "ai-generated",
    "model": "cg12"
   },
@@ -2255,40 +2259,6 @@
    "loop": "assets/announcers/ria_adj_stand_loop_8s.mp4.b64",
    "fps": 24,
    "voice": "ria",
-   "origin": "ai-generated",
-   "gesturesVerified": false
-  },
-  {
-   "id": "jeongyunhee_front",
-   "name": {
-    "ko": "정윤희 정면",
-    "en": "Jeong Yun-hee Front"
-   },
-   "zone": "general",
-   "locked": false,
-   "impressionTags": [
-    {
-     "ko": "단아한 인상",
-     "en": "Graceful look"
-    },
-    {
-     "ko": "단정한 목선",
-     "en": "Neat neckline"
-    },
-    {
-     "ko": "라벤더 재킷",
-     "en": "Lavender jacket"
-    }
-   ],
-   "role": {
-    "ko": "여 · 라벤더 재킷 · 단정한 목선 · 단정하고 스마트한 방송 스타일 · 정면 루프 영상(몸통 정면·호흡·눈깜빡임)",
-    "en": "Lavender jacket · neat neckline · neat, smart broadcast style · front loop video (square-on torso, breathing & blink)"
-   },
-   "image": "assets/announcers/jeongyunhee_front_thumb.webp.b64",
-   "thumb": "assets/announcers/jeongyunhee_front_thumb.webp.b64",
-   "loop": "assets/announcers/jeongyunhee_front_loop_8s.mp4.b64",
-   "fps": 24,
-   "voice": "jeongyunhee",
    "origin": "ai-generated",
    "gesturesVerified": false
   },
