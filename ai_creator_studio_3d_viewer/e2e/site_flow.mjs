@@ -401,7 +401,7 @@ try {
     await page.evaluate(() => sessionStorage.setItem('ais_vid_sel_v1', JSON.stringify({ ann: 'mari_front' })));
     await page.goto(`${ORIGIN}/ko/studio-video.html`);
     await page.waitForFunction(() => document.querySelectorAll('#mtl-ann .mtl-annc').length > 0, null, { timeout: 30000 });
-    await page.waitForTimeout(800);
+    await page.waitForFunction(() => !document.getElementById('mtl-anpv').hidden, null, { timeout: 30000 });
     assert.equal(await page.evaluate(() => document.getElementById('mtl-anpv').hidden), false, 'unlocked special session id is restored');
     assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('ais_vid_sel_v1') || '{}').ann), 'mari_front');
     console.log('      zones: 14 special (all seven announcers selectable, zone marking kept), adjusted general selectable, session restore ok');
