@@ -53,6 +53,7 @@
 #lipsync .mtl-zonebadge.special{background:#fef3c7;color:#92400e}
 #lipsync .mtl-av-alias{font-size:12.5px;color:var(--muted)}
 #lipsync .mtl-av-desc{margin:0;font-size:13px;line-height:1.55;color:var(--muted)}
+#lipsync .mtl-lkic{display:inline-block;vertical-align:-0.15em;margin-right:5px;flex:none}
 #lipsync .mtl-av-lock{margin:0;font-size:13px;line-height:1.55;font-weight:700;color:#92400e;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;padding:9px 12px}
 #lipsync .mtl-av-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
 #lipsync .mtl-av-btns .btn{min-height:42px;padding:0 18px;font-size:14px}
@@ -220,7 +221,7 @@ body.mtl-fit #aisCmd .cm-ex{display:none}
 #lipsync #mtl-c3[data-view="model"] #mtl-anpv:not([hidden])~.mtl-empty{display:none}
 #lipsync #mtl-c3[data-view="video"] #mtl-out:not([hidden])~.mtl-empty{display:none}
 #lipsync .mtl-anpv-box{position:relative;width:100%;aspect-ratio:16/9;border-radius:14px;overflow:hidden;background:#0d0b1a;box-shadow:0 14px 34px rgba(30,20,80,.22)}
-#lipsync .mtl-anpv-box video,#lipsync .mtl-anpv-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+#lipsync .mtl-anpv-box video,#lipsync .mtl-anpv-box img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
 #lipsync .mtl-anpv-box video[hidden],#lipsync .mtl-anpv-box img[hidden]{display:none}
 #lipsync .mtl-anpv-box::after{content:"";position:absolute;inset:0;border-radius:14px;border:1px solid rgba(255,255,255,.16);pointer-events:none}
 #lipsync .mtl-anpv-meta{display:flex;align-items:center;gap:8px;min-width:0}
@@ -669,6 +670,8 @@ function thumbUrl(it){
    unless the owner unlocked them in the manifest (locked:false, e.g. Harin/Rua by special instruction).
    Fail-closed: a card whose zone is missing or unknown counts as locked, so a manifest mistake can never make it selectable. */
 function isLocked(it){ return !it || (it.zone!=='general' && it.zone!=='special') || it.locked===true; }
+/* lock icons drawn as inline SVG: emoji locks render differently per phone (Samsung's open-lock emoji reads as closed) */
+var UNLOCK_SVG='<svg class="mtl-lkic" viewBox="0 0 24 24" width="1.05em" height="1.05em" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" fill="currentColor"/><path d="M8 11V7a4 4 0 0 1 7.5-1.9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>', LOCK_SVG='<svg class="mtl-lkic" viewBox="0 0 24 24" width="1.05em" height="1.05em" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" fill="currentColor"/><path d="M8 11V7a4 4 0 0 1 8 0v4" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
 function lockMsg(it){ return (it&&it.lockReason)?L(it.lockReason):T('특별 구역 아나운서는 특별 지시 전에는 사용할 수 없습니다.','Special-zone announcers are unavailable without special instruction.'); }
 function tagChips(it,max){
   var w=document.createElement('span'); w.className='mtl-tags';
@@ -719,8 +722,8 @@ function annCard(it){
   im.onerror=function(){ box.classList.add('is-ready'); };
   thumbUrl(it).then(function(u){ if(u){ im.src=u; if(im.complete&&im.naturalWidth) box.classList.add('is-ready'); } else box.classList.add('is-ready'); });
   box.appendChild(im);
-  if(locked){ var lb=document.createElement('span'); lb.className='mtl-lockbadge'; lb.textContent=T('잠금','Locked'); box.appendChild(lb); }
-  else if(special){ var ab=document.createElement('span'); ab.className='mtl-allowbadge'; ab.textContent=T('사용 허용','Allowed'); box.appendChild(ab); }
+  if(locked){ var lb=document.createElement('span'); lb.className='mtl-lockbadge'; lb.textContent=T('잠금','Locked'); lb.insertAdjacentHTML('afterbegin',LOCK_SVG); box.appendChild(lb); }
+  else if(special){ var ab=document.createElement('span'); ab.className='mtl-allowbadge'; ab.textContent=T('사용 허용','Allowed'); ab.insertAdjacentHTML('afterbegin',UNLOCK_SVG); box.appendChild(ab); }
   /* loop cards carry no badge over the portrait: a tiny inline play dot beside the name says loop; only the rare verified gesture cards keep an image badge */
   if(it.gestures && it.gesturesVerified){ var gb=document.createElement('span'); gb.className='mtl-badge'; gb.textContent=T('제스처 5','Gesture 5'); box.appendChild(gb); }
   var mt=document.createElement('span'); mt.className='mtl-annmeta';
@@ -762,6 +765,7 @@ function annPane(){
     var note=document.createElement('p'); note.className='mtl-zonenote';
     var allowed=special.filter(function(it){return !isLocked(it)}).map(function(it){return L(it.originalName||it.name)+(it.alias?'('+L(it.alias)+')':'')});
     note.textContent=T('실존 인물과 흡사한 아나운서입니다. 소유자 지시로 잠금이 해제되어 모두 선택할 수 있습니다. 카드를 누르면 크게 볼 수 있습니다.','These announcers closely resemble real people. Unlocked by owner instruction; all can be selected. Tap a card to view it large.');
+    if(!special.some(isLocked)) note.insertAdjacentHTML('afterbegin',UNLOCK_SVG);
     w.appendChild(note);
     ['front','ots','stand','full'].forEach(function(k){
       var list=special.filter(function(it){return annKind(it.id)===k}); if(!list.length) return;
@@ -795,7 +799,7 @@ function avShow(it){
   var v=avVoice();
   var pose=/_stand$/.test(it.id)?T('스탠딩','Standing'):(/_ots$/.test(it.id)?'OTS':(/_full$/.test(it.id)?T('전신','Full body'):T('정면','Front')));
   $('mtl-av-desc').textContent=[L(it.role),pose,it.loop?T('루프 영상','Loop video'):T('정지 사진','Still photo'),v?(T('추천 목소리 ','Recommended voice ')+L(v.name)):''].filter(Boolean).join(' · ');
-  var lk=$('mtl-av-lock'); lk.hidden=!(locked||(special&&it.unlockNote)); lk.textContent=locked?('🔒 '+lockMsg(it)):((special&&it.unlockNote)?('🔓 '+L(it.unlockNote)):'');
+  var lk=$('mtl-av-lock'); lk.hidden=!(locked||(special&&it.unlockNote)); lk.textContent=locked?lockMsg(it):((special&&it.unlockNote)?L(it.unlockNote):''); if(!lk.hidden) lk.insertAdjacentHTML('afterbegin',locked?LOCK_SVG:UNLOCK_SVG);
   var pk=$('mtl-av-pick'); pk.disabled=locked;
   pk.textContent=locked?T('잠금 — 선택할 수 없음','Locked — cannot select'):T('이 아나운서 선택','Select this announcer');
   $('mtl-av-pos').textContent=(avIdx+1)+' / '+avList.length;
@@ -1010,6 +1014,9 @@ function previewFail(){ if(pvId!==null){ pvId=null; syncPreview(); } mmsg(T('샘
 function togglePreview(v){
   var a=$('mtl-pv-audio'); if(!a) return;
   if(v.clone_engine==='qwen3_tts'){
+    /* the clone voice is generated only by the home PC worker; on the public page (or any non-local host)
+       the voice preview plays the clone's static sample below instead of failing silently */
+    if(!(v.sample&&!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname))){
     if(!LIVE){ mmsg(T('\uCC38\uC870 \uC74C\uC131\uC740 \uB85C\uCEEC PC\uC5D0\uC11C\uB9CC \uBBF8\uB9AC \uB4E4\uC744 \uC218 \uC788\uC2B5\uB2C8\uB2E4.','The reference voice clone is available only in the local PC studio.')); return; }
     pvId=v.id; syncPreview(); mmsg('');
     var fd=new FormData(); fd.append('script','\uC548\uB155\uD558\uC138\uC694. \uC624\uB298\uB3C4 \uC88B\uC740 \uD558\uB8E8 \uBCF4\uB0B4\uC138\uC694.'); fd.append('preset',v.id);
@@ -1030,6 +1037,7 @@ function togglePreview(v){
       })
       .catch(function(){ if(pvId===v.id) previewFail(); });
     return;
+    }
   }
   if(pvId===v.id){ stopPreview(); return; }
   stopPreview();
