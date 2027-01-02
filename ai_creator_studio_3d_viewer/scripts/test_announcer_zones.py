@@ -3,8 +3,8 @@
 The special zone holds the fourteen owner-portrait cards that closely resemble
 real people. They stay locked and hidden (fail-closed for cached old pages)
 until special instruction unlocks them by editing the manifest values.
-On 2027-01-02 the owner unlocked Harin (Jisoo) and Rua (Karina) only;
-the other ten special cards remain locked.
+On 2027-01-02 the owner unlocked Harin (Jisoo), Rua (Karina), Sera and Ria;
+the other six special cards (Mari/Thea/Adele) remain locked.
 The face-adjusted general-zone counterparts live under new *_adj ids.
 """
 import json
@@ -17,7 +17,7 @@ items = manifest["items"]
 by_id = {x["id"]: x for x in items}
 
 SPECIAL = [f"{b}_{p}" for b in ("harin", "rua", "mari", "thea", "adele", "sera", "ria") for p in ("front", "stand")]
-UNLOCKED = [f"{b}_{p}" for b in ("harin", "rua") for p in ("front", "stand")]  # owner special instruction 2027-01-02
+UNLOCKED = [f"{b}_{p}" for b in ("harin", "rua", "sera", "ria") for p in ("front", "stand")]  # owner special instruction 2027-01-02
 ADJUSTED = [f"{b}_adj_{p}" for b in ("harin", "rua", "mari", "thea", "adele", "sera", "ria") for p in ("front", "stand")]
 ORIGINALS = {
     "harin": ("지수", "Jisoo", "하린"),
@@ -94,4 +94,4 @@ for lang in ("ko", "en"):
     ):
         assert marker in html, (lang, marker)
 
-print("Announcer zones contract: 58 cards, 14 special (4 unlocked Harin/Rua, 10 locked+hidden), 14 adjusted general, tags + modal guards PASS")
+print("Announcer zones contract: 58 cards, 14 special (8 unlocked Harin/Rua/Sera/Ria, 6 locked+hidden), 14 adjusted general, tags + modal guards PASS")

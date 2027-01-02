@@ -322,10 +322,10 @@ try {
       harinCard: document.querySelector('#mtl-ann .mtl-annc[data-id="harin_front"]').textContent,
     }));
     assert.equal(zones.special, 14, 'fourteen special-zone cards');
-    assert.equal(zones.specialLocked, 10, 'ten special cards stay locked');
-    assert.equal(zones.specialUnlocked, 4, 'Harin/Rua front+standing unlocked');
-    assert.equal(zones.lockBadges, 10);
-    assert.equal(zones.allowBadges, 4);
+    assert.equal(zones.specialLocked, 6, 'six special cards stay locked');
+    assert.equal(zones.specialUnlocked, 8, 'Harin/Rua/Sera/Ria front+standing unlocked');
+    assert.equal(zones.lockBadges, 6);
+    assert.equal(zones.allowBadges, 8);
     assert.ok(zones.general >= 37, 'general zone keeps its cards plus the adjusted ones: ' + zones.general);
     assert.ok(zones.tagChips > 0, 'impression tag chips on cards');
     assert.ok(zones.heads.some(t => t.includes('일반 구역')) && zones.heads.some(t => t.includes('특별 구역')), zones.heads.join('|'));
@@ -404,7 +404,7 @@ try {
     await page.waitForTimeout(800);
     assert.equal(await page.evaluate(() => document.getElementById('mtl-anpv').hidden), true, 'special session id is not restored');
     assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('ais_vid_sel_v1') || '{}').ann), '');
-    console.log('      zones: 14 special (4 unlocked Harin/Rua selectable, 10 locked view-only), adjusted general selectable, session guard ok');
+    console.log('      zones: 14 special (8 unlocked Harin/Rua/Sera/Ria selectable, 6 locked view-only), adjusted general selectable, session guard ok');
   });
 
   await run('nothing left this machine, and no script error on either screen', async () => {
