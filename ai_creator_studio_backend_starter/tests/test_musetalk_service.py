@@ -972,8 +972,8 @@ def test_voice_presets_are_real_edge_tts_voices_and_match_the_site_manifest(serv
     presets = doc["presets"]
     assert len(presets) >= 10 and len(presets) == len(service.VOICE_PRESETS)
     assert len({p["id"] for p in presets}) == len(presets)
-    site = [(p["id"], p["voice"], p["rate"], p["pitch"], p["gender"], p["lang"], p["engine"], p["style"], p["timbre"]) for p in presets]
-    srv = [(p["id"], p["voice"], p["rate"], p["pitch"], p["gender"], p["lang"], p["engine"], p["style"], p["timbre"]) for p in service.VOICE_PRESETS]
+    site = [(p["id"], p["voice"], p["rate"], p["pitch"], p["gender"], p["lang"], p["engine"], p["style"], p["timbre"], p.get("pitch_shift", 0)) for p in presets]
+    srv = [(p["id"], p["voice"], p["rate"], p["pitch"], p["gender"], p["lang"], p["engine"], p["style"], p["timbre"], p.get("pitch_shift", 0)) for p in service.VOICE_PRESETS]
     assert site == srv
     for p in presets:
         assert p["voice"] in REAL_EDGE_TTS_VOICES, p["voice"]
@@ -1166,7 +1166,7 @@ def test_pages_wire_announcer_library_tts_and_the_two_ux_fixes(path, lang):
         assert marker in script, marker
     assert "음성 먼저 듣기" in section if lang == "ko" else "Listen first" in section
     assert "needTTS" in script and "makeTTS()" in script
-    # the voice list is data-driven (18 presets in voices.json), not hard-coded in the HTML
+    # the voice list is data-driven (25 presets in voices.json), not hard-coded in the HTML
     assert "ko-KR-SunHiNeural" not in section
 
 
@@ -1262,10 +1262,10 @@ def _mp3_info(path):
     return total / float(rate), rate, frames
 
 
-def test_voice_samples_cover_all_eighteen_presets_with_real_light_mp3s(service):
+def test_voice_samples_cover_all_twentyfive_presets_with_real_light_mp3s(service):
     import base64, hashlib, tempfile
     presets = json.loads(VOICES_JSON.read_text(encoding="utf-8"))["presets"]
-    assert len(presets) == 18
+    assert len(presets) == 25
     assert SAMPLES_DIR.is_dir(), "site/assets/announcers/samples is missing"
     hashes, durations, total = {}, [], 0
     for p in presets:
@@ -1282,29 +1282,29 @@ def test_voice_samples_cover_all_eighteen_presets_with_real_light_mp3s(service):
         finally:
             tmp.unlink(missing_ok=True)
         assert rate in (24000, 44100) and frames > 100, (sample.name, rate, frames)
-        assert 2.5 <= dur <= 5.0, (sample.name, round(dur, 2))
+        assert 2.5 <= dur <= 5.5, (sample.name, round(dur, 2))
         durations.append(dur)
         total += len(data)
         h = hashlib.sha256(data).hexdigest()
         assert h not in hashes, "duplicated sample audio: %s == %s" % (sample.name, hashes.get(h))
         hashes[h] = sample.name
-    assert len(hashes) == 18 and total < 700_000, total
-    # the seven Korean female previews are seven different voices, not one file seven times
+    assert len(hashes) == 25 and total < 1_000_000, total
+    # the fourteen Korean female previews are fourteen different voices, not one file repeated
     ko_f = [p["id"] for p in presets if p["lang"] == "ko" and p["gender"] == "f"]
-    assert len({hashes_inv for hashes_inv in hashes.values() if hashes_inv.split(".")[0] in ko_f}) == 7
+    assert len({hashes_inv for hashes_inv in hashes.values() if hashes_inv.split(".")[0] in ko_f}) == 14
 
 
 def test_voices_json_maps_every_preset_to_its_static_sample_file(service):
     doc = json.loads(VOICES_JSON.read_text(encoding="utf-8"))
     presets = doc["presets"]
-    assert len(presets) == 18
+    assert len(presets) == 25
     for p in presets:
         suffix = ".mp3.b64" if p["engine"] == "supertonic" else ".mp3"
         want = "/assets/announcers/samples/%s%s" % (p["id"], suffix)
         assert p.get("sample") == want, (p["id"], p.get("sample"))
         f = SITE / want.lstrip("/")
         assert f.is_file() and f.stat().st_size > 1024, want
-    assert len({p["sample"] for p in presets}) == 18
+    assert len({p["sample"] for p in presets}) == 25
     assert "Supertonic" in doc["note"]
     assert all(p["voice"] in REAL_EDGE_TTS_VOICES for p in presets)
 

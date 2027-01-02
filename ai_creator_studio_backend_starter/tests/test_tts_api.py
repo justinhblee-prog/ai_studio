@@ -130,12 +130,12 @@ def test_health_lists_presets(env):
 
 
 def test_hosted_presets_stay_in_sync_with_voices_json():
-    """Every voices.json preset (now 18, including seorin) has the same hosted fallback in app/tts.py."""
+    """Every voices.json preset (now 25, including the seven general-zone announcers) has the same hosted fallback in app/tts.py."""
     import json
     from pathlib import Path
     doc = json.loads((Path(__file__).resolve().parents[2] / "site" / "assets" / "announcers" / "voices.json").read_text(encoding="utf-8"))
     presets = doc["presets"]
-    assert len(presets) == 18 and len(tts.PRESETS) == 18
+    assert len(presets) == 25 and len(tts.PRESETS) == 25
     assert set(tts.PRESETS) == {p["id"] for p in presets}
     for p in presets:
         assert tts.PRESETS[p["id"]] == (p["voice"], p["rate"], p["pitch"], p["engine"], p.get("style", "")), p["id"]
@@ -207,7 +207,7 @@ def test_both_engines_failing_is_a_502(env, monkeypatch):
 
 
 # --- TTS_DISABLE_SUPERTONIC: Render 512 MB OOM guard (Supertonic 3 ~400 MB is skipped) -----------------------
-SUPERTONIC_PRESETS = ["seoa", "dain", "yujin", "dana", "yurim", "hayeon", "seorin"]
+SUPERTONIC_PRESETS = ["seoa", "dain", "yujin", "dana", "yurim", "hayeon", "seorin", "harin", "rua", "mari", "thea", "adele", "sera", "ria"]
 
 
 @pytest.fixture

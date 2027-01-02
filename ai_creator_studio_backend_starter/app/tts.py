@@ -60,6 +60,9 @@ VOICE_IDS = {
 }
 DEFAULT_VOICE = "ko-KR-SunHiNeural"
 # preset id -> (edge voice, rate, pitch, engine, supertonic style)
+# pitch_shift (semitones) applied after Supertonic synthesis so the seven general-zone announcers
+# (harin/rua/mari/thea/adele/sera/ria) each sound like a different young woman, not one shared voice.
+PITCH_SHIFT = {"harin": 1, "rua": 2, "thea": 1, "adele": 1, "ria": 2}
 PRESETS = {
     "seoa": ("ko-KR-SunHiNeural", "+0%", "+0Hz", "supertonic", "F3"),
     "dain": ("ko-KR-SunHiNeural", "-12%", "+0Hz", "supertonic", "F2"),
@@ -68,6 +71,13 @@ PRESETS = {
     "yurim": ("ko-KR-SunHiNeural", "+0%", "+0Hz", "supertonic", "F1"),
     "hayeon": ("ko-KR-SunHiNeural", "+6%", "+1Hz", "supertonic", "F2"),
     "seorin": ("ko-KR-SunHiNeural", "-4%", "-1Hz", "supertonic", "F3"),
+    "harin": ("ko-KR-SunHiNeural", "+2%", "+1Hz", "supertonic", "F3"),
+    "rua": ("ko-KR-SunHiNeural", "+10%", "+2Hz", "supertonic", "F4"),
+    "mari": ("ko-KR-SunHiNeural", "-2%", "+0Hz", "supertonic", "F5"),
+    "thea": ("ko-KR-SunHiNeural", "+4%", "+1Hz", "supertonic", "F1"),
+    "adele": ("ko-KR-SunHiNeural", "+0%", "+1Hz", "supertonic", "F2"),
+    "sera": ("ko-KR-SunHiNeural", "+2%", "+1Hz", "supertonic", "F4"),
+    "ria": ("ko-KR-SunHiNeural", "+6%", "+2Hz", "supertonic", "F5"),
     "doyun": ("ko-KR-InJoonNeural", "+0%", "+0Hz", "edge", ""),
     "siu": ("ko-KR-InJoonNeural", "+14%", "+2Hz", "edge", ""),
     "minjae": ("ko-KR-InJoonNeural", "-6%", "-3Hz", "edge", ""),
@@ -150,19 +160,23 @@ def _supertonic_available() -> bool:
     return importlib.util.find_spec("supertonic") is not None
 
 
-def _ffmpeg_mp3(audio: bytes) -> bytes:
-    """Convert audio bytes (Supertonic WAV) to MP3 without any pitch or formant change."""
+def _ffmpeg_mp3(audio: bytes, pitch_shift: int = 0) -> bytes:
+    """Convert audio bytes (Supertonic WAV) to MP3, applying the preset pitch shift (semitones)."""
     ff = shutil.which("ffmpeg")
     if not ff:
         raise RuntimeError("ffmpeg is not installed on this server")
-    cmd = [ff, "-v", "error", "-i", "pipe:0", "-codec:a", "libmp3lame", "-b:a", "64k", "-f", "mp3", "pipe:1"]
+    cmd = [ff, "-v", "error", "-i", "pipe:0"]
+    if pitch_shift:
+        factor = 2 ** (pitch_shift / 12.0)
+        cmd += ["-af", "asetrate=44100*%.6f,aresample=44100,atempo=%.6f" % (factor, 1.0 / factor)]
+    cmd += ["-codec:a", "libmp3lame", "-b:a", "64k", "-f", "mp3", "pipe:1"]
     proc = subprocess.run(cmd, input=audio, capture_output=True, timeout=120)
     if proc.returncode != 0 or len(proc.stdout) < MIN_MP3_BYTES:
         raise RuntimeError("ffmpeg MP3 conversion failed")
     return proc.stdout
 
 
-def _synthesize_supertonic_sync(script: str, style: str, rate: str) -> bytes:
+def _synthesize_supertonic_sync(script: str, style: str, rate: str, pitch_shift: int = 0) -> bytes:
     """Supertonic 3 Korean synthesis (CPU, offline after the one-time ~400 MB model download) -> MP3."""
     global _supertonic_model
     from supertonic import TTS
@@ -181,7 +195,7 @@ def _synthesize_supertonic_sync(script: str, style: str, rate: str) -> bytes:
             out = os.path.join(tmp, "voice.wav")
             tts.save_audio(wav, out)
             with open(out, "rb") as fh:
-                return _ffmpeg_mp3(fh.read())
+                return _ffmpeg_mp3(fh.read(), pitch_shift)
     finally:
         _supertonic_lock.release()
 
@@ -191,7 +205,7 @@ async def _synthesize_preset(script: str, preset: str) -> tuple[bytes, str]:
     voice, rate, pitch, engine, style = PRESETS[preset]
     if engine == "supertonic" and _supertonic_available():
         try:
-            audio = await asyncio.wait_for(asyncio.to_thread(_synthesize_supertonic_sync, script, style, rate),
+            audio = await asyncio.wait_for(asyncio.to_thread(_synthesize_supertonic_sync, script, style, rate, PITCH_SHIFT.get(preset, 0)),
                                            timeout=SUPERTONIC_TIMEOUT_SECONDS)
             return audio, "supertonic"
         except Exception:
