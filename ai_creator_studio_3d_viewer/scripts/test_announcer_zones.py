@@ -1,9 +1,10 @@
 """Announcer zone contract: general vs special (both selectable).
 
 The special zone holds the fourteen owner-portrait cards that closely resemble
-real people. On 2027-01-02 the owner instructed that all seven special
-announcers be unlocked ("I can select them"): the special-zone marking stays,
-the selection restriction is gone.
+real people. They stay locked and hidden (fail-closed for cached old pages)
+until special instruction unlocks them by editing the manifest values.
+On 2027-01-02 the owner unlocked Harin (Jisoo), Rua (Karina), Sera and Ria;
+the other six special cards (Mari/Thea/Adele) remain locked.
 The face-adjusted general-zone counterparts live under new *_adj ids.
 """
 import json
@@ -61,6 +62,7 @@ for cid in ADJUSTED:
     assert x["loop"] == f"assets/announcers/{cid}_loop_8s.mp4.b64", cid
     assert x["thumb"] == f"assets/announcers/{cid}_thumb.webp.b64", cid
     assert x["image"] == x["thumb"] and x["fps"] == 24 and x["gesturesVerified"] is False, cid
+    assert x["voice"] == cid.split("_adj_")[0], (cid, x["voice"])  # own dedicated voice, not a reused preset
     for key in ("thumb", "loop"):
         assert (SITE / x[key]).is_file(), (cid, x[key])
 
@@ -84,7 +86,12 @@ for lang in ("ko", "en"):
         'id="mtl-annview"', 'id="mtl-av-pick"', 'id="mtl-av-voice"', 'id="mtl-av-close"',
         "b.onclick=function(){openAnnView(it,b)}",                  # card click opens large view, not select
         "data-zone", "data-locked", "mtl-lockbadge", "mtl-allowbadge", "mtl-tagchip",
-        "if(!avIt) return; var v=avVoice();",                       # voice preview allowed even when selection locked
+        "if(!avIt) return; var v=avVoice();",       # voice preview allowed even when selection locked
+        "function playSample(v,quiet){",                            # voice sample rides with the silent preview
+        "if(v&&typeof playSample==='function') playSample(v,true);",        # large view autoplays voice
+        "preset.voice&&!restore&&!isLocked(preset)",               # selecting plays voice; restore stays silent
+        "med.addEventListener('play'",                              # preview play button is heard
+        "med.addEventListener('pause'",                             # preview pause stops the voice
     ):
         assert marker in html, (lang, marker)
 

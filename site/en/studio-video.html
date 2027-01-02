@@ -774,6 +774,10 @@ function avShow(it){
   pk.textContent=locked?T('잠금 — 선택할 수 없음','Locked — cannot select'):T('이 아나운서 선택','Select this announcer');
   $('mtl-av-pos').textContent=(avIdx+1)+' / '+avList.length;
   avSyncVoice();
+  /* the loop video is silent, so the announcer's voice sample plays with the
+     large view (the card click is the user gesture browsers require);
+     selection lock does not block hearing the voice */
+  if(v&&typeof playSample==='function') playSample(v,true);
   var vid=$('mtl-av-vid'), img=$('mtl-av-img');
   try{vid.pause()}catch(e){} vid.hidden=true; vid.removeAttribute('src'); img.hidden=true; img.removeAttribute('src');
   if(avUrl){ try{URL.revokeObjectURL(avUrl)}catch(e){} avUrl=null; }
@@ -828,10 +832,10 @@ function pickAnn(it,restore){
   showView('model');
   var useLoop=!!it.loop;
   var first=useLoop?blobOf(it.loop,'video/mp4'):blobOf(it.image,'image/webp');
-  first.then(function(bl){ setSel(bl,it.id+(useLoop?'.mp4':'.webp'),useLoop?'video':'image',L(it.name),'',it); })
+  first.then(function(bl){ setSel(bl,it.id+(useLoop?'.mp4':'.webp'),useLoop?'video':'image',L(it.name),'',it,restore); })
   .catch(function(){
     if(useLoop && it.image){
-      blobOf(it.image,'image/webp').then(function(bl){ setSel(bl,it.id+'.webp','image',L(it.name),'',it); mmsg(T('루프 영상을 불러오지 못해 같은 카드의 정지 사진을 선택했습니다.','Could not load the loop video — picked the still photo of the same card instead.')); })
+      blobOf(it.image,'image/webp').then(function(bl){ setSel(bl,it.id+'.webp','image',L(it.name),'',it,restore); mmsg(T('루프 영상을 불러오지 못해 같은 카드의 정지 사진을 선택했습니다.','Could not load the loop video — picked the still photo of the same card instead.')); })
       .catch(function(){ mmsg(T('아나운서 이미지를 불러오지 못했습니다.','Could not load that announcer.')); });
     } else mmsg(T('아나운서 이미지를 불러오지 못했습니다.','Could not load that announcer.'));
   });
@@ -877,12 +881,20 @@ function pickLib(x){
     setSel(bl,'library'+e,kindOf('x'+e,t)||'image',x.name||'library',x.id,null);
   }).catch(function(){ mmsg(T('라이브러리 사진을 불러오지 못했습니다. 다른 사진을 골라 주세요.','Could not load that library photo. Try another one.')); });
 }
-function setSel(blob,name,kind,label,libId,preset){
+function setSel(blob,name,kind,label,libId,preset,restore){
   if(preset&&isLocked(preset)){ mmsg(lockMsg(preset)); return; }
   sel={blob:blob,name:name,kind:kind,label:label||name,libId:libId||'',presetId:preset?preset.id:'',generated:!!(preset&&preset.origin==='ai-generated'),gestures:(preset&&kind==='video'&&preset.gestures)?preset.gestures:null};
   var pv=$('mtl-pv'); pv.innerHTML=''; var u=URL.createObjectURL(blob);
   var med;
-  if(kind==='video'){ med=document.createElement('video'); med.muted=true; med.loop=true; med.autoplay=true; med.playsInline=true; med.controls=true; }
+  if(kind==='video'){ med=document.createElement('video'); med.muted=true; med.loop=true; med.autoplay=true; med.playsInline=true; med.controls=true;
+    /* the preview loop itself is silent: its play/pause drives the announcer's
+       voice sample, so pressing play is heard, not just seen */
+    if(preset&&preset.voice&&!isLocked(preset)){ var _pvT=0;
+      med.addEventListener('pointerdown',function(){ _pvT=Date.now(); });
+      med.addEventListener('keydown',function(){ _pvT=Date.now(); });
+      med.addEventListener('play',function(){ if(Date.now()-_pvT<1500&&typeof playSample==='function'){ var _v=VOICES.filter(function(x){return x.id===preset.voice})[0]; if(_v) playSample(_v,false); } });
+      med.addEventListener('pause',function(){ if(typeof pvId!=='undefined'&&pvId===preset.voice&&typeof stopPreview==='function') stopPreview(); });
+    } }
   else { med=document.createElement('img'); med.alt=''; }
   med.src=u; med.className='mtl-pvmedia'; pv.appendChild(med);
   $('mtl-name').textContent=label||name;
@@ -902,8 +914,11 @@ function setSel(blob,name,kind,label,libId,preset){
   mmsg('');
   selSave({ann:(preset&&preset.id)||''});
   libPane(); annSel(); busyNote();
+  /* selecting an announcer plays her voice sample with the silent preview;
+     a restored selection (page load, no click) stays silent until play is pressed */
+  if(preset&&preset.voice&&!restore&&!isLocked(preset)&&typeof playSample==='function'){ var _sv=VOICES.filter(function(x){return x.id===preset.voice})[0]; if(_sv) playSample(_sv,true); }
 }
-$('mtl-clear').onclick=function(){ sel=null; selSave({ann:''}); $('mtl-picked').hidden=true; $('mtl-pv').innerHTML=''; $('mtl-fps').disabled=false; var ap=$('mtl-anpv'); if(ap){ ap.hidden=true; var av=$('mtl-anpv-v'), ai=$('mtl-anpv-i'); if(av){ try{av.pause()}catch(_e){} av.removeAttribute('src'); av.hidden=true; } if(ai){ ai.hidden=true; ai.removeAttribute('src'); } } if(rightsAuto){$('mtl-rights').checked=false; rightsAuto=false;} syncNeed(); libPane(); annSel(); showView(hasOut()?'video':'model'); };
+$('mtl-clear').onclick=function(){ if(typeof stopPreview==='function') stopPreview(); sel=null; selSave({ann:''}); $('mtl-picked').hidden=true; $('mtl-pv').innerHTML=''; $('mtl-fps').disabled=false; var ap=$('mtl-anpv'); if(ap){ ap.hidden=true; var av=$('mtl-anpv-v'), ai=$('mtl-anpv-i'); if(av){ try{av.pause()}catch(_e){} av.removeAttribute('src'); av.hidden=true; } if(ai){ ai.hidden=true; ai.removeAttribute('src'); } } if(rightsAuto){$('mtl-rights').checked=false; rightsAuto=false;} syncNeed(); libPane(); annSel(); showView(hasOut()?'video':'model'); };
 $('mtl-pick').onclick=function(){ if(!$('mtl-rights').checked){ syncNeed(); return mmsg(T('먼저 사진·영상 사용 허락 칸에 체크해 주세요.','Please check the permission box first.')); } $('mtl-file').click(); };
 $('mtl-file').onchange=function(){
   var f=this.files&&this.files[0]; this.value=''; if(!f) return;
@@ -1007,6 +1022,7 @@ function togglePreview(v){
   var src=v.sample?assetUrl(v.sample):('/assets/announcers/samples/'+v.id+'.mp3');
   pvId=v.id; syncPreview(); mmsg('');
   try{ a.pause(); }catch(e){}
+  a.muted=false; a.volume=1;
   if(/\.b64$/.test(src)){ /* Supertonic Korean female samples ship as .mp3.b64 text, like the loop videos */
     blobOf(v.sample,'audio/mpeg').then(function(bl){ if(pvId!==v.id) return; a.src=URL.createObjectURL(bl);
       var pr2=null; try{ pr2=a.play(); }catch(e){} if(pr2&&pr2.catch) pr2.catch(function(err){ if(pvId===v.id&&(!err||err.name!=='AbortError')) previewFail(); }); })
@@ -1016,6 +1032,28 @@ function togglePreview(v){
   a.src=src;
   var pr=null; try{ pr=a.play(); }catch(e){}
   if(pr && pr.catch) pr.catch(function(err){ if(pvId===v.id && (!err || err.name!=='AbortError')) previewFail(); });
+}
+/* static voice sample that rides along with the silent preview loop;
+   quiet=true for autoplay attempts (a browser block stays silent, no error) */
+function playSample(v,quiet){
+  var a=$('mtl-pv-audio'); if(!a||!v) return;
+  if(pvId===v.id&&!a.paused) return;
+  stopPreview();
+  var ta=$('mtl-tts-audio'); if(ta && !ta.paused){ try{ta.pause()}catch(e){} }
+  var src=v.sample?assetUrl(v.sample):('/assets/announcers/samples/'+v.id+'.mp3');
+  pvId=v.id; syncPreview();
+  try{ a.pause(); }catch(e){}
+  a.muted=false; a.volume=1;
+  var fail=function(){ if(pvId!==v.id) return; if(quiet){ pvId=null; syncPreview(); } else previewFail(); };
+  if(/\.b64$/.test(src)){
+    blobOf(v.sample,'audio/mpeg').then(function(bl){ if(pvId!==v.id) return; a.src=URL.createObjectURL(bl);
+      var pr2=null; try{ pr2=a.play(); }catch(e){} if(pr2&&pr2.catch) pr2.catch(function(err){ if(!err||err.name!=='AbortError') fail(); }); })
+      .catch(fail);
+    return;
+  }
+  a.src=src;
+  var pr=null; try{ pr=a.play(); }catch(e){}
+  if(pr && pr.catch) pr.catch(function(err){ if(!err || err.name!=='AbortError') fail(); });
 }
 $('mtl-pv-audio').onended=function(){ if(pvId!==null){ pvId=null; syncPreview(); } };
 $('mtl-pv-audio').onerror=function(){ if(pvId!==null) previewFail(); };
