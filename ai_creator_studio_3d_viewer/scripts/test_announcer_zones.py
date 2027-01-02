@@ -84,17 +84,22 @@ for lang in ("ko", "en"):
         "if(preset&&preset.zone==='general'&&!isLocked(preset)){ $('mtl-rights').checked=true;",  # rights auto-check: general only, never unlocked special
         "if(_it&&!isLocked(_it)) pickAnn(_it,true); else selSave({ann:''});",  # session restore drops locked ids
         'id="mtl-annview"', 'id="mtl-av-pick"', 'id="mtl-av-voice"', 'id="mtl-av-close"',
-        "b.onclick=function(){openAnnView(it,b)}",                  # card click opens large view, not select
+        "b.onclick=function(){ if(!locked) pickAnn(it,false,true); openAnnView(it,b); };",  # card click selects quietly and opens the large view
         "data-zone", "data-locked", "mtl-lockbadge", "mtl-allowbadge", "mtl-tagchip",
         "if(!avIt) return; var v=avVoice();",                       # voice preview allowed even when selection locked
-        "function playSample(v,quiet){",                            # voice sample rides with the silent preview
-        "if(v&&typeof playSample==='function') playSample(v,true);",        # large view autoplays voice
-        "preset.voice&&!restore&&!isLocked(preset)",               # selecting plays voice; restore stays silent
-        "med.addEventListener('play'",                              # preview play button is heard
-        "med.addEventListener('pause'",
-        "mtl-annfilter", "function annFiltered()", "function annKind(id)", "avList=annFiltered()",                             # preview pause stops the voice
+        "function playSample(v,quiet){",                            # voice preview button still plays the sample
+        "mtl-annfilter", "function annFiltered()", "function annKind(id)", "avList=annFiltered()",
     ):
         assert marker in html, (lang, marker)
+    # the voice plays only from the voice preview button: no autoplay on opening the
+    # large view, on selecting an announcer, or on playing the silent preview loop
+    for gone in (
+        "if(v&&typeof playSample==='function') playSample(v,true);",
+        "preset.voice&&!restore&&!isLocked(preset)",
+        "med.addEventListener('play'",
+        "med.addEventListener('pause'",
+    ):
+        assert gone not in html, (lang, gone)
 
 for cid in ("cg12_front",):
     x = by_id[cid]
