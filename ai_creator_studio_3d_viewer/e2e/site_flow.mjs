@@ -348,13 +348,13 @@ try {
     assert.equal(av.lockHidden, false); assert.ok(av.lock.includes('잠금이 해제'), av.lock);
     assert.equal(av.pickDisabled, false); assert.equal(av.voiceDisabled, false);
     assert.ok(av.tags.includes('청순한 인상'), av.tags);
-    assert.equal(av.pos, '24 / 56');
+    assert.equal(av.pos, '24 / 55');
     // prev/next stays inside the special zone
     await page.locator('#mtl-av-next').evaluate(e => e.click());
-    await page.waitForFunction(() => document.getElementById('mtl-av-pos').textContent === '25 / 56', null, { timeout: 10000 });
+    await page.waitForFunction(() => document.getElementById('mtl-av-pos').textContent === '25 / 55', null, { timeout: 10000 });
     assert.ok((await page.evaluate(() => document.getElementById('mtl-av-name').textContent)).includes('지수 스탠딩'));
     await page.keyboard.press('ArrowLeft');
-    await page.waitForFunction(() => document.getElementById('mtl-av-pos').textContent === '24 / 56', null, { timeout: 10000 });
+    await page.waitForFunction(() => document.getElementById('mtl-av-pos').textContent === '24 / 55', null, { timeout: 10000 });
     // Esc closes, focus returns to the card, and the earlier selection is untouched
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.getElementById('mtl-annview').open, null, { timeout: 10000 });

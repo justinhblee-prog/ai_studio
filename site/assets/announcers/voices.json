@@ -642,31 +642,6 @@
    "style": "F3",
    "timbre": 1.0,
    "pitch_shift": 2
-  },
-  {
-   "id": "jeongyunhee",
-   "name": {
-    "ko": "정윤희",
-    "en": "Jeong Yun-hee"
-   },
-   "gender": "f",
-   "lang": "ko",
-   "tone": {
-    "ko": "단아하고 부드러운 뉴스 톤",
-    "en": "Graceful, gentle news tone"
-   },
-   "desc": {
-    "ko": "젊고 단아하게 부드러운 발음으로 — 메인 뉴스·인터뷰에",
-    "en": "Young and graceful with gentle diction — main news and interviews"
-   },
-   "voice": "ko-KR-SunHiNeural",
-   "rate": "+2%",
-   "pitch": "+1Hz",
-   "sample": "/assets/announcers/samples/jeongyunhee.mp3.b64",
-   "engine": "supertonic",
-   "style": "F1",
-   "timbre": 1.0,
-   "pitch_shift": 2
   }
  ]
 }
