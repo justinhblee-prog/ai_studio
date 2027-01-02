@@ -67,6 +67,7 @@ for cid in ADJUSTED:
     assert x["loop"] == f"assets/announcers/{cid}_loop_8s.mp4.b64", cid
     assert x["thumb"] == f"assets/announcers/{cid}_thumb.webp.b64", cid
     assert x["image"] == x["thumb"] and x["fps"] == 24 and x["gesturesVerified"] is False, cid
+    assert x["voice"] == cid.split("_adj_")[0], (cid, x["voice"])  # own dedicated voice, not a reused preset
     for key in ("thumb", "loop"):
         assert (SITE / x[key]).is_file(), (cid, x[key])
 
@@ -90,7 +91,7 @@ for lang in ("ko", "en"):
         'id="mtl-annview"', 'id="mtl-av-pick"', 'id="mtl-av-voice"', 'id="mtl-av-close"',
         "b.onclick=function(){openAnnView(it,b)}",                  # card click opens large view, not select
         "data-zone", "data-locked", "mtl-lockbadge", "mtl-allowbadge", "mtl-tagchip",
-        "if(!avIt) return; var v=avVoice();",                       # voice preview allowed even when selection locked
+        "if(!avIt) return; var v=avVoice();",       # voice preview allowed even when selection locked
         "function playSample(v,quiet){",                            # voice sample rides with the silent preview
         "if(v&&typeof playSample==='function') playSample(v,true);",        # large view autoplays voice
         "preset.voice&&!restore&&!isLocked(preset)",               # selecting plays voice; restore stays silent
