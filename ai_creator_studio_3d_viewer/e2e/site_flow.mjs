@@ -261,11 +261,11 @@ try {
         anpvVisible: vis(anpv), anpvName: document.getElementById('mtl-anpv-name').textContent, anpvHidden: anpv.hidden,
         modelPressed: bm.getAttribute('aria-pressed'), videoPressed: bv.getAttribute('aria-pressed'), videoDisabled: bv.disabled, badgeShown: vis(bd) };
     });
-    // 1) a card click opens the large view first (nothing selected yet); its select button picks the model,
-    //    whose 16:9 preview then shows in the result panel; the 완성 영상 pill waits disabled
+    // 1) a card click opens the large view AND shows the announcer in the result-panel preview right away;
+    //    the 완성 영상 pill waits disabled
     await page.locator('#mtl-ann .mtl-annc[data-id="seorin_ots"]').evaluate(e => e.click());
     await page.waitForFunction(() => document.getElementById('mtl-annview').open && document.getElementById('mtl-av-name').textContent.includes('서린 OTS'), null, { timeout: 20000 });
-    assert.equal(await page.evaluate(() => document.getElementById('mtl-anpv').hidden), true, 'opening the large view does not select yet');
+    await page.waitForFunction(() => document.getElementById('mtl-anpv-name').textContent.includes('서린 OTS') && !document.getElementById('mtl-anpv').hidden, null, { timeout: 20000 });
     assert.equal(await page.evaluate(() => document.getElementById('mtl-av-pick').disabled), false);
     await page.locator('#mtl-av-pick').evaluate(e => e.click());
     await page.waitForFunction(() => !document.getElementById('mtl-annview').open && document.getElementById('mtl-anpv-name').textContent.includes('서린 OTS') && !document.getElementById('mtl-anpv').hidden, null, { timeout: 20000 });

@@ -732,7 +732,7 @@ function annCard(it){
   if(special&&it.alias){ var al=document.createElement('span'); al.className='mtl-alias'; al.textContent=T('가명 ','Alias ')+L(it.alias); mt.appendChild(al); }
   if(it.impressionTags&&it.impressionTags.length) mt.appendChild(tagChips(it,2));
   var rl=document.createElement('small'); rl.textContent=L(it.role); mt.appendChild(rl);
-  b.appendChild(box); b.appendChild(mt); b.onclick=function(){openAnnView(it,b)};
+  b.appendChild(box); b.appendChild(mt); b.onclick=function(){ if(!locked) pickAnn(it,false,true); openAnnView(it,b); };
   return b;
 }
 function annPane(){
@@ -851,17 +851,17 @@ function avCloseCleanup(){
 })();
 
 function blobOf(url,wantType){return fetch(assetUrl(url)).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status); if(/\.b64$/.test(url)){return r.text().then(function(t){var bin=atob(t.replace(/\s+/g,''));var bytes=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return new Blob([bytes],{type:wantType})})} return r.blob()}).then(function(bl){return (bl.type||'').split(';')[0]===wantType?bl:new Blob([bl],{type:wantType})})}
-function pickAnn(it,restore){
+function pickAnn(it,restore,quietVoice){
   mmsg('');
   if(isLocked(it)){ mmsg(lockMsg(it)); return; }
   /* a clicked announcer card always shows its own 16:9 preview right away; a playing generated video is paused, not cleared */
   showView('model');
   var useLoop=!!it.loop;
   var first=useLoop?blobOf(it.loop,'video/mp4'):blobOf(it.image,'image/webp');
-  first.then(function(bl){ setSel(bl,it.id+(useLoop?'.mp4':'.webp'),useLoop?'video':'image',L(it.name),'',it,restore); })
+  first.then(function(bl){ setSel(bl,it.id+(useLoop?'.mp4':'.webp'),useLoop?'video':'image',L(it.name),'',it,restore||quietVoice); })
   .catch(function(){
     if(useLoop && it.image){
-      blobOf(it.image,'image/webp').then(function(bl){ setSel(bl,it.id+'.webp','image',L(it.name),'',it,restore); mmsg(T('루프 영상을 불러오지 못해 같은 카드의 정지 사진을 선택했습니다.','Could not load the loop video — picked the still photo of the same card instead.')); })
+      blobOf(it.image,'image/webp').then(function(bl){ setSel(bl,it.id+'.webp','image',L(it.name),'',it,restore||quietVoice); mmsg(T('루프 영상을 불러오지 못해 같은 카드의 정지 사진을 선택했습니다.','Could not load the loop video — picked the still photo of the same card instead.')); })
       .catch(function(){ mmsg(T('아나운서 이미지를 불러오지 못했습니다.','Could not load that announcer.')); });
     } else mmsg(T('아나운서 이미지를 불러오지 못했습니다.','Could not load that announcer.'));
   });
@@ -1392,6 +1392,8 @@ $('mtl-save').onclick=function(){
 };
 tab('lib'); aTab('tts'); syncNeed();
 (function(){ var bm=$('mtl-view-model'), bv=$('mtl-view-video'); if(bm) bm.onclick=function(){ showView('model'); }; if(bv) bv.onclick=function(){ if(!bv.disabled) showView('video'); }; })();
+/* result-panel announcer preview: click the video for picture-in-picture (PiP) */
+(function(){ var av=$('mtl-anpv-v'); if(!av) return; av.title=T('눌러서 작은 창으로 띄우기 (PiP)','Click for picture-in-picture (PiP)'); av.style.cursor='pointer'; av.onclick=function(){ if(document.pictureInPictureElement){ document.exitPictureInPicture().catch(function(){}); } else if(av.requestPictureInPicture){ av.requestPictureInPicture().catch(function(){ var pr=av.play(); if(pr&&pr.catch) pr.catch(function(){}); }); } }; })();
 syncView();
 histLoad();
 loadLib(); voicePane();
