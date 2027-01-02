@@ -228,3 +228,127 @@ def test_long_video_gets_a_bitrate_that_fits_the_upload_limit():
     assert mod.upload_bitrate(int(10 * 64_000 / 8)) == ""
     # never below the floor, even for a very long script
     assert mod.upload_bitrate(int(1200 * 64_000 / 8)) == "80k"
+
+
+AUTO_FACTS = {
+    "title": "This movie scene is everywhere #shorts", "title_ko": "이 영화 장면이 화제입니다",
+    "category": "영화·애니", "url": "https://www.youtube.com/watch?v=abc123",
+    "age_hours": 6.5, "views": 1_200_000, "rate_per_hour": 85_000,
+    "first": ["미국", "영국"], "then": ["일본", "한국"], "markets": [],
+    "countries": 8, "in_korea": True, "by": "ai",
+    "why": ["확산: 지금 속도가 전보다 3.0배입니다."],
+    "review_flag": True,
+    "clip_rules": ["짧은 클립: 핵심 컷 3~7초만 사용", "멘트 합성: 해설·리액션 음성과 자막 중심",
+                   "출처 표기: 원본 영상 주소·제목 표기",
+                   "비공개 선테스트: 유튜브 비공개 업로드로 Content ID 통과 확인 뒤 공개"],
+}
+
+
+def _auto_order(auto):
+    return {"request_id": RID, "title": "t", "order_spec": {
+        "announcer": "a1", "script": "", "voice": "", "srt": True, "rights_confirmed": True, "auto": auto}}
+
+
+def test_auto_order_with_empty_script_gets_a_fact_only_script_and_check(env):
+    _mod, agent, nexus, muse = env
+    auto = dict(AUTO_FACTS, category="동물", title_ko="아기 고양이 영상", review_flag=False, clip_rules=[])
+    nexus.state["orders"] = [_auto_order(auto)]
+    assert agent.run_once() == 1
+    assert "fail" not in nexus.state
+    res = nexus.state["result"]
+    check = res["check"]
+    assert check["advice"] == "approve"
+    script = check["script"]
+    assert script and len(script) <= 1500
+    assert "아기 고양이 영상" in script and "1,200,000" in script and "85,000" in script
+    assert "미국" in script and "한국 차트" in script
+    assert "\u2014" not in script and "\u2013" not in script
+    assert "coupang" not in script.lower() and "쿠팡" not in script
+    assert not any(word in script for word in ("제가", "써봤", "먹어봤"))
+    # the generated script is what was spoken and subtitled
+    assert script.encode("utf-8") in muse.state["tts"]
+    assert script.encode("utf-8") in muse.state["job_body"]
+    assert check["reasons"] and len(check["reasons"]) <= 8
+    assert all(len(r) <= 200 for r in check["reasons"])
+
+
+def test_review_flagged_order_holds_with_clip_rules_and_source(env, capsys):
+    _mod, agent, nexus, muse = env
+    nexus.state["orders"] = [_auto_order(dict(AUTO_FACTS))]
+    assert agent.run_once() == 1
+    assert "fail" not in nexus.state
+    res = nexus.state["result"]
+    check = res["check"]
+    assert check["advice"] == "hold"
+    joined = " ".join(check["reasons"])
+    assert "3~7초" in joined and "Content ID" in joined
+    assert "짧은 클립: 핵심 컷 3~7초만 사용" in check["reasons"]
+    assert any("https://www.youtube.com/watch?v=abc123" in r for r in check["reasons"])
+    assert len(check["reasons"]) <= 8 and all(len(r) <= 200 for r in check["reasons"])
+    # narration is still made (voice + subtitles), only the human check is held
+    assert "짧은 클립 검토" in check["script"] and "출처" in check["script"]
+    err = capsys.readouterr().err
+    assert "check meta" in err and "hold" in err and "review_flag" in err
+    assert KEY not in err
+
+
+def test_manual_order_result_has_no_check_field(env):
+    _mod, agent, nexus, _muse = env
+    assert agent.run_once() == 1
+    res = nexus.state["result"]
+    assert set(res) == {"request_id", "mp4", "srt"}
+
+
+def test_auto_order_with_provided_script_keeps_it(env):
+    _mod, agent, nexus, _muse = env
+    order = _auto_order(dict(AUTO_FACTS, review_flag=False, clip_rules=[]))
+    order["order_spec"]["script"] = "사람이 미리 쓴 대본입니다."
+    nexus.state["orders"] = [order]
+    assert agent.run_once() == 1
+    check = nexus.state["result"]["check"]
+    assert check["script"] == "사람이 미리 쓴 대본입니다."
+    assert check["advice"] == "approve"
+
+
+def test_auto_script_hook_is_optional_and_validated():
+    mod = _load()
+    auto = {"title": "T", "views": 100, "age_hours": 2, "category": "동물"}
+    template = mod.build_auto_script(auto)
+    assert template and "100회" in template
+    # a hook that breaks the rules (em dash, shopping link, first-hand claim) is ignored
+    bad = mod.build_auto_script(auto, hook=lambda a: "제가 써봤는데 \u2014 쿠팡 링크입니다.")
+    assert bad == template
+    # a clean hook answer is used as-is
+    good = "수집 기록에 따르면 조회수 100회를 기록한 영상입니다."
+    assert mod.build_auto_script(auto, hook=lambda a: good) == good
+    # a hook that raises falls back to the template too
+    def boom(_a):
+        raise RuntimeError("no key")
+    assert mod.build_auto_script(auto, hook=boom) == template
+    # nothing to say: fail rather than send an empty script
+    with pytest.raises(ValueError):
+        mod.generate_auto_script({})
+
+
+def test_short_clip_composer_hook_is_validated_and_recorded(env, capsys):
+    _mod, agent, nexus, _muse = env
+    nexus.state["orders"] = [_auto_order(dict(AUTO_FACTS))]
+    called = []
+    agent.short_clip_composer = lambda auto, spec: (called.append(auto.get("category")) or {
+        "clip_path": "C:/clips/cut.mp4", "start": 2.0, "end": 6.5,
+        "source_url": "https://www.youtube.com/watch?v=abc123", "credit": "원본: 영화 장면"})
+    assert agent.run_once() == 1
+    check = nexus.state["result"]["check"]
+    assert check["advice"] == "hold"
+    assert any("짧은 클립 후보" in r and "2.0~6.5초" in r for r in check["reasons"])
+    assert called == ["영화·애니"]
+    err = capsys.readouterr().err
+    assert "\"end\": 6.5" in err and "C:/clips/cut.mp4" not in err
+    # a clip longer than 7 s is rejected (3-7 second rule)
+    nexus.state.pop("result")
+    agent.short_clip_composer = lambda auto, spec: {
+        "clip_path": "C:/clips/long.mp4", "start": 0.0, "end": 12.0,
+        "source_url": "https://www.youtube.com/watch?v=abc123", "credit": "x"}
+    assert agent.run_once() == 1
+    check = nexus.state["result"]["check"]
+    assert not any("짧은 클립 후보" in r for r in check["reasons"])

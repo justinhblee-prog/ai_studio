@@ -9,7 +9,12 @@ Flow per order (NEXUS /api/lipsync/*, workspace X-Api-Key):
   local: /tts (script -> mp3) -> /jobs (loop video + mp3, srt=1) -> poll -> mp4 + srt   (MuseTalk service, port 8902)
   POST /api/lipsync/orders/upload   -> mp4, then srt (raw bodies; the server returns bytes + sha256)
   POST /api/lipsync/orders/result   -> only after BOTH files are uploaded; the order then waits for a person's approval
+                                       (automatic orders also send check: {advice, script, reasons})
   POST /api/lipsync/orders/fail     -> any failure, with a short reason (never a secret, never a path)
+
+Automatic orders (order_spec.auto, script=""): the narration is written here from the measured facts only. Film / entertainment /
+comedy orders carry review_flag + clip_rules: the agent never downloads or re-uploads third-party footage, it writes the
+narration + subtitles, records the clip rules in check.reasons and holds the order for a person (advice="hold").
 
 Rules: an order without the rights confirmation is refused (cloned voices); the NEXUS key is read from the environment only
 (never printed, never logged, never written); nothing is published here - approval and posting happen elsewhere.
@@ -60,6 +65,228 @@ def upload_bitrate(audio_bytes: int) -> str:
     return "%dk" % (max(video_bps, 80_000) // 1000)
 
 
+# ---- automatic orders (order_spec.auto) -------------------------------------------------------------------
+# NEXUS build 26 sends AI-picked orders as script="" plus the measured facts in order_spec.auto (title, title_ko,
+# category, url, age_hours, views, rate_per_hour, first, then, markets, countries, in_korea, by, why, review_flag,
+# clip_rules). The script is written here from those facts only: no made-up first-hand experience, no em dash, no
+# shopping links. The default writer is a deterministic Korean template that needs no external LLM key; an optional
+# hook (SCRIPT_LLM_HOOK or hook= parameter) may return a candidate script, which is accepted only when it passes the
+# same checks, otherwise the template is used.
+MAX_CHECK_SCRIPT = 1500  # NEXUS LipsyncCheck.script max_length
+_DASH_RE = re.compile(r"\s*[\u2013\u2014]\s*")
+_WS_RE = re.compile(r"\s+")
+_URL_RE = re.compile(r"https?://\S+", re.I)
+_EXPERIENCE_RE = re.compile(r"제가\s|저는\s|써봤|먹어봤|가봤|해봤|직접\s?(?:사용|체험|방문)")
+_LINK_WORDS_RE = re.compile(r"coupang|쿠팡", re.I)
+
+# Optional callable(auto: dict) -> str. Return a candidate narration script or None/raise to fall back to the template.
+SCRIPT_LLM_HOOK = None
+
+# Extension point for real 3-7 second clip synthesis (film / entertainment / comedy orders).
+# A callable(auto: dict, spec: dict) -> dict | None returning
+#   {"clip_path": <local media file>, "start": <sec>, "end": <sec>, "source_url": <https url>, "credit": <text>}
+# None / raise means no verified clip is available (the current default: the agent never downloads third-party footage).
+# The agent validates 0 <= start < end and end - start <= 7 s, records the descriptor in the review meta
+# (stderr log) and still hands the order to a person with advice="hold". Actual clip mixing into the MuseTalk job is
+# deliberately NOT implemented yet; see tools/local_musetalk/README.md "자동 주문" for the limits and wiring plan.
+SHORT_CLIP_COMPOSER = None
+
+
+def _clean_fact(value, limit: int = 300) -> str:
+    """One fact as a single line without a long dash, URLs or shopping-link words."""
+    text = _DASH_RE.sub("-", str(value or ""))
+    text = _URL_RE.sub(" ", text)
+    text = _LINK_WORDS_RE.sub("", text)
+    return _WS_RE.sub(" ", text).strip()[:limit].strip()
+
+
+def _end(text: str) -> str:
+    text = text.strip()
+    if not text:
+        return ""
+    return text if text[-1] in ".!?" else text + "."
+
+
+def _hours(value) -> str:
+    hours = float(value)
+    return ("%d" % int(hours)) if hours == int(hours) else ("%.1f" % hours)
+
+
+def _facts_list(auto: dict, key: str, limit: int, item_limit: int) -> list:
+    out = []
+    for value in (auto.get(key) or [])[:limit] if isinstance(auto.get(key), list) else []:
+        text = _clean_fact(value, item_limit)
+        if text:
+            out.append(text)
+    return out
+
+
+def _template_script(auto: dict) -> str:
+    """Deterministic Korean briefing script built only from order_spec.auto facts."""
+    parts = []
+    category = _clean_fact(auto.get("category"), 60)
+    parts.append((category + " 분야에서 지금 주목받고 있는 영상입니다.") if category
+                 else "지금 주목받고 있는 영상입니다.")
+    title_ko = _clean_fact(auto.get("title_ko"), 260)
+    title = _clean_fact(auto.get("title"), 260)
+    if title_ko:
+        parts.append("제목은 " + _end(title_ko))
+    elif title:
+        parts.append("원본 제목은 " + _end(title))
+
+    views, age, rate = auto.get("views"), auto.get("age_hours"), auto.get("rate_per_hour")
+    try:
+        views = int(views) if views is not None else None
+    except (TypeError, ValueError):
+        views = None
+    try:
+        age = float(age) if age is not None and float(age) >= 0 else None
+    except (TypeError, ValueError):
+        age = None
+    try:
+        rate = int(rate) if rate is not None else None
+    except (TypeError, ValueError):
+        rate = None
+    if views:
+        if age is not None and age < 1:
+            parts.append("공개 직후부터 조회수 %s회를 기록하고 있습니다." % format(views, ","))
+        elif age is not None:
+            parts.append("공개된 지 %s시간 만에 조회수 %s회를 기록했습니다." % (_hours(age), format(views, ",")))
+        else:
+            parts.append("현재 조회수는 %s회입니다." % format(views, ","))
+    elif age is not None and age >= 1:
+        parts.append("공개된 지 %s시간이 지났습니다." % _hours(age))
+    if rate and rate > 0:
+        parts.append("시간당 조회수 증가는 약 %s회입니다." % format(rate, ","))
+
+    first = _facts_list(auto, "first", 3, 40)
+    then = _facts_list(auto, "then", 4, 40)
+    markets = _facts_list(auto, "markets", 5, 40)
+    try:
+        countries = int(auto.get("countries")) if auto.get("countries") is not None else 0
+    except (TypeError, ValueError):
+        countries = 0
+    if first:
+        line = "처음에는 %s에서 시작했습니다." % ", ".join(first)
+        if then:
+            line += " 이어서 %s에서도 퍼지고 있습니다." % ", ".join(then)
+        parts.append(line)
+    elif markets:
+        line = "%s에서 화제가 되고 있습니다." % ", ".join(markets)
+        if countries > len(markets):
+            line += " 모두 %d개국에서 감지됐습니다." % countries
+        parts.append(line)
+    elif countries > 0:
+        parts.append("모두 %d개국에서 퍼지고 있습니다." % countries)
+    in_korea = auto.get("in_korea")
+    if in_korea is True:
+        parts.append("한국 차트에서도 확인되고 있습니다.")
+    elif in_korea is False and (first or markets or countries):
+        parts.append("아직 한국 차트에는 오르지 않았습니다.")
+
+    why = _facts_list(auto, "why", 2, 140)
+    if why:
+        parts.append("AI가 고른 이유는 이렇습니다. " + " ".join(_end(w) for w in why))
+
+    review = bool(auto.get("review_flag")) or bool(auto.get("clip_rules"))
+    if review:
+        parts.append("짧은 클립 검토가 필요한 주제라 해설과 자막으로 핵심만 정리했습니다.")
+        parts.append("원본 영상의 출처는 화면 표기에 함께 남깁니다.")
+        parts.append("공개 전에 비공개 선테스트로 먼저 확인해 주세요.")
+    else:
+        parts.append("자세한 내용은 원본 영상을 확인해 주세요.")
+    return " ".join(p for p in parts if p)
+
+
+def _finalize_script(text: str, strict: bool = False) -> str:
+    """Clean and bound a script; strict=True rejects (ValueError) anything unsafe instead of repairing it."""
+    raw = str(text or "")
+    if strict:
+        if not raw.strip():
+            raise ValueError("empty script")
+        if _DASH_RE.search(raw):
+            raise ValueError("long dash is not allowed")
+        if _LINK_WORDS_RE.search(raw):
+            raise ValueError("shopping link words are not allowed")
+        if _EXPERIENCE_RE.search(raw):
+            raise ValueError("first-hand claims are not allowed")
+    cleaned = _WS_RE.sub(" ", _DASH_RE.sub("-", raw)).strip()
+    if not cleaned:
+        raise ValueError("empty script")
+    if _LINK_WORDS_RE.search(cleaned):
+        raise ValueError("shopping link words are not allowed")
+    if len(cleaned) > MAX_CHECK_SCRIPT:
+        cut = cleaned[:MAX_CHECK_SCRIPT]
+        idx = max(cut.rfind(". "), cut.rfind("! "), cut.rfind("? "))
+        cleaned = (cut[:idx + 1] if idx > MAX_CHECK_SCRIPT // 2 else cut).rstrip()
+    return cleaned
+
+
+def generate_auto_script(auto: dict, hook=None) -> tuple[str, str]:
+    """Return (script, source) for an automatic order; source is 'llm' or 'template'.
+
+    Facts only: the deterministic template is always available. The optional hook may supply a candidate, which is
+    accepted only when it has no em dash, no shopping-link words, no first-hand claims and fits the 1500-char limit
+    of the NEXUS check field; otherwise the template is used.
+    """
+    if not isinstance(auto, dict) or not auto:
+        raise ValueError("auto facts are missing")
+    fn = hook if hook is not None else SCRIPT_LLM_HOOK
+    if callable(fn):
+        try:
+            candidate = fn(dict(auto))
+            if candidate:
+                return _finalize_script(candidate, strict=True), "llm"
+        except Exception as e:  # a broken hook never stops the order from being made
+            log("script hook rejected, using the template (%s)" % type(e).__name__)
+    try:
+        script = _finalize_script(_template_script(auto))
+    except ValueError:
+        category = _clean_fact(auto.get("category"), 60)
+        script = _finalize_script((category + " 분야에서 주목받는 영상입니다.") if category
+                                  else "지금 주목받는 영상입니다.")
+    if not _clean_fact(auto.get("title_ko"), 260) and not _clean_fact(auto.get("title"), 260) \
+            and not any(auto.get(k) for k in ("views", "age_hours", "rate_per_hour", "first", "then", "markets", "countries")) \
+            and not category:
+        raise ValueError("auto facts are empty")
+    return script, "template"
+
+
+def build_auto_script(auto: dict, hook=None) -> str:
+    """The script text only (see generate_auto_script)."""
+    return generate_auto_script(auto, hook)[0]
+
+
+def build_check(spec: dict, script: str, auto: dict | None, clip: dict | None = None) -> dict:
+    """The agent's own review for the NEXUS approval screen: {advice, script, reasons}.
+
+    advice is 'hold' for film / entertainment / comedy short-clip orders (review_flag or clip_rules) because a person
+    must check the 3-7 second cut, the source credit and the unlisted pre-test (Content ID). Otherwise 'approve'.
+    The shape fits NEXUS LipsyncCheck: script <= 1500 chars, at most 8 reasons, each <= 200 chars.
+    """
+    auto = auto if isinstance(auto, dict) else {}
+    raw_rules = auto.get("clip_rules") if isinstance(auto.get("clip_rules"), list) else []
+    rules = [_clean_fact(r, 150) for r in raw_rules]
+    rules = [r for r in rules if r][:6]
+    review = bool(auto.get("review_flag")) or bool(rules)
+    reasons = []
+    if review:
+        advice = "hold"
+        reasons.append("짧은 클립 검토 필요: 사람이 3~7초 핵심 컷과 Content ID를 확인해야 합니다.")
+        reasons.extend(rules)
+        url = str(auto.get("url") or "").strip()
+        if url.startswith("https://") and len(url) <= 300:
+            reasons.append("출처 표기: 원본 영상 주소 " + url)
+        if isinstance(clip, dict) and clip.get("source_url"):
+            reasons.append(_clean_fact("짧은 클립 후보: %.1f~%.1f초 (%s)" % (clip.get("start", 0.0), clip.get("end", 0.0), clip["source_url"]), 200))
+    else:
+        advice = "approve"
+        reasons.append("자동 주문: 수집 기록의 수치와 원본 제목만으로 대본을 만들었습니다.")
+        reasons.append("사실과 다른 내용이 없는지 확인한 뒤 승인해 주세요.")
+    reasons = [_WS_RE.sub(" ", str(r)).strip()[:200] for r in reasons if str(r).strip()][:8]
+    return {"advice": advice, "script": _WS_RE.sub(" ", str(script or "")).strip()[:MAX_CHECK_SCRIPT], "reasons": reasons}
+
+
 class AgentError(Exception):
     """A failure whose message is safe to send to NEXUS as the order's failure reason."""
 
@@ -102,7 +329,7 @@ def _json_of(data: bytes) -> dict:
 
 class Agent:
     def __init__(self, nexus_base: str, api_key: str, site_dir, muse_url: str = DEFAULT_MUSE, muse_token: str = "",
-                 poll_seconds: float = 3.0, job_timeout: float = JOB_TIMEOUT):
+                 poll_seconds: float = 3.0, job_timeout: float = JOB_TIMEOUT, short_clip_composer=None):
         base = (nexus_base or "").strip().rstrip("/")
         parsed = urllib.parse.urlparse(base)
         local = parsed.hostname in ("127.0.0.1", "localhost", "::1")
@@ -117,6 +344,7 @@ class Agent:
         self.muse_token = muse_token
         self.poll = poll_seconds
         self.job_timeout = job_timeout
+        self.short_clip_composer = short_clip_composer if short_clip_composer is not None else SHORT_CLIP_COMPOSER
 
     # ---- NEXUS (outbound only) -------------------------------------------------------------------------------
     def _nx(self, method, path, payload=None, raw=None, ctype=None, timeout=120.0):
@@ -172,6 +400,37 @@ class Agent:
             data = base64.b64decode(path.read_text(encoding="utf-8"))
             return path.stem, data
         return path.name, path.read_bytes()
+
+    # ---- automatic-order review ---------------------------------------------------------------------------------
+    def _clip_candidate(self, auto: dict, spec: dict) -> dict | None:
+        """Ask the optional short-clip composer for a 3-7 s clip descriptor; None when none is verified."""
+        if not callable(self.short_clip_composer):
+            return None
+        try:
+            clip = self.short_clip_composer(dict(auto), dict(spec))
+        except Exception as e:
+            log("short clip composer failed: %s" % type(e).__name__)
+            return None
+        if not isinstance(clip, dict):
+            return None
+        try:
+            start, end = float(clip.get("start")), float(clip.get("end"))
+        except (TypeError, ValueError):
+            return None
+        source_url = str(clip.get("source_url") or "").strip()
+        if start < 0 or end <= start or end - start > 7.0 or not source_url.startswith("https://"):
+            return None
+        return {"clip_path": str(clip.get("clip_path") or "")[:200], "start": start, "end": end,
+                "source_url": source_url[:300], "credit": _clean_fact(clip.get("credit"), 200)}
+
+    def _log_auto_meta(self, rid: str, auto: dict, source: str, check: dict, clip: dict | None) -> None:
+        """One ASCII log line per automatic order: how the script was made and what the review holds on."""
+        meta = {"kind": "auto", "script_source": source, "advice": check.get("advice"),
+                "category": _clean_fact(auto.get("category"), 60),
+                "review_flag": bool(auto.get("review_flag")), "clip_rules": len(auto.get("clip_rules") or []),
+                "source_url": str(auto.get("url") or "")[:120],
+                "clip": ({k: clip[k] for k in ("start", "end", "source_url", "credit")} if clip else None)}
+        log("order %s check meta %s" % (rid[:8], json.dumps(meta, ensure_ascii=True)))
 
     # ---- one order -------------------------------------------------------------------------------------------
     def make_pair(self, spec: dict) -> tuple[bytes, bytes]:
@@ -241,17 +500,36 @@ class Agent:
             log("could not claim %s: %s" % (rid[:8], e))
             return False
         try:
-            mp4, srt = self.make_pair(order.get("order_spec") or {})
+            spec = dict(order.get("order_spec") or {})
+            auto = spec.get("auto") if isinstance(spec.get("auto"), dict) else None
+            check = None
+            if auto:
+                script = str(spec.get("script") or "").strip()
+                script_source = "provided"
+                if not script:
+                    try:
+                        script, script_source = generate_auto_script(auto)
+                    except ValueError as e:
+                        raise AgentError("auto script could not be made: %s" % str(e)[:80])
+                    spec["script"] = script
+                review = bool(auto.get("review_flag")) or bool(auto.get("clip_rules"))
+                clip = self._clip_candidate(auto, spec) if review else None
+                check = build_check(spec, script, auto, clip)
+                self._log_auto_meta(rid, auto, script_source, check, clip)
+            mp4, srt = self.make_pair(spec)
             info = {}
             for role, data, ctype in (("mp4", mp4, "video/mp4"), ("srt", srt, "application/x-subrip")):
                 info[role] = self._nx("POST", "/api/lipsync/orders/upload?request_id=%s&role=%s" % (rid, role),
                                       raw=data, ctype=ctype, timeout=600)
                 if info[role].get("sha256") != hashlib.sha256(data).hexdigest() or info[role].get("bytes") != len(data):
                     raise AgentError("the uploaded %s does not match what was sent" % role)
-            self._nx("POST", "/api/lipsync/orders/result", {
+            result = {
                 "request_id": rid,
                 "mp4": {"bytes": info["mp4"]["bytes"], "sha256": info["mp4"]["sha256"]},
-                "srt": {"bytes": info["srt"]["bytes"], "sha256": info["srt"]["sha256"]}})
+                "srt": {"bytes": info["srt"]["bytes"], "sha256": info["srt"]["sha256"]}}
+            if check is not None:
+                result["check"] = check
+            self._nx("POST", "/api/lipsync/orders/result", result)
             log("order %s finished (review)" % rid[:8])
             return True
         except Exception as e:  # report every failure; the reason is one of the safe AgentError texts
